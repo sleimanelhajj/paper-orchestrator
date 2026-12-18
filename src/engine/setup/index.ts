@@ -45,6 +45,71 @@ async function whereAll(name: string): Promise<string[]> {
 
 const CLI_PREF = (p: string): number => (/\.exe$/i.test(p) ? 0 : /\.cmd$/i.test(p) ? 1 : 2)
 
+/** Compares dotted version folder names ("2.1.352" > "2.1.99"); non-numeric parts sort last. */
+export function compareVersionsDesc(a: string, b: string): number {
+  const pa = a.split(/[.-]/).map((x) => parseInt(x, 10))
+  const pb = b.split(/[.-]/).map((x) => parseInt(x, 10))
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const x = Number.isNaN(pa[i]) || pa[i] === undefined ? -1 : pa[i]
+    const y = Number.isNaN(pb[i]) || pb[i] === undefined ? -1 : pb[i]
+    if (x !== y) return y - x
+  }
+  return 0
+}
+
+async function listDirs(dir: string): Promise<string[]> {
+  try {
+    return (await fs.readdir(dir, { withFileTypes: true })).filter((e) => e.isDirectory()).map((e) => e.name)
+  } catch {
+    return []
+  }
+}
+
+/**
+ * Claude Code bundled with the Claude desktop app:
+ *   Store app:   %LOCALAPPDATA%\Claude-Data\<package>\claude-code\<version>\<build>\claude.exe
+ *   Classic app: %APPDATA%\Claude\claude-code\<version>\[<build>\]claude.exe
+ * Version folders change with every update, so pick the newest one that has claude.exe.
+ */
+export async function findDesktopClaude(local: string, appData: string): Promise<string | null> {
+  const roots: string[] = [path.join(appData, 'Claude', 'claude-code'), path.join(local, 'Claude', 'claude-code')]
+  for (const pkg of await listDirs(path.join(local, 'Claude-Data'))) roots.push(path.join(local, 'Claude-Data', pkg, 'claude-code'))
+  const cands: { version: string; exe: string }[] = []
+  for (const root of roots) {
+    for (const version of await listDirs(root)) {
+      const vdir = path.join(root, version)
+      const direct = path.join(vdir, 'claude.exe')
+      if (await exists(direct)) cands.push({ version, exe: direct })
+      for (const build of await listDirs(vdir)) {
+        const exe = path.join(vdir, build, 'claude.exe')
+        if (await exists(exe)) cands.push({ version, exe })
+      }
+    }
+  }
+  cands.sort((a, b) => compareVersionsDesc(a.version, b.version))
+  return cands[0]?.exe ?? null
+}
+
+/**
+ * Codex CLI bundled with the OpenAI Codex desktop app (Microsoft Store package OpenAI.Codex):
+ *   <InstallLocation>\app\resources\codex.exe
+ * WindowsApps can't be listed, so ask PowerShell for the package's install folder.
+ */
+async function findDesktopCodex(local: string): Promise<string | null> {
+  const classic = [path.join(local, 'Programs', 'Codex', 'resources', 'codex.exe'), path.join(local, 'Programs', 'codex', 'resources', 'codex.exe')]
+  for (const p of classic) if (await exists(p)) return p
+  if (process.platform !== 'win32') return null
+  const r = await run(
+    'powershell.exe',
+    ['-NoProfile', '-NonInteractive', '-Command', "Get-AppxPackage -Name 'OpenAI.Codex' | Sort-Object Version -Descending | Select-Object -First 1 -ExpandProperty InstallLocation"],
+    20000
+  )
+  const loc = r?.code === 0 ? r.stdout.trim().split(/\r?\n/)[0]?.trim() : ''
+  if (!loc) return null
+  for (const p of [path.join(loc, 'app', 'resources', 'codex.exe'), path.join(loc, 'resources', 'codex.exe')]) if (await exists(p)) return p
+  return null
+}
+
 export async function findCli(id: 'claude' | 'codex'): Promise<string | null> {
   const home = os.homedir()
   const appData = process.env.APPDATA ?? path.join(home, 'AppData', 'Roaming')
@@ -61,7 +126,8 @@ export async function findCli(id: 'claude' | 'codex'): Promise<string | null> {
         ]
       : [path.join(appData, 'npm', 'codex.cmd'), path.join(appData, 'npm', 'codex.exe'), path.join(home, '.local', 'bin', 'codex.exe')]
   for (const p of known) if (await exists(p)) return p
-  return null
+  // Bundled with the Claude / Codex desktop apps (not on PATH).
+  return id === 'claude' ? findDesktopClaude(local, appData) : findDesktopCodex(local)
 }
 
 async function cliVersion(cli: string): Promise<string | null> {

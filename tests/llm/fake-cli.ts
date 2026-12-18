@@ -1,6 +1,13 @@
 import { promises as fs } from 'fs'
 import os from 'os'
 import path from 'path'
+import { afterAll } from 'vitest'
+
+// Remove every fake CLI folder when the test file that created them finishes.
+const created: string[] = []
+afterAll(async () => {
+  await Promise.all(created.splice(0).map((d) => fs.rm(d, { recursive: true, force: true }).catch(() => undefined)))
+})
 
 /**
  * Creates fake claude/codex executables (node script + .cmd shim on Windows).
@@ -8,6 +15,7 @@ import path from 'path'
  */
 export async function makeFakeCli(kind: 'claude' | 'codex'): Promise<{ dir: string; cli: string; setMode: (m: object) => Promise<void>; calls: () => Promise<any[]> }> {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), `fake-${kind}-`))
+  created.push(dir)
   const script = path.join(dir, 'fake.js')
   await fs.writeFile(
     script,
