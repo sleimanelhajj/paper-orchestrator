@@ -1,0 +1,80 @@
+# Paper Orchestrator: architecture
+
+A Windows desktop app (Electron + React + TypeScript) that runs a TypeScript port of
+Google's [PaperOrchestra](https://github.com/google-research/paper-orchestra) (Apache-2.0)
+pipeline. It turns a research idea plus an experimental log into a LaTeX paper and PDF.
+
+The AI runs on the user's **own** account, with no API keys:
+
+- **Claude**: the app runs the user's installed Claude Code CLI headless (`claude -p`), which uses
+  their Claude Code sign-in and plan.
+- **ChatGPT**: the app runs the user's installed OpenAI Codex CLI headless (`codex exec`), which uses
+  their "Sign in with ChatGPT" login and plan.
+
+The user switches provider per run (and sets a default in Settings).
+
+## Multi-agent model routing
+
+Every LLM call names a **Role** (`src/engine/types.ts`). The router maps role → model per provider
+(`DEFAULT_MODELS` in `src/shared/ipc.ts`, editable in Settings):
+
+| Role | Used by | Claude default |
+|---|---|---|
+| planner | outline agent | opus |
+| critic | content refinement reviews, plot critique | opus |
+| writer | section writing | sonnet |
+| researcher | literature search planning, filtering, related work | sonnet |
+| plotter | plotting code generation | sonnet |
+| fast | small parsing (titles etc.) | haiku |
+
+Independent calls inside a stage run in parallel (bounded by `settings.concurrency`), e.g. many
+literature searches at once. Literature review and plotting run in parallel with each other.
+
+## Layout
+
+```
+src/
+  shared/ipc.ts              main <-> renderer contract (PaperApi, settings, events)
+  engine/                    no Electron imports: plain Node, testable with vitest
+    types.ts                 RunContext, LLMClient, Role, RunPaths, Logger ...
+    util.ts                  fs helpers, mapLimit, stripCodeFence
+    pipeline.ts              orchestrates the stages (port of paper_writer_with_plotting.py)
+    prompts/common.ts        UNIVERSAL_NO_LEAKAGE_PROMPT
+    llm/                     LLM router + Claude CLI + Codex CLI providers, JSON parsing
+    setup/                   tool detection/installation (claude, codex, tectonic, python)
+    agents/outline.ts        runOutlineAgent(ctx): Promise<void>
+    agents/literature.ts     runLiteratureAgent(ctx): Promise<void>
+    agents/plotting.ts       runPlottingAgent(ctx): Promise<PlotResult[]>
+    agents/section-writing.ts runSectionWritingAgent(ctx): Promise<void>
+    agents/refinement.ts     runRefinementAgent(ctx): Promise<string /* pdf path */>
+    latex/compile.ts         compileLatex(...)
+  main/                      Electron main process: window, IPC handlers, settings store, run manager
+  preload/                   exposes window.api (PaperApi)
+  renderer/                  React UI
+resources/templates/         LaTeX templates (cvpr2025, iclr2025), copied from upstream
+tests/                       vitest tests
+```
+
+## File contracts between stages
+
+Same files and JSON shapes as upstream PaperOrchestra, so each agent can be ported from its Python
+source independently:
+
+- `outline.json`: written by outline agent (shape defined by upstream outline prompt).
+- `literature_agent_output/{outline_v1.json, updated_template.tex, references.bib, citation_map.json}`:
+  written by literature agent. The pipeline then copies them over `outline.json`,
+  `latex_writeup/template.tex` and `latex_writeup/references.bib`.
+- `plotting_results.json` + images under `baseDir/<image_path>`: plotting agent returns
+  `PlotResult[] = { image_path: string /* relative to baseDir, e.g. "figures/fig1.png" */, caption: string }[]`.
+- `latex_writeup/figures/info.json`: `[{ name, caption }]`, written by the pipeline.
+- `latex_writeup/raw_draft_paper.tex`: written by section writing agent.
+- refinement agent works in `content_refinement_workdir/`, returns the path of the best compiled PDF.
+
+## Rules for agent code
+
+- Talk to models only through `ctx.llm.complete / completeJSON` with the right Role and a `label`.
+- Check `throwIfCancelled(ctx.signal)` between steps.
+- Report progress with `ctx.log.stage(<stage>, 'running', '<detail>')` and `ctx.log.info`.
+- Keep upstream prompts verbatim where possible (they are tuned). Put them in `src/engine/prompts/<agent>.ts`
+  with the Apache-2.0 attribution comment: `// Ported from PaperOrchestra <path> (Copyright 2026 Google LLC, Apache-2.0).`
+- No Gemini-specific features. PDFs given to the model are converted to text first.

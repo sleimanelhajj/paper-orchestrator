@@ -1,0 +1,48 @@
+import { app, dialog, ipcMain, shell, BrowserWindow } from 'electron'
+import { promises as fs } from 'fs'
+import { IPC, type AppSettings, type ToolCheck } from '../shared/ipc'
+import { checkTools, installTool, signIn, type ToolOverrides } from '../engine/setup'
+import { loadSettings, saveSettings } from './settings'
+import { listTemplates } from './templates'
+import { cancelRun, listRuns, startRun, toolsDir } from './runs'
+
+async function overrides(): Promise<ToolOverrides> {
+  const s = await loadSettings()
+  return { latexPath: s.latexPath || undefined, pythonPath: s.pythonPath || undefined, toolsDir: toolsDir() }
+}
+
+export function registerIpc(getWindow: () => BrowserWindow | null): void {
+  ipcMain.handle(IPC.getSettings, () => loadSettings())
+  ipcMain.handle(IPC.saveSettings, (_e, s: AppSettings) => saveSettings(s))
+  ipcMain.handle(IPC.checkTools, async () => checkTools(await overrides()))
+  ipcMain.handle(IPC.installTool, async (e, id: ToolCheck['id']) =>
+    installTool(id, await overrides(), (message) => {
+      if (!e.sender.isDestroyed())
+        e.sender.send(IPC.runEvent, { type: 'log', runId: 'setup', level: 'info', message, time: Date.now() })
+    })
+  )
+  ipcMain.handle(IPC.signIn, (_e, id: 'claude' | 'codex') => signIn(id))
+  ipcMain.handle(IPC.listTemplates, () => listTemplates())
+  ipcMain.handle(IPC.pickFolder, async (_e, title: string) => {
+    const win = getWindow()
+    const opts = { title, properties: ['openDirectory', 'createDirectory'] as ('openDirectory' | 'createDirectory')[] }
+    const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    return r.canceled || !r.filePaths[0] ? null : r.filePaths[0]
+  })
+  ipcMain.handle(IPC.listFiles, async (_e, dir: string) => {
+    try {
+      const entries = await fs.readdir(dir, { withFileTypes: true })
+      return entries.filter((d) => d.isFile()).map((d) => d.name).sort((a, b) => a.localeCompare(b))
+    } catch {
+      return []
+    }
+  })
+  ipcMain.handle(IPC.startRun, (e, req) => startRun(req, e.sender))
+  ipcMain.handle(IPC.cancelRun, (_e, runId: string) => cancelRun(runId))
+  ipcMain.handle(IPC.listRuns, () => listRuns())
+  ipcMain.handle(IPC.openPath, async (_e, p: string) => {
+    const err = await shell.openPath(p)
+    if (err) throw new Error(err)
+  })
+  ipcMain.handle(IPC.appVersion, () => app.getVersion())
+}

@@ -1,0 +1,22 @@
+Paper Orchestrator
+Copyright 2026 Sleiman El Hajj
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This product includes software derived from PaperOrchestra:
+  https://github.com/google-research/paper-orchestra
+  Copyright 2026 Google LLC
+  Licensed under the Apache License, Version 2.0.
+The agent prompts and pipeline structure are ported from that project to
+TypeScript, with changes (LLM backends replaced by the Claude Code CLI and the
+OpenAI Codex CLI; desktop application shell added).
+
+PaperOrchestra is described in:
+  Yiwen Song, Yale Song, Tomas Pfister, Jinsung Yoon.
+  "PaperOrchestra", arXiv:2604.05018.
+
+The LaTeX templates in resources/templates (CVPR 2025 and ICLR 2025 styles) are
+copied from the PaperOrchestra repository and remain subject to the licenses and
+terms of their original authors and conference organizers.
+
+Paper Orchestrator is not affiliated with or endorsed by Google, Anthropic or OpenAI.

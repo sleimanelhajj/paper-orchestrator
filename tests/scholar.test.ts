@@ -1,0 +1,94 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+  buildBibtex,
+  configureScholarTiming,
+  generateCitationKey,
+  isPaperAllowed,
+  searchPapers,
+  uniqueKeys,
+  type ScholarPaper
+} from '../src/engine/scholar'
+
+function json(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
+}
+
+beforeEach(() => configureScholarTiming({ s2IntervalMs: 1, s2KeyedIntervalMs: 1, openAlexIntervalMs: 1, retryBaseMs: 5, maxRetries: 3 }))
+afterEach(() => vi.unstubAllGlobals())
+
+describe('isPaperAllowed', () => {
+  it('excludes papers after the cutoff month and keeps earlier ones', () => {
+    expect(isPaperAllowed({ publicationDate: '2024-05-01' }, '2024-06')).toBe(true)
+    expect(isPaperAllowed({ publicationDate: '2024-07-10' }, '2024-06')).toBe(false)
+    expect(isPaperAllowed({ year: 2025 }, '2024-06')).toBe(false)
+    expect(isPaperAllowed({ year: 2023 }, '2024-06')).toBe(true)
+    expect(isPaperAllowed({}, '2024-06')).toBe(true)
+  })
+})
+
+describe('keys and bibtex', () => {
+  it('generates ASCII keys and makes them unique', () => {
+    const k = generateCitationKey(['José Müller'], 2021, 'The Attention-Based Study of Things')
+    expect(k).toBe('Muller2021AttentionbasedThings')
+    expect(uniqueKeys(['A1', 'A1', 'A1', 'B2'])).toEqual(['A1', 'A1a', 'A1b', 'B2'])
+  })
+  it('re-keys S2 bibtex and builds one otherwise', () => {
+    const base: ScholarPaper = { source: 's2', title: 'A & B_x', authors: ['Ann Lee'], venue: 'ICML', year: 2020, abstract: 'x', citationCount: 1 }
+    expect(buildBibtex({ ...base, bibtex: '@Article{Old,\n title={T}\n}' }, 'Lee2020AB')).toContain('@Article{Lee2020AB,')
+    const built = buildBibtex(base, 'Lee2020AB')
+    expect(built).toContain('@inproceedings{Lee2020AB,')
+    expect(built).toContain('A \\& B\\_x')
+  })
+})
+
+describe('searchPapers', () => {
+  it('sends the API key, filters by cutoff, and retries on 429', async () => {
+    let calls = 0
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      calls++
+      if (calls === 1) return json({}, 429, { 'retry-after': '0' })
+      expect((init?.headers as Record<string, string>)['x-api-key']).toBe('KEY')
+      expect(String(url)).toContain('semanticscholar.org')
+      return json({
+        data: [
+          { title: 'Old Paper', year: 2020, publicationDate: '2020-01-01', abstract: 'a', authors: [{ name: 'A B' }], citationCount: 3 },
+          { title: 'Future Paper', year: 2031, publicationDate: '2031-01-01', abstract: 'a', authors: [], citationCount: 9 }
+        ]
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const r = await searchPapers('q', { apiKey: 'KEY', cutoff: '2024-06' })
+    expect(calls).toBe(2)
+    expect(r.papers.map((p) => p.title)).toEqual(['Old Paper'])
+  })
+
+  it('falls back to OpenAlex when Semantic Scholar keeps failing', async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (String(url).includes('semanticscholar')) return json({}, 500)
+      return json({
+        results: [
+          {
+            title: 'OA Paper',
+            publication_year: 2022,
+            publication_date: '2022-03-04',
+            cited_by_count: 5,
+            authorships: [{ author: { display_name: 'Zed Q' } }],
+            abstract_inverted_index: { Hello: [0], world: [1] },
+            doi: 'https://doi.org/10.1/x'
+          }
+        ]
+      })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    const r = await searchPapers('q', { cutoff: '2024-06' })
+    expect(r.papers[0]).toMatchObject({ title: 'OA Paper', abstract: 'Hello world', doi: '10.1/x', source: 'openalex' })
+    expect(r.error).toBeUndefined()
+  })
+
+  it('reports an error instead of throwing when everything is unreachable', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline') }))
+    const r = await searchPapers('q', {})
+    expect(r.papers).toEqual([])
+    expect(r.error).toMatch(/offline/)
+  })
+})

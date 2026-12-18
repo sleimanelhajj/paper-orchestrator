@@ -1,0 +1,184 @@
+/**
+ * Run manager. Decision: ONE run at a time (a second start is rejected with a clear error),
+ * because all LLM calls share the user's CLI session and plan limits.
+ */
+import { app, type WebContents } from 'electron'
+import { promises as fs, existsSync, appendFileSync, statSync } from 'fs'
+import { join } from 'path'
+import { randomUUID } from 'crypto'
+import { IPC, type RunEvent, type RunSummary, type StartRunRequest } from '../shared/ipc'
+import type { Logger, RunContext } from '../engine/types'
+import { CancelledError } from '../engine/types'
+import { buildRunPaths, runPipeline } from '../engine/pipeline'
+import { createLLMClient, ProviderAuthError, ProviderLimitError } from '../engine/llm'
+import { detectToolchain, findCli } from '../engine/setup'
+import { loadSettings } from './settings'
+import { resolveTemplateDir } from './templates'
+import { friendlyError, markStaleRuns, runFolderName, uniqueName } from './runs-core'
+
+type Emit = (e: RunEvent) => void
+
+let history: RunSummary[] = []
+let loaded = false
+let active: { runId: string; ctl: AbortController } | null = null
+
+const historyFile = (): string => join(app.getPath('userData'), 'runs.json')
+export const toolsDir = (): string => join(app.getPath('userData'), 'tools')
+
+async function saveHistory(): Promise<void> {
+  await fs.mkdir(app.getPath('userData'), { recursive: true })
+  await fs.writeFile(historyFile(), JSON.stringify(history, null, 2), 'utf8')
+}
+
+export async function initRuns(): Promise<void> {
+  if (loaded) return
+  loaded = true
+  try {
+    const parsed = JSON.parse(await fs.readFile(historyFile(), 'utf8'))
+    const r = markStaleRuns(Array.isArray(parsed) ? parsed : [])
+    history = r.runs
+    if (r.changed) await saveHistory()
+  } catch {
+    history = []
+  }
+}
+
+export async function listRuns(): Promise<RunSummary[]> {
+  await initRuns()
+  return [...history].sort((a, b) => b.startedAt - a.startedAt)
+}
+
+export function cancelRun(runId: string): void {
+  if (active && active.runId === runId) active.ctl.abort()
+}
+
+async function copyMaterials(src: string, dest: string, warn: (m: string) => void): Promise<void> {
+  let total = 0
+  await fs.cp(src, dest, {
+    recursive: true,
+    filter: (s) => {
+      const base = s.split(/[\\/]/).pop()
+      if (base === 'node_modules' || base === '.git') return false
+      try {
+        const st = statSync(s)
+        if (st.isFile()) total += st.size
+      } catch {
+        /* ignore */
+      }
+      return true
+    }
+  })
+  if (total > 200 * 1024 * 1024) warn(`Materials folder is large (${Math.round(total / 1048576)} MB). Consider removing big files.`)
+}
+
+export async function startRun(req: StartRunRequest, wc: WebContents): Promise<string> {
+  await initRuns()
+  if (active) throw new Error('A run is already in progress. Wait for it to finish or cancel it first.')
+  const settings = await loadSettings()
+  const outputDir = req.outputDir?.trim() || settings.outputDir
+  const runId = randomUUID()
+  const emit: Emit = (e) => {
+    if (!wc.isDestroyed()) wc.send(IPC.runEvent, e)
+  }
+
+  const templateDir = await resolveTemplateDir(req.templateId)
+  if (!templateDir) throw new Error(`Template "${req.templateId}" was not found.`)
+  const cliId = req.provider === 'claude' ? 'claude' : 'codex'
+  const cliPath = await findCli(cliId)
+  if (!cliPath) {
+    throw new Error(
+      `The ${req.provider === 'claude' ? 'Claude Code' : 'OpenAI Codex'} CLI was not found. Open Setup and install it, then sign in.`
+    )
+  }
+  if (!req.ideaFile || !req.experimentalLogFile) throw new Error('Choose an idea file and an experimental log file.')
+
+  await fs.mkdir(outputDir, { recursive: true })
+  const runDir = join(outputDir, uniqueName(runFolderName(req.title, new Date()), (n) => existsSync(join(outputDir, n))))
+  await fs.mkdir(runDir, { recursive: true })
+
+  const summary: RunSummary = { runId, title: req.title, runDir, startedAt: Date.now(), status: 'running' }
+  history.push(summary)
+  await saveHistory()
+  const ctl = new AbortController()
+  active = { runId, ctl }
+
+  const logFile = join(runDir, 'run.log')
+  const write = (level: 'info' | 'warn' | 'error', message: string): void => {
+    const time = Date.now()
+    try {
+      appendFileSync(logFile, `[${new Date(time).toISOString()}] ${level.toUpperCase()} ${message}\n`)
+    } catch {
+      /* ignore */
+    }
+    emit({ type: 'log', runId, level, message, time })
+  }
+  const log: Logger = {
+    info: (m) => write('info', m),
+    warn: (m) => write('warn', m),
+    error: (m) => write('error', m),
+    stage: (stage, status, detail) => {
+      write('info', `[${stage}] ${status}${detail ? ' - ' + detail : ''}`)
+      emit({ type: 'stage', runId, stage, status, detail })
+    }
+  }
+
+  // run in the background
+  void (async () => {
+    let pdfPath: string | undefined
+    let error: string | undefined
+    try {
+      log.stage('setup', 'running', 'Preparing files')
+      await copyMaterials(req.materialsDir, join(runDir, 'raw_materials'), (m) => log.warn(m))
+      const toolchain = await detectToolchain({
+        latexPath: settings.latexPath || undefined,
+        pythonPath: settings.pythonPath || undefined,
+        toolsDir: toolsDir()
+      })
+      const ctx: RunContext = {
+        llm: createLLMClient({
+          provider: req.provider,
+          models: settings.models[req.provider],
+          signal: ctl.signal,
+          workDir: runDir,
+          maxParallel: settings.concurrency,
+          cliPaths: { claude: req.provider === 'claude' ? cliPath : null, codex: req.provider === 'chatgpt' ? cliPath : null },
+          onCall: (e) => emit({ type: 'llm', runId, label: e.label, role: e.role, model: e.model, phase: e.phase, ms: e.ms })
+        }),
+        log,
+        signal: ctl.signal,
+        paths: buildRunPaths(runDir, req.ideaFile, req.experimentalLogFile),
+        settings: {
+          provider: req.provider,
+          researchCutoff: req.researchCutoff,
+          usePlotting: req.usePlotting,
+          maxReflections: settings.maxReflections,
+          plottingCriticRounds: settings.plottingCriticRounds,
+          concurrency: settings.concurrency,
+          semanticScholarApiKey: settings.semanticScholarApiKey || undefined,
+          toolchain
+        }
+      }
+      pdfPath = await runPipeline(ctx, templateDir)
+      summary.status = 'done'
+      summary.pdfPath = pdfPath
+    } catch (err) {
+      const cancelled = ctl.signal.aborted || err instanceof CancelledError
+      const kind = cancelled
+        ? 'cancel'
+        : err instanceof ProviderAuthError
+          ? 'auth'
+          : err instanceof ProviderLimitError
+            ? 'limit'
+            : undefined
+      error = friendlyError(err, kind)
+      summary.status = cancelled ? 'cancelled' : 'failed'
+      write(cancelled ? 'warn' : 'error', error)
+    } finally {
+      active = null
+      await saveHistory().catch(() => {})
+      emit({ type: 'done', runId, ok: summary.status === 'done', pdfPath, runDir, error })
+    }
+  })()
+
+  return runId
+}

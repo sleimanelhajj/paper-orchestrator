@@ -1,0 +1,37 @@
+appId: com.sleiman.paperorchestrator
+productName: Paper Orchestrator
+copyright: Copyright (c) 2026 Sleiman El Hajj
+directories:
+  output: release
+  buildResources: build
+asar: true
+files:
+  - out/**
+  - package.json
+  - '!src/**'
+  - '!tests/**'
+  - '!docs/**'
+  - '!examples/**'
+extraResources:
+  - from: resources/templates
+    to: templates
+win:
+  icon: build/icon.ico
+  target:
+    - target: nsis
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Paper Orchestrator
+  runAfterFinish: true
+  artifactName: 'Paper-Orchestrator-Setup-${version}.${ext}'
+publish:
+  provider: github
+  owner: sleimanelhajj
+  repo: paper-orchestrator
+  releaseType: release

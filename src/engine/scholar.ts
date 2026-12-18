@@ -1,0 +1,368 @@
+/**
+ * Scholarly search for the literature agent. TypeScript replacement for PaperOrchestra's
+ * utils/scholar_utils.py (Copyright 2026 Google LLC, Apache-2.0) and for the Gemini
+ * Google-Search grounding step: every paper returned here exists in Semantic Scholar
+ * (or OpenAlex as a fallback), so references are never invented by the model.
+ */
+import { sleep } from './util'
+
+export interface ScholarPaper {
+  source: 's2' | 'openalex'
+  title: string
+  authors: string[]
+  venue: string
+  year: number | null
+  abstract: string
+  citationCount: number
+  journal?: string
+  volume?: string
+  pages?: string
+  /** YYYY-MM-DD, YYYY-MM or YYYY when known. */
+  publicationDate?: string
+  doi?: string
+  arxivId?: string
+  /** BibTeX entry supplied by Semantic Scholar (citationStyles.bibtex), if any. */
+  bibtex?: string
+}
+
+// ---------------------------------------------------------------------------
+// Shared rate limiting + retry
+// ---------------------------------------------------------------------------
+
+export class RateLimiter {
+  private chain: Promise<void> = Promise.resolve()
+  private nextAt = 0
+  constructor(public minIntervalMs: number) {}
+
+  /** Resolves when the caller may send its request. Calls are served strictly in order. */
+  schedule(signal?: AbortSignal): Promise<void> {
+    const p = this.chain.then(async () => {
+      const wait = this.nextAt - Date.now()
+      if (wait > 0) await sleep(wait, signal)
+      this.nextAt = Date.now() + this.minIntervalMs
+    })
+    this.chain = p.catch(() => undefined)
+    return p
+  }
+
+  /** Delays every queued request, e.g. after a 429. */
+  penalize(ms: number): void {
+    this.nextAt = Math.max(this.nextAt, Date.now() + ms)
+  }
+}
+
+export interface ScholarTiming {
+  /** Minimum gap between Semantic Scholar requests without an API key. */
+  s2IntervalMs: number
+  /** Minimum gap with an API key. */
+  s2KeyedIntervalMs: number
+  openAlexIntervalMs: number
+  retryBaseMs: number
+  maxRetries: number
+  timeoutMs: number
+}
+
+const timing: ScholarTiming = {
+  s2IntervalMs: 1100,
+  s2KeyedIntervalMs: 350,
+  openAlexIntervalMs: 150,
+  retryBaseMs: 2000,
+  maxRetries: 4,
+  timeoutMs: 20000
+}
+
+// One limiter per service for the whole process, so parallel searches share the budget.
+const s2Limiter = new RateLimiter(timing.s2IntervalMs)
+const openAlexLimiter = new RateLimiter(timing.openAlexIntervalMs)
+
+/** Test hook: override delays. */
+export function configureScholarTiming(overrides: Partial<ScholarTiming>): void {
+  Object.assign(timing, overrides)
+  s2Limiter.minIntervalMs = timing.s2IntervalMs
+  openAlexLimiter.minIntervalMs = timing.openAlexIntervalMs
+}
+
+export class ScholarError extends Error {
+  constructor(message: string, readonly status?: number) {
+    super(message)
+    this.name = 'ScholarError'
+  }
+}
+
+function retryAfterMs(res: Response): number | null {
+  const h = res.headers.get('retry-after')
+  if (!h) return null
+  const s = Number(h)
+  if (Number.isFinite(s)) return Math.min(s * 1000, 60000)
+  const d = Date.parse(h)
+  return Number.isNaN(d) ? null : Math.min(Math.max(0, d - Date.now()), 60000)
+}
+
+async function limitedGetJSON(
+  url: string,
+  limiter: RateLimiter,
+  headers: Record<string, string>,
+  signal?: AbortSignal
+): Promise<unknown> {
+  let lastErr: unknown
+  for (let attempt = 0; attempt <= timing.maxRetries; attempt++) {
+    if (signal?.aborted) throw new Error('aborted')
+    await limiter.schedule(signal)
+    const timeout = AbortSignal.timeout(timing.timeoutMs)
+    const sig = signal ? AbortSignal.any([signal, timeout]) : timeout
+    let res: Response
+    try {
+      res = await fetch(url, { headers, signal: sig })
+    } catch (e) {
+      if (signal?.aborted) throw e
+      lastErr = e
+      const wait = timing.retryBaseMs * 2 ** attempt
+      limiter.penalize(wait)
+      continue
+    }
+    if (res.ok) return res.json()
+    if (res.status === 429 || res.status >= 500) {
+      const wait = retryAfterMs(res) ?? timing.retryBaseMs * 2 ** attempt
+      lastErr = new ScholarError(`HTTP ${res.status} from ${new URL(url).host}`, res.status)
+      limiter.penalize(wait)
+      continue
+    }
+    throw new ScholarError(`HTTP ${res.status} from ${new URL(url).host}`, res.status)
+  }
+  throw lastErr instanceof Error ? lastErr : new ScholarError('Request failed after retries')
+}
+
+// ---------------------------------------------------------------------------
+// Cutoff handling (port of HybridLiteratureAgent._is_paper_allowed)
+// ---------------------------------------------------------------------------
+
+/** True when the paper was published on or before the cutoff ("YYYY-MM" or "YYYY-MM-DD"). */
+export function isPaperAllowed(paper: { publicationDate?: string; year?: number | null }, cutoff: string | undefined): boolean {
+  if (!cutoff) return true
+  const c = cutoff.split('-').map((x) => parseInt(x, 10))
+  if (c.some((n) => Number.isNaN(n))) return true
+  const [cy, cm = 12, cd = 1] = c
+  let py: number | undefined
+  let pm: number | undefined
+  let pd: number | undefined
+  if (paper.publicationDate) {
+    const p = String(paper.publicationDate)
+      .split('-')
+      .map((x) => parseInt(x, 10))
+    if (!p.some((n) => Number.isNaN(n))) [py, pm, pd] = p
+  }
+  if (py === undefined && paper.year) py = Number(paper.year)
+  if (py === undefined) return true
+  if (py > cy) return false
+  if (py < cy) return true
+  if (pm === undefined) return true
+  if (pm > cm) return false
+  if (pm < cm) return true
+  if (pd === undefined) return true
+  return pd <= cd
+}
+
+// ---------------------------------------------------------------------------
+// Semantic Scholar
+// ---------------------------------------------------------------------------
+
+const S2_BASE = 'https://api.semanticscholar.org/graph/v1'
+const S2_FIELDS =
+  'title,authors,venue,year,abstract,citationCount,journal,publicationDate,externalIds,citationStyles'
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+function fromS2(r: any): ScholarPaper | null {
+  if (!r || typeof r.title !== 'string' || !r.title.trim()) return null
+  const j = r.journal || {}
+  const bib = r.citationStyles?.bibtex
+  return {
+    source: 's2',
+    title: r.title.trim(),
+    authors: Array.isArray(r.authors) ? r.authors.map((a: any) => String(a?.name ?? '')).filter(Boolean) : [],
+    venue: r.venue || '',
+    year: typeof r.year === 'number' ? r.year : null,
+    abstract: typeof r.abstract === 'string' ? r.abstract : '',
+    citationCount: typeof r.citationCount === 'number' ? r.citationCount : 0,
+    journal: j.name || undefined,
+    volume: j.volume || undefined,
+    pages: j.pages || undefined,
+    publicationDate: r.publicationDate || undefined,
+    doi: r.externalIds?.DOI || undefined,
+    arxivId: r.externalIds?.ArXiv || undefined,
+    bibtex: typeof bib === 'string' && bib.trim().startsWith('@') ? bib.trim() : undefined
+  }
+}
+
+export async function searchSemanticScholar(
+  query: string,
+  opts: { limit?: number; apiKey?: string; signal?: AbortSignal } = {}
+): Promise<ScholarPaper[]> {
+  const limit = opts.limit ?? 15
+  const url = `${S2_BASE}/paper/search?${new URLSearchParams({ query, limit: String(limit), fields: S2_FIELDS })}`
+  const headers: Record<string, string> = opts.apiKey ? { 'x-api-key': opts.apiKey } : {}
+  s2Limiter.minIntervalMs = opts.apiKey ? timing.s2KeyedIntervalMs : timing.s2IntervalMs
+  const json = (await limitedGetJSON(url, s2Limiter, headers, opts.signal)) as any
+  const data: any[] = Array.isArray(json?.data) ? json.data : []
+  return data.map(fromS2).filter((p): p is ScholarPaper => p !== null)
+}
+
+// ---------------------------------------------------------------------------
+// OpenAlex (fallback, no key)
+// ---------------------------------------------------------------------------
+
+function invertedIndexToText(idx: Record<string, number[]> | null | undefined): string {
+  if (!idx || typeof idx !== 'object') return ''
+  const words: string[] = []
+  for (const [w, positions] of Object.entries(idx)) for (const p of positions) words[p] = w
+  return words.filter((w) => w !== undefined).join(' ')
+}
+
+function fromOpenAlex(r: any): ScholarPaper | null {
+  const title = r?.title ?? r?.display_name
+  if (typeof title !== 'string' || !title.trim()) return null
+  const doi = typeof r.doi === 'string' ? r.doi.replace(/^https?:\/\/doi\.org\//i, '') : undefined
+  const bib = r.biblio || {}
+  const pages = bib.first_page ? (bib.last_page && bib.last_page !== bib.first_page ? `${bib.first_page}--${bib.last_page}` : bib.first_page) : undefined
+  const src = r.primary_location?.source
+  return {
+    source: 'openalex',
+    title: title.trim(),
+    authors: Array.isArray(r.authorships) ? r.authorships.map((a: any) => String(a?.author?.display_name ?? '')).filter(Boolean) : [],
+    venue: src?.display_name || '',
+    year: typeof r.publication_year === 'number' ? r.publication_year : null,
+    abstract: invertedIndexToText(r.abstract_inverted_index),
+    citationCount: typeof r.cited_by_count === 'number' ? r.cited_by_count : 0,
+    journal: src?.type === 'journal' ? src.display_name : undefined,
+    volume: bib.volume || undefined,
+    pages,
+    publicationDate: r.publication_date || undefined,
+    doi
+  }
+}
+
+export async function searchOpenAlex(query: string, opts: { limit?: number; signal?: AbortSignal } = {}): Promise<ScholarPaper[]> {
+  const url = `https://api.openalex.org/works?${new URLSearchParams({ search: query, 'per-page': String(opts.limit ?? 15) })}`
+  const json = (await limitedGetJSON(url, openAlexLimiter, {}, opts.signal)) as any
+  const data: any[] = Array.isArray(json?.results) ? json.results : []
+  return data.map(fromOpenAlex).filter((p): p is ScholarPaper => p !== null)
+}
+/* eslint-enable @typescript-eslint/no-explicit-any */
+
+export interface SearchResult {
+  papers: ScholarPaper[]
+  /** Set when every backend failed (network down, repeated 429...). */
+  error?: string
+}
+
+/**
+ * Searches Semantic Scholar, falling back to OpenAlex when S2 fails or returns nothing.
+ * Papers published after `cutoff` are dropped. Never throws except on cancellation.
+ */
+export async function searchPapers(
+  query: string,
+  opts: { limit?: number; apiKey?: string; cutoff?: string; signal?: AbortSignal } = {}
+): Promise<SearchResult> {
+  let papers: ScholarPaper[] = []
+  let error: string | undefined
+  try {
+    papers = await searchSemanticScholar(query, opts)
+  } catch (e) {
+    if (opts.signal?.aborted) throw e
+    error = `Semantic Scholar: ${(e as Error).message}`
+  }
+  papers = papers.filter((p) => isPaperAllowed(p, opts.cutoff))
+  if (papers.length === 0) {
+    try {
+      papers = (await searchOpenAlex(query, opts)).filter((p) => isPaperAllowed(p, opts.cutoff))
+      if (papers.length > 0) error = undefined
+    } catch (e) {
+      if (opts.signal?.aborted) throw e
+      error = `${error ? error + '; ' : ''}OpenAlex: ${(e as Error).message}`
+    }
+  }
+  return { papers, error: papers.length === 0 ? error : undefined }
+}
+
+// ---------------------------------------------------------------------------
+// Keys and BibTeX
+// ---------------------------------------------------------------------------
+
+const STOPWORDS = new Set(['the', 'a', 'an', 'in', 'on', 'at', 'for', 'to', 'of', 'and', 'is', 'are', 'with', 'by', 'study'])
+
+function asciiFold(s: string): string {
+  return s.normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+}
+
+export function normalizeTitle(title: string): string {
+  return asciiFold(title).toLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
+/** Port of _generate_key: AuthorYearTitleWords, ASCII letters/digits only (LaTeX/BibTeX safe). */
+export function generateCitationKey(authors: string[], year: number | null | undefined, title: string): string {
+  const first = authors[0] ? authors[0].trim().split(/\s+/).pop() ?? '' : 'Unknown'
+  const cleanAuthor = asciiFold(first).replace(/[^a-zA-Z]/g, '')
+  const author = cleanAuthor ? cleanAuthor[0].toUpperCase() + cleanAuthor.slice(1).toLowerCase() : 'Unknown'
+  const words = asciiFold(title)
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, '')
+    .split(/\s+/)
+    .filter((w) => w && !STOPWORDS.has(w))
+  const titlePart = words.slice(0, 2).map((w) => w[0].toUpperCase() + w.slice(1)).join('') || 'Paper'
+  return `${author}${year ?? 2024}${titlePart}`
+}
+
+/** Makes keys unique by appending a, b, c... (upstream behaviour). Returns the final key per input, in order. */
+export function uniqueKeys(baseKeys: string[]): string[] {
+  const seen = new Set<string>()
+  return baseKeys.map((base) => {
+    let key = base
+    let n = 0
+    while (seen.has(key.toLowerCase())) {
+      n++
+      key = base + suffixFor(n)
+    }
+    seen.add(key.toLowerCase())
+    return key
+  })
+}
+
+function suffixFor(n: number): string {
+  // 1->a ... 26->z, 27->aa
+  let s = ''
+  while (n > 0) {
+    n--
+    s = String.fromCharCode(97 + (n % 26)) + s
+    n = Math.floor(n / 26)
+  }
+  return s
+}
+
+function escapeBib(s: string): string {
+  return s
+    .replace(/\\/g, ' ')
+    .replace(/([&%$#_])/g, '\\$1')
+    .replace(/[{}]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+/**
+ * BibTeX entry for a paper under the given (already unique) key. Uses Semantic Scholar's own
+ * entry when present (re-keyed), otherwise constructs one as upstream did.
+ */
+export function buildBibtex(p: ScholarPaper, key: string): string {
+  if (p.bibtex) {
+    const m = p.bibtex.match(/^@\w+\s*\{[^,]*,/)
+    if (m && p.bibtex.trim().endsWith('}')) return p.bibtex.replace(/^(@\w+\s*\{)[^,]*,/, `$1${key},`)
+  }
+  const authors = p.authors.length ? p.authors.map(escapeBib).join(' and ') : 'Unknown'
+  const type = p.journal ? 'article' : 'inproceedings'
+  const fields = [`  title={{${escapeBib(p.title)}}}`, `  author={${authors}}`]
+  if (p.journal) fields.push(`  journal={${escapeBib(p.journal)}}`)
+  else fields.push(`  booktitle={${escapeBib(p.venue || (p.arxivId ? 'arXiv preprint' : 'Preprint'))}}`)
+  if (p.year) fields.push(`  year={${p.year}}`)
+  if (p.volume) fields.push(`  volume={${escapeBib(p.volume)}}`)
+  if (p.pages) fields.push(`  pages={${escapeBib(p.pages)}}`)
+  if (p.doi) fields.push(`  doi={${p.doi.replace(/[{}\s]/g, '')}}`)
+  return `@${type}{${key},\n${fields.join(',\n')}\n}`
+}
