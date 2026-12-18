@@ -91,7 +91,8 @@ async function makeCtx(llm: LLMClient, plans: unknown[], rounds = 2): Promise<Ru
       maxReflections: 1,
       plottingCriticRounds: rounds,
       concurrency: 2,
-      toolchain: { latex: null, python: PYTHON }
+      // placeholder when Python is absent (e.g. CI): tests that actually render are skipped via itPy
+      toolchain: { latex: null, python: PYTHON ?? 'python-not-installed' }
     }
   }
 }
