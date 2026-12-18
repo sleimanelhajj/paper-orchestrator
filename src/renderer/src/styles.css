@@ -45,6 +45,11 @@ nav { display: flex; flex-direction: column; gap: 2px; }
 .page { max-width: 980px; margin: 0 auto; padding: 36px 40px 56px; }
 .page-head { margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
 .page-head h1 { font-size: 30px; }
+.page-head-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.page-actions { display: flex; gap: 8px; flex-shrink: 0; padding-top: 6px; }
+.btn.stop { background: var(--red); color: #fff; border-color: var(--red); font-weight: 600; }
+.btn.stop:hover:not(:disabled) { filter: brightness(0.92); }
+.btn.stop:disabled { opacity: 0.7; cursor: default; }
 .lead { color: var(--ink-2); font-family: var(--serif); font-size: 16px; margin: 6px 0 0; max-width: 62ch; }
 .muted { color: var(--ink-3); }
 .hint { color: var(--ink-3); font-size: 12.5px; margin: 6px 0 0; max-width: 70ch; }

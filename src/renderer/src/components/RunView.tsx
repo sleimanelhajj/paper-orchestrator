@@ -19,10 +19,39 @@ export default function RunView(): JSX.Element {
   if (!run) {
     return <Page title="Run"><p className="muted">No run selected. Pick one from Runs.</p></Page>
   }
-  const authIssue = !!run.done && !run.done.ok && /auth|sign.?in|log.?in|login|limit|quota|rate|usage|credit|401|403|429/i.test(run.done.error ?? '')
+  const err = run.done && !run.done.ok ? run.done.error ?? '' : ''
+  const cancelled = /^Run cancelled/i.test(err)
+  const modelIssue = /can't use the model|model .*not supported/i.test(err)
+  const authIssue = !!err && !cancelled && !modelIssue && /not signed in|sign.?in|log.?in|login|usage limit|quota|rate.?limit|credit|401|403|429/i.test(err)
+
+  const stop = async (): Promise<void> => {
+    if (!window.confirm('Stop this run? Work done so far stays in the run folder, but the paper will not be finished.')) return
+    dispatch({ t: 'stopping', runId: run.runId })
+    await window.api.cancelRun(run.runId)
+  }
 
   return (
-    <Page title={run.title} lead={active ? `Running for ${fmtDuration(now - run.startedAt)}` : run.done?.ok ? 'Your paper is ready.' : 'The run stopped.'}>
+    <Page
+      title={run.title}
+      lead={
+        active
+          ? run.stopping
+            ? 'Stopping… waiting for the current model calls to end.'
+            : `Running for ${fmtDuration(now - run.startedAt)}`
+          : run.done?.ok
+            ? 'Your paper is ready.'
+            : cancelled
+              ? 'You stopped this run.'
+              : 'The run stopped.'
+      }
+      actions={
+        active && (
+          <button className="btn stop" disabled={run.stopping} onClick={() => void stop()}>
+            {run.stopping ? 'Stopping…' : '■ Stop run'}
+          </button>
+        )
+      }
+    >
       {run.done && (
         <div className={'card result ' + (run.done.ok ? 'ok' : 'bad')}>
           {run.done.ok ? (
@@ -35,8 +64,14 @@ export default function RunView(): JSX.Element {
             </>
           ) : (
             <>
-              <h3>Run failed</h3>
+              <h3>{cancelled ? 'Run stopped' : 'Run failed'}</h3>
               <p className="errtext">{run.done.error || 'Unknown error.'}</p>
+              {modelIssue && (
+                <p>
+                  The chosen model isn't available to your account.{' '}
+                  <button className="link" onClick={() => dispatch({ t: 'screen', screen: 'settings' })}>Open Settings</button> to pick a different model, then start the paper again.
+                </p>
+              )}
               {authIssue && (
                 <p>
                   This looks like a sign-in or usage-limit problem.{' '}
@@ -94,7 +129,6 @@ export default function RunView(): JSX.Element {
 
       <div className="log-head">
         <button className="link" onClick={() => setShowLog((v) => !v)}>{showLog ? 'Hide log' : 'Show log'} ({run.logs.length})</button>
-        {active && <button className="btn danger" onClick={() => window.api.cancelRun(run.runId)}>Cancel run</button>}
       </div>
       {showLog && (
         <div className="logbox tall" ref={logRef}>

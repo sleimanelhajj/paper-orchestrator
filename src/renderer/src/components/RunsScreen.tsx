@@ -36,6 +36,19 @@ export default function RunsScreen(): JSX.Element {
               <span className={'badge ' + status}>{LABEL[status as RunSummary['status']]}</span>
               <div className="actions">
                 {status === 'running' && <button className="btn primary" onClick={() => dispatch({ t: 'screen', screen: 'run', runId: r.runId })}>View</button>}
+                {status === 'running' && (
+                  <button
+                    className="btn stop"
+                    disabled={!!live?.stopping}
+                    onClick={() => {
+                      if (!window.confirm('Stop this run? Work done so far stays in the run folder, but the paper will not be finished.')) return
+                      dispatch({ t: 'stopping', runId: r.runId })
+                      void window.api.cancelRun(r.runId)
+                    }}
+                  >
+                    {live?.stopping ? 'Stopping…' : 'Stop'}
+                  </button>
+                )}
                 {live && status !== 'running' && <button className="btn" onClick={() => dispatch({ t: 'screen', screen: 'run', runId: r.runId })}>Details</button>}
                 {pdf && <button className="btn" onClick={() => window.api.openPath(pdf)}>Open PDF</button>}
                 <button className="btn ghost" onClick={() => window.api.openPath(r.runDir)}>Open folder</button>

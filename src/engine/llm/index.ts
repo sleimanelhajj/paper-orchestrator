@@ -3,10 +3,11 @@ import type { LLMClient, LLMRequest, ProviderId, Role } from '../types'
 import type { RoleModels } from '../../shared/ipc'
 import { callClaude, type CliCall } from './claude'
 import { callCodex } from './codex'
-import { ProviderAuthError, ProviderLimitError, TransientError } from './errors'
+import { resolveCodexModel } from './codex-models'
+import { ProviderAuthError, ProviderLimitError, ProviderModelError, TransientError } from './errors'
 import { extractJSON, JSON_ONLY_INSTRUCTION } from './json'
 
-export { ProviderAuthError, ProviderLimitError }
+export { ProviderAuthError, ProviderLimitError, ProviderModelError }
 
 export interface LLMCallEvent {
   label: string
@@ -58,9 +59,18 @@ export function createLLMClient(opts: CreateLLMOptions): LLMClient {
     return opts.provider === 'claude' ? callClaude(req, call) : callCodex(req, call)
   }
 
+  // ChatGPT: an empty model means "Codex default", which can be stale (see codex-models.ts). Resolve once per run.
+  let codexDefault: Promise<string> | null = null
+  async function modelFor(role: Role): Promise<string> {
+    const configured = (opts.models[role] ?? '').trim()
+    if (opts.provider !== 'chatgpt' || configured) return configured
+    codexDefault ??= resolveCodexModel('').catch(() => '')
+    return codexDefault
+  }
+
   async function complete(req: LLMRequest): Promise<string> {
     const label = req.label ?? req.role
-    const model = opts.models[req.role] ?? ''
+    const model = await modelFor(req.role)
     await sem.acquire()
     const t0 = Date.now()
     let ended = false

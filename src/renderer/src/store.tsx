@@ -32,6 +32,8 @@ export interface RunState {
   agents: AgentCall[]
   callsDone: number
   done?: { ok: boolean; pdfPath?: string; runDir: string; error?: string }
+  /** Stop was clicked; waiting for the run to wind down. */
+  stopping?: boolean
 }
 
 export type Screen = 'new' | 'runs' | 'setup' | 'settings' | 'run'
@@ -57,6 +59,7 @@ type Action =
   | { t: 'checking'; v: boolean }
   | { t: 'templates'; templates: TemplateInfo[] }
   | { t: 'clearSetupLog' }
+  | { t: 'stopping'; runId: string }
 
 const blankStages = (): RunState['stages'] =>
   Object.fromEntries(STAGES.map((s) => [s.id, { status: 'pending' as StageStatus }])) as RunState['stages']
@@ -92,6 +95,10 @@ function reduce(s: AppState, a: Action): AppState {
         currentRunId: a.runId,
         runs: { ...s.runs, [a.runId]: s.runs[a.runId] ?? newRunState(a.runId, a.title) }
       }
+    case 'stopping': {
+      const r = s.runs[a.runId]
+      return r && !r.done ? { ...s, runs: { ...s.runs, [a.runId]: { ...r, stopping: true } } } : s
+    }
     case 'event': {
       const e = a.e
       if (e.runId === 'setup') {
@@ -123,7 +130,11 @@ function reduce(s: AppState, a: Action): AppState {
           }
         }
       } else if (e.type === 'done') {
-        run = { ...prev, agents: [], done: { ok: e.ok, pdfPath: e.pdfPath, runDir: e.runDir, error: e.error } }
+        // a step still "running" when the run ends didn't finish: show it as failed/stopped
+        const stages = Object.fromEntries(
+          Object.entries(prev.stages).map(([id, st]) => [id, st.status === 'running' && !e.ok ? { ...st, status: 'failed' as StageStatus } : st])
+        ) as RunState['stages']
+        run = { ...prev, stages, agents: [], stopping: false, done: { ok: e.ok, pdfPath: e.pdfPath, runDir: e.runDir, error: e.error } }
       }
       return { ...s, runs: { ...s.runs, [e.runId]: run } }
     }

@@ -164,7 +164,7 @@ describe('runPlottingAgent', () => {
     expect(stages.some((s) => s.startsWith('plotting:running:2/2'))).toBe(true)
     expect(stages.some((s) => s.includes(':done'))).toBe(false)
     expect(existsSync(path.join(ctx.paths.baseDir, 'figures', 'fig_one.candidate.png'))).toBe(false)
-  })
+  }, 60000) // renders real matplotlib figures; slow when the whole suite runs in parallel
 
   itPy('feeds Python errors back for a fix and then succeeds', async () => {
     const { llm, calls } = fakeLLM({ code: () => BAD_CODE })

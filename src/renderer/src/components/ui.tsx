@@ -1,11 +1,16 @@
 import { useEffect, useState, type ReactNode } from 'react'
 
-export function Page({ title, lead, children }: { title: string; lead?: string; children: ReactNode }): JSX.Element {
+export function Page({ title, lead, actions, children }: { title: string; lead?: string; actions?: ReactNode; children: ReactNode }): JSX.Element {
   return (
     <div className="page">
       <header className="page-head">
-        <h1>{title}</h1>
-        {lead && <p className="lead">{lead}</p>}
+        <div className="page-head-row">
+          <div>
+            <h1>{title}</h1>
+            {lead && <p className="lead">{lead}</p>}
+          </div>
+          {actions && <div className="page-actions">{actions}</div>}
+        </div>
       </header>
       {children}
     </div>

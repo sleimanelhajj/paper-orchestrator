@@ -3,9 +3,12 @@ import { createLLMClient, ProviderAuthError, ProviderLimitError, retryConfig, ty
 import { DEFAULT_MODELS } from '../../src/shared/ipc'
 import { makeFakeCli } from './fake-cli'
 import os from 'os'
+import path from 'path'
 
 beforeAll(() => {
   retryConfig.baseMs = 10
+  // keep the user's real ~/.codex (config.toml, models cache) out of these tests
+  process.env.CODEX_HOME = path.join(os.tmpdir(), 'po-no-codex-home')
 })
 
 function client(kind: 'claude' | 'codex', cli: string, extra: object = {}, events: LLMCallEvent[] = []) {
