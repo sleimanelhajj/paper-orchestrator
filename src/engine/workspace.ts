@@ -162,7 +162,8 @@ export class ResearchStore {
   }
 
   private async syncRun(db: Catalogue, run: RunSummary): Promise<boolean> {
-    if (!run?.runDir || !isAbsolute(run.runDir) || run.status === 'running' || db.indexed.includes(run.runId)) return false
+    // An interrupted review may still add citations on resume. Index its final sources only once.
+    if (!run?.runDir || !isAbsolute(run.runDir) || run.status === 'running' || run.resumable || db.indexed.includes(run.runId)) return false
     const projectId = run.projectId ?? DEFAULT_PROJECT
     const sources = await array(join(run.runDir, 'sources.json'))
     const records = sources.length ? sources : (await array(join(run.runDir, 'evidence.json'))).map(e =>

@@ -44,10 +44,11 @@ export interface LLMClient {
   completeJSON<T = unknown>(req: LLMRequest): Promise<T>
 }
 
-export type StageId = 'setup' | 'outline' | 'literature' | 'plotting' | 'writing' | 'refinement' | 'finalize'
+export type StageId = 'setup' | 'outline' | 'literature' | 'retrieval' | 'reading' | 'plotting' | 'writing' | 'verification' | 'refinement' | 'finalize'
 export type StageStatus = 'pending' | 'running' | 'done' | 'skipped' | 'failed'
 
 export interface Logger {
+  collection?(state: import('../shared/research').CollectionProgress): void
   checkpoint?(): Promise<void>
   count?(metric: import('../shared/research').Counter, n?: number): void
   info(message: string): void

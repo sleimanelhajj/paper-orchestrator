@@ -74,3 +74,13 @@ export interface ResearchQuery {
 }
 export type Counter = 'searches' | 'screened' | 'downloaded' | 'analyzed' | 'excluded' | 'reused'
 export type Metrics = Partial<Record<Counter, number>>
+
+/** Counts include attempts in replacement batches. Only eligible readings count as usable. */
+export interface CollectionProgress {
+  total: number
+  retrieved: number
+  completed: number
+  usable: number
+  closing?: boolean
+  etaSeconds?: number
+}

@@ -2,7 +2,7 @@ import { app, BrowserWindow, shell } from 'electron'
 import { join } from 'path'
 import { autoUpdater } from 'electron-updater'
 import { registerIpc } from './ipc'
-import { initRuns } from './runs'
+import { initRuns, stopActiveRun } from './runs'
 
 let win: BrowserWindow | null = null
 
@@ -17,6 +17,7 @@ if (!app.requestSingleInstanceLock()) {
   })
 
   app.setAppUserModelId('com.sleiman.paperorchestrator')
+  app.on('before-quit', stopActiveRun)
 
   function createWindow(): void {
     win = new BrowserWindow({

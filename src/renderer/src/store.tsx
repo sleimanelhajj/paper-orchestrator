@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useReducer, useRef, type Dispatch, type ReactNode } from 'react'
-import type { AppSettings, RunEvent, SkillInfo, StageId, StageStatus, ToolCheck, TemplateInfo } from '../../shared/ipc'
+import type { AppSettings, RunEvent, RunSummary, SkillInfo, StageId, StageStatus, ToolCheck, TemplateInfo } from '../../shared/ipc'
+import type { CollectionProgress } from '../../shared/research'
 
 export const STAGES: { id: StageId; label: string; blurb: string }[] = [
   { id: 'setup', label: 'Setup', blurb: 'Checking materials and preparing the run folder' },
@@ -14,9 +15,16 @@ export const STAGES: { id: StageId; label: string; blurb: string }[] = [
 export const REVIEW_STAGES: typeof STAGES = [
   { id: 'setup', label: 'Search plan', blurb: 'Turning the question into search terms' },
   { id: 'literature', label: 'Search', blurb: 'Finding dated abstracts and removing duplicates' },
-  { id: 'writing', label: 'Synthesis', blurb: 'Comparing evidence and checking source numbers' },
+  { id: 'retrieval', label: 'Full-text retrieval', blurb: 'Checking access and collecting available papers' },
+  { id: 'reading', label: 'Reading', blurb: 'Taking notes as each paper becomes available' },
+  { id: 'writing', label: 'Synthesis', blurb: 'Comparing findings and drafting the review' },
+  { id: 'verification', label: 'Verification', blurb: 'Checking the draft against the evidence' },
   { id: 'finalize', label: 'Report', blurb: 'Saving the review and reference files' }
 ]
+
+export function canResumeReview(run: RunSummary): boolean {
+  return run.kind === 'review' && !!run.resumable && (run.status === 'failed' || run.status === 'cancelled')
+}
 
 export interface LogLine {
   level: 'info' | 'warn' | 'error'
@@ -43,6 +51,10 @@ export interface StageState {
 export interface RunState {
   paused?: boolean
   metrics?: import('../../shared/research').Metrics
+  collection?: CollectionProgress
+  collectionEtaAt?: number
+  continueRequested?: boolean
+  continueError?: string
   runId: string
   title: string
   startedAt: number
@@ -61,8 +73,8 @@ export interface RunMeta {
   projectId?: string
   kind?: 'paper' | 'review'
   template: string
-  provider: 'claude' | 'chatgpt'
-  skills: string[]
+  provider?: 'claude' | 'chatgpt'
+  skills?: string[]
   outputDir: string
 }
 
@@ -93,11 +105,12 @@ type Action =
   | { t: 'templates'; templates: TemplateInfo[] }
   | { t: 'clearSetupLog' }
   | { t: 'stopping'; runId: string }
+  | { t: 'continueReview'; runId: string; error?: string }
   | { t: 'skills'; skills: SkillInfo[] }
   | { t: 'ack'; runId: string; at: number }
 
 const blankStages = (): RunState['stages'] =>
-  Object.fromEntries(STAGES.map((s) => [s.id, { status: 'pending' as StageStatus }])) as RunState['stages']
+  Object.fromEntries([...STAGES, ...REVIEW_STAGES].map((s) => [s.id, { status: 'pending' as StageStatus }])) as RunState['stages']
 
 export const newRunState = (runId: string, title = 'Run'): RunState => ({
   runId,
@@ -109,7 +122,7 @@ export const newRunState = (runId: string, title = 'Run'): RunState => ({
   callsDone: 0
 })
 
-function reduce(s: AppState, a: Action): AppState {
+export function reduce(s: AppState, a: Action): AppState {
   switch (a.t) {
     case 'screen':
       return { ...s, screen: a.screen, currentRunId: a.runId ?? s.currentRunId }
@@ -134,6 +147,11 @@ function reduce(s: AppState, a: Action): AppState {
         currentRunId: a.runId,
         runs: { ...s.runs, [a.runId]: { ...(s.runs[a.runId] ?? newRunState(a.runId, a.title)), title: a.title, meta: a.meta } }
       }
+    case 'continueReview': {
+      const r = s.runs[a.runId]
+      if (!r?.collection || r.done || r.stopping) return s
+      return { ...s, runs: { ...s.runs, [a.runId]: { ...r, continueRequested: !a.error, continueError: a.error } } }
+    }
     case 'stopping': {
       const r = s.runs[a.runId]
       return r && !r.done ? { ...s, runs: { ...s.runs, [a.runId]: { ...r, stopping: true } } } : s
@@ -146,14 +164,25 @@ function reduce(s: AppState, a: Action): AppState {
       }
       const prev = s.runs[e.runId] ?? newRunState(e.runId)
       let run: RunState = prev
-      if (e.type === 'progress') {
-        run = { ...prev, metrics: e.metrics, paused: e.paused }
+      if (e.type === 'resumed') {
+        // The engine reuses the run ID and can send events before resumeReview resolves.
+        run = { ...newRunState(e.runId, prev.title), meta: prev.meta }
+      } else if (prev.done) {
+        return s
+      } else if (e.type === 'progress') {
+        const eta = e.collection?.etaSeconds
+        run = {
+          ...prev, metrics: e.metrics, paused: e.paused, collection: e.collection,
+          collectionEtaAt: eta && eta > 0 && !e.paused ? Date.now() + eta * 1000 : undefined
+        }
       } else if (e.type === 'stage') {
         const old = prev.stages[e.stage]
         const now = Date.now()
         const changed = old?.status !== e.status
         const since = e.status === 'running' ? (old?.status === 'running' ? old.since : now) : old?.since
-        const took = e.status === 'done' && since ? now - since : old?.took
+        // Retrieval can finish, then reopen for replacement papers while reading continues.
+        const took = e.status === 'done' && old?.status === 'running' && since !== undefined
+          ? (old.took ?? 0) + now - since : old?.took
         run = {
           ...prev,
           stages: {

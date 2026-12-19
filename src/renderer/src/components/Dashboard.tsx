@@ -5,7 +5,8 @@ import { Activity, ArrowRight, ArrowUpRight, BookOpenText, ChevronRight, CircleC
   NotebookPen, Pause, PencilLine, Play, Search, TableProperties } from 'lucide-react'
 import type { RunSummary } from '../../../shared/ipc'
 import { DEFAULT_PROJECT, type Counter, type ResearchMode } from '../../../shared/research'
-import { useStore, type Screen } from '../store'
+import { canResumeReview, REVIEW_STAGES, useStore, type Screen } from '../store'
+import ReviewCollection from './ReviewCollection'
 import { useResearch, errorMessage } from '../research'
 
 const stats = ['searches', 'screened', 'downloaded', 'analyzed', 'reused', 'excluded'] as Counter[]
@@ -25,6 +26,7 @@ export default function Dashboard({ edit }: { edit: () => void }): JSX.Element {
     return () => { live = false }
   }, [project.id, runKey])
   const active = Object.values(state.runs).find(r => !r.done && r.meta?.projectId === project.id)
+  const stage = active?.meta?.kind === 'review' && REVIEW_STAGES.filter(s => active.stages[s.id].status === 'running').map(s => s.label).join(' and ')
   const results = workspace.results.filter(r => r.projectId === project.id)
   const count = articles.filter(a => a.access === 'Full text' && a.file).length
   const claims = workspace.claims.filter(c => runs.some(r => r.runId === c.runId))
@@ -51,12 +53,13 @@ export default function Dashboard({ edit }: { edit: () => void }): JSX.Element {
     </header>
     {error && <div role="alert" className="alert">{error}</div>}
     {active && <section className="dash-live card">
-      <header><Activity size={18} /><b>{active.paused ? 'Paused' : 'In progress'}</b><span>{active.title}</span>
+      <header><Activity size={18} /><b>{active.stopping ? 'Stopping…' : active.paused ? 'Paused' : stage || 'In progress'}</b><span title={active.title}>{active.title}</span>
         <button className="btn sm" disabled={active.stopping} onClick={() => void window.api.pauseRun(active.runId, !active.paused).catch(e => fail(errorMessage(e)))}>
           {active.paused ? <Play size={13} /> : <Pause size={13} />}{active.paused ? 'Resume' : 'Pause'}</button>
         <button className="btn sm primary" onClick={() => go('run', active.runId)}>View run <ArrowRight size={14} /></button>
       </header>
       <div>{stats.map(key => <div key={key}><b>{active.metrics?.[key] ?? 0}</b>{key}</div>)}</div>
+      <ReviewCollection run={active} />
     </section>}
     {intro && <section className="card onboard">
       <BookOpenText size={28} /><div><h2>Set up your research workspace</h2><p>Create projects with the + above. Add articles to the library or search from a question.</p></div>
@@ -91,10 +94,10 @@ export default function Dashboard({ edit }: { edit: () => void }): JSX.Element {
         <section className="card dash-panel">
           <header><h2>Recent runs</h2><button className="link" onClick={() => go('runs')}>All runs <ArrowRight size={14}/></button></header>
           {!runs.length && <p className="dash-note">Your first research run will appear here.</p>}
-          {runs.slice(0,3).map(r => <button className="dash-entry" key={r.runId} onClick={() => r.status === 'running' ? go('run', r.runId) : open(r)}>
+          {runs.slice(0,3).map(r => <button className="dash-entry" key={r.runId} onClick={() => r.status === 'running' ? go('run', r.runId) : canResumeReview(r) ? go('runs') : open(r)}>
             <span className="dash-doc">{r.kind === 'review' ? <FileSearch size={17} /> : <FilePenLine size={17} />}</span>
-            <span><b title={r.title}>{r.title}</b><small>{r.kind === 'review' ? 'Review' : 'Paper'} · {format(r.startedAt)} · {r.status === 'done' ? 'Completed' : r.status}</small></span>
-            {r.status === 'running' ? <Activity size={15} /> : <FolderOpen size={15}/>}
+            <span><b title={r.title}>{r.title}</b><small>{r.kind === 'review' ? 'Review' : 'Paper'} · {format(r.startedAt)} · {canResumeReview(r) ? 'Resume in Runs' : r.status === 'done' ? 'Completed' : r.status}</small></span>
+            {r.status === 'running' ? <Activity size={15} /> : canResumeReview(r) ? <ChevronRight size={15} /> : <FolderOpen size={15}/>}
           </button>)}
         </section>
       </div>

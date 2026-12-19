@@ -12,6 +12,7 @@ import { IPC, type RunEvent, type RunSummary, type StartRunRequest } from '../sh
 import type { Logger, RunContext } from '../engine/types'
 import { CancelledError } from '../engine/types'
 import { RunProgress } from '../engine/run-progress'
+import { saveAtomic } from '../engine/research-cache'
 import { DEFAULT_PROJECT } from '../shared/research'
 import { cacheForRun } from './research'
 import { runReview, validateReview } from '../engine/agents/review'
@@ -25,6 +26,7 @@ import { builtInTemplatesDir, resolveTemplate } from './templates'
 import { writeDraft, type DraftVenue } from './venue-drafts'
 import { parseTemplateMeta } from './templates-core'
 import { friendlyError, markStaleRuns, runFolderName, uniqueName } from './runs-core'
+import { discardRecovery, recoveryDir, restoreRequest, saveRequest } from './review-recovery'
 
 type Emit = (e: RunEvent) => void
 
@@ -36,8 +38,7 @@ const historyFile = (): string => join(app.getPath('userData'), 'runs.json')
 export const toolsDir = (): string => join(app.getPath('userData'), 'tools')
 
 async function saveHistory(): Promise<void> {
-  await fs.mkdir(app.getPath('userData'), { recursive: true })
-  await fs.writeFile(historyFile(), JSON.stringify(history, null, 2), 'utf8')
+  await saveAtomic(historyFile(), history)
 }
 
 export async function initRuns(): Promise<void> {
@@ -47,7 +48,7 @@ export async function initRuns(): Promise<void> {
     const parsed = JSON.parse(await fs.readFile(historyFile(), 'utf8'))
     const r = markStaleRuns(Array.isArray(parsed) ? parsed : [])
     history = r.runs
-    if (r.changed) await saveHistory()
+    if (r.changed) await saveHistory().catch(() => {})
   } catch {
     history = []
   }
@@ -62,8 +63,18 @@ export function cancelRun(runId: string): void {
   if (active && active.runId === runId) active.ctl.abort()
 }
 
+// Closing the app must also stop the provider subprocesses for this run.
+export function stopActiveRun(): void {
+  active?.ctl.abort()
+}
+
 export function pauseRun(runId: string, paused: boolean): void {
   if (active?.runId === runId && typeof paused === 'boolean') active.progress.setPaused(paused)
+}
+
+export function continueReview(runId: string): void {
+  if (!active || active.runId !== runId) throw new Error('This review is no longer collecting papers.')
+  active.progress.continueReview()
 }
 
 async function copyMaterials(src: string, dest: string, warn: (m: string) => void): Promise<void> {
@@ -98,12 +109,29 @@ export async function startRun(req: StartRunRequest, wc: WebContents): Promise<s
   }
 }
 
-async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string> {
+export async function resumeReview(runId: string, wc: WebContents): Promise<string> {
+  if (starting || active) throw new Error('Finish the active run before resuming a review.')
+  starting = true
+  try {
+    await initRuns()
+    const summary = history.find(r => r.runId === runId)
+    if (!summary?.resumable) throw new Error('No recovery data is available for this review.')
+    const dir = recoveryDir(app.getPath('userData'), runId)
+    const req = await restoreRequest(dir, summary).catch(() => {
+      throw new Error('Could not restore this review. Check that the original run folder and recovery data are available.')
+    })
+    return await prepareRun(req, wc, summary)
+  } finally {
+    starting = false
+  }
+}
+
+async function prepareRun(req: StartRunRequest, wc: WebContents, previous?: RunSummary): Promise<string> {
   await initRuns()
   if (req.provider !== 'claude' && req.provider !== 'chatgpt') throw new Error('Choose Claude or ChatGPT.')
   const settings = await loadSettings()
-  const outputDir = req.outputDir?.trim() || settings.outputDir
-  const runId = randomUUID()
+  const outputDir = previous?.runDir ?? (req.outputDir?.trim() || settings.outputDir)
+  const runId = previous?.runId ?? randomUUID()
   const emit: Emit = (e) => {
     if (!wc.isDestroyed()) wc.send(IPC.runEvent, e)
   }
@@ -113,7 +141,7 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
   let engine: 'pdflatex' | undefined
   if (req.kind === 'review') {
     const review = validateReview(req)
-    if (review.contextDir) await contextPath(review.contextDir)
+    if (review.contextDir && !previous) await contextPath(review.contextDir)
   } else {
     templateDir = await resolveTemplate(req.templateId)
     if (!templateDir) throw new Error(`Template "${req.templateId}" was not found.`)
@@ -142,22 +170,36 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
     )
   }
 
-  await fs.mkdir(outputDir, { recursive: true })
+  if (!previous) await fs.mkdir(outputDir, { recursive: true })
   if (req.kind !== 'review' && !req.generateMaterials) {
     const rel = relative(req.materialsDir, await fs.realpath(outputDir))
     if (!isAbsolute(rel) && rel !== '..' && !rel.startsWith('..\\') && !rel.startsWith('../'))
       throw new Error('Choose a save location outside your materials folder to avoid copying a run into itself.')
   }
-  const runDir = join(outputDir, uniqueName(runFolderName(title, new Date()), (n) => existsSync(join(outputDir, n))))
-  await fs.mkdir(runDir, { recursive: true })
+  const runDir = previous?.runDir ?? join(outputDir, uniqueName(runFolderName(title, new Date()), (n) => existsSync(join(outputDir, n))))
+  if (!previous) await fs.mkdir(runDir, { recursive: true })
 
   const projectId = req.projectId ?? DEFAULT_PROJECT
   const ctl = new AbortController()
-  const progress = new RunProgress(ctl.signal, (metrics, paused) => emit({ type: 'progress', runId, metrics, paused }))
-  const summary: RunSummary = { runId, title, kind: req.kind ?? 'paper', runDir, startedAt: Date.now(), status: 'running', projectId, metrics: progress.metrics }
-  history.push(summary)
-  await saveHistory()
+  const progress = new RunProgress(ctl.signal, (metrics, paused, collection) => emit({ type: 'progress', runId, metrics, paused, collection }))
+  const summary: RunSummary = { runId, title, kind: req.kind ?? 'paper', runDir, startedAt: Date.now(), status: 'running',
+    projectId, metrics: progress.metrics, provider: req.provider, resumable: req.kind === 'review' }
+  const checkpointDir = recoveryDir(app.getPath('userData'), runId)
+  if (req.kind === 'review' && !previous) await saveRequest(checkpointDir, summary, req)
+  const position = previous ? history.indexOf(previous) : history.length
+  history[position] = summary
+  try {
+    await saveHistory()
+  } catch (e) {
+    if (previous) history[position] = previous
+    else {
+      history.pop()
+      if (req.kind === 'review') await discardRecovery(checkpointDir)
+    }
+    throw e
+  }
   active = { runId, ctl, progress }
+  if (previous) emit({ type: 'resumed', runId })
 
   const logFile = join(runDir, 'run.log')
   const write = (level: 'info' | 'warn' | 'error', message: string): void => {
@@ -170,12 +212,14 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
     emit({ type: 'log', runId, level, message, time })
   }
   const log: Logger = {
+    collection: progress.collection,
     checkpoint: progress.checkpoint,
     count: progress.count,
     info: (m) => write('info', m),
     warn: (m) => write('warn', m),
     error: (m) => write('error', m),
     stage: (stage, status, detail) => {
+      if (req.kind === 'review' && (stage === 'writing' || stage === 'verification' || stage === 'finalize')) progress.finishCollection()
       write('info', `[${stage}] ${status}${detail ? ' - ' + detail : ''}`)
       emit({ type: 'stage', runId, stage, status, detail })
     }
@@ -202,8 +246,12 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
       await progress.checkpoint()
       if (skills.length) log.info(`Writing skills: ${skills.map(s => s.name).join(', ')}`)
       if (req.kind === 'review') {
-        summary.reviewPath = await runReview(req, { llm, log, cache, skills, signal: ctl.signal, runDir, apiKey: settings.semanticScholarApiKey || undefined })
+        if (previous) log.info('Resuming the review from the last saved checkpoint.')
+        summary.reviewPath = await runReview(req, { llm, log, cache, skills, signal: ctl.signal, runDir,
+          resume: !!previous, checkpointDir, continueWithCollected: progress.continueWithCollected,
+          apiKey: settings.semanticScholarApiKey || undefined })
         summary.status = 'done'
+        summary.resumable = false
         return
       }
       if (!templateDir) throw new Error('Choose a template.')
@@ -264,8 +312,11 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
       summary.status = cancelled ? 'cancelled' : 'failed'
       write(cancelled ? 'warn' : 'error', error)
     } finally {
+      progress.finishCollection()
+      await saveHistory().then(async () => {
+        if (summary.status === 'done' && req.kind === 'review') await discardRecovery(checkpointDir)
+      }).catch(() => {})
       active = null
-      await saveHistory().catch(() => {})
       emit({ type: 'done', runId, ok: summary.status === 'done', pdfPath, reviewPath: summary.reviewPath, runDir, error })
     }
   })()

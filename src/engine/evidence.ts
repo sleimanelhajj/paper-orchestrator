@@ -3,11 +3,12 @@ import { basename, isAbsolute, join } from 'node:path'
 import { createHash } from 'node:crypto'
 import type { LibraryItem, RunSummary, SourceOptions } from '../shared/ipc'
 import { selectedIndexes } from '../shared/indexes'
-import { downloadPdf, extractPdf, readLocalPdf, type PdfText } from './pdf'
+import { downloadPdf, extractPdf, publicFile, readLocalPdf, type PdfText } from './pdf'
+import { ATTEMPT_MS, DownloadHosts, PAPER_MS, Slots, within } from './download-control'
 import { findAccess, withAccess, type ScholarPaper } from './scholar'
 import { plosPdf, preprintCopy, readPreprint } from './preprint'
 import { pmcCopy, articleText, type OpenCopy } from './repositories'
-import { throwIfCancelled, type LLMClient, type Logger } from './types'
+import { CancelledError, throwIfCancelled, type LLMClient, type Logger } from './types'
 import { mapLimit, writeJSON, writeText } from './util'
 
 export interface Evidence {
@@ -30,8 +31,15 @@ export interface EvidenceContext {
   log: Logger
   llm: LLMClient
   question: string
-  stage: 'writing' | 'literature'
+  stage: 'writing' | 'literature' | 'retrieval'
   download?: typeof downloadPdf
+  review?: {
+    stop: AbortSignal | undefined
+    saved(index: number): Study | undefined
+    restore(index: number): Retrieval | undefined
+    retrieved(index: number, value: Retrieval): Promise<void>
+    complete(index: number, value: Study, reused?: boolean): Promise<void>
+  }
 }
 export interface Document {
   paper: ScholarPaper
@@ -148,123 +156,231 @@ function failure(error: unknown): string {
   if (error instanceof Error && error.name === 'TimeoutError') return 'Timed out'
   const message = error instanceof Error ? error.message : ''
   const code = (error as NodeJS.ErrnoException)?.code
-  if (/^(HTTP \d+|No PDF data|Timed out|Response too large|Unsupported PDF address|Publisher DOI mismatch|Non-public destination|Too many redirects|PDF exceeds 75 MB|No public PMC files|No matching open PMC version|No readable repository text|Landing page without a readable PDF)$/.test(message)) return message
+  if (/^(HTTP \d+|Host cooling down|No PDF data|Timed out|Response too large|Unsupported PDF address|Publisher DOI mismatch|Non-public destination|Too many redirects|PDF exceeds 75 MB|No public PMC files|No matching open PMC version|No readable repository text|Landing page without a readable PDF)$/.test(message)) return message
   if (message.startsWith('PDF text unavailable')) return 'No extractable text'
   return code && /^[A-Z_0-9]+$/.test(code) ? code : 'Retrieval failed'
 }
 
 export interface Retrieval {
+  paper?: ScholarPaper
   document?: Document
   attempts: string[]
 }
 
-export async function retrieve(paper: ScholarPaper, ctx: Pick<EvidenceContext,'runDir'|'signal'|'download'>): Promise<Retrieval> {
-  const { signal, download = downloadPdf } = ctx
-  const attempts: string[] = []
+type RetrievalContext = Pick<EvidenceContext, 'runDir' | 'signal' | 'download' | 'review'>
+interface PreparedCopy {
+  data: Buffer
+  text: PdfText
+  source: string
+  plain?: boolean
+}
+
+// A batch of replacements shares the same host health as the initial batch.
+// Independent runs and explicit library retries start with a clean slate.
+const runHosts = new WeakMap<AbortSignal, DownloadHosts>()
+
+async function prepareCopy(paper: ScholarPaper, ctx: RetrievalContext, budget: AbortSignal,
+  attempts: string[], hosts: DownloadHosts, cpu: Slots): Promise<PreparedCopy | undefined> {
+  const stop = ctx.review?.stop
+  // Continue stops new transfers. Finish extracting a PDF already in memory.
+  const signal = stop ? AbortSignal.any([budget, stop]) : budget
+  throwIfCancelled(signal)
   const tried = new Set<string>()
   let repository: OpenCopy = {}
   if (paper.pmcid) {
-    try { repository = await pmcCopy(paper, signal) }
-    catch (e) { throwIfCancelled(signal); attempts.push('PubMed Central · ' + failure(e)) }
+    try {
+      repository = await within(signal, 12_000, s => pmcCopy(paper, s,
+        (url, t, accept, cap, ms) => publicFile(url, t, accept, cap, ms, hosts)))
+    } catch (e) { throwIfCancelled(signal); attempts.push('PubMed Central · ' + failure(e)) }
   }
   let preprint: Awaited<ReturnType<typeof preprintCopy>>
   if (!ctx.download) {
-    try { preprint = await preprintCopy(paper, signal) }
+    try { preprint = await within(signal, 12_000, s => preprintCopy(paper, s)) }
     catch (e) { throwIfCancelled(signal); attempts.push('Preprint lookup · ' + failure(e)) }
-  }
-  const saveText = async (body: string, name: string): Promise<Retrieval> => {
-    throwIfCancelled(signal)
-    const file = await saveArticle(ctx.runDir, Buffer.from(body), paper.title, '.txt')
-    const text = { pages: [body.slice(0, 220000)], title: paper.title, author: '', total: 1, clipped: body.length > 220000 }
-    attempts.push(name + ' · Article text saved')
-    return { document: { paper, text, file }, attempts }
   }
   const direct = (paper.pdfUrls ?? []).filter(link => !/^https:\/\/(?:dx\.)?doi\.org\//i.test(link))
   const doi = paper.doi && paper.openAccess ? 'https://doi.org/' + paper.doi : undefined
-  // Use the official cloud article service instead of the interactive PMC website.
-  for (const url of [preprint?.pdf, plosPdf(paper.doi), repository.pdf, ...direct, ...(paper.pdfUrls ?? []), ...(paper.landingUrls ?? []), doi]) {
+  // Try verified text immediately after its matching PDF. Don't let unrelated
+  // landing pages consume the paper's budget before we can read the repository.
+  const links = [preprint?.pdf, preprint?.xml, repository.pdf, repository.text, plosPdf(paper.doi),
+    ...direct, ...(paper.pdfUrls ?? []), ...(paper.landingUrls ?? []), doi]
+  for (const url of links) {
     throwIfCancelled(signal)
     if (!url || tried.has(url) || tried.size >= 7 || /^https:\/\/(?:pmc|www)\.ncbi\.nlm\.nih\.gov\//i.test(url)) continue
     tried.add(url)
-    let data: Buffer
-    let text: PdfText
-    let host = 'Source'
+    let source = 'Source'
     try {
-      host = new URL(url).hostname
-      // Prefer a versioned PDF, then use verified article XML before retrying landing pages.
-      const transfer = preprint?.pdf === url ? AbortSignal.any([signal, AbortSignal.timeout(45000)]) : signal
-      data = await download(url, transfer, paper.doi)
-      text = await extractPdf(data, signal)
+      const host = new URL(url).hostname
+      source = host
+      if (url === repository.text || url === preprint?.xml) {
+        source = url === repository.text ? 'PubMed Central' : preprint!.archive
+        const body = await within(signal, ATTEMPT_MS, s => hosts.run(host, s, () =>
+          url === repository.text ? articleText(url, s) : readPreprint(url, paper.doi!, s)))
+        const text = { pages: [body.slice(0, 220000)], title: paper.title, author: '', total: 1, clipped: body.length > 220000 }
+        return { text, data: Buffer.from(body), source, plain: true }
+      }
+      const data = ctx.download
+        ? await within(signal, ATTEMPT_MS, s => hosts.run(host, s, () => ctx.download!(url, s, paper.doi)))
+        : await downloadPdf(url, signal, paper.doi, hosts)
+      const text = await cpu.run(budget, () => extractPdf(data, budget))
+      return { data, text, source }
     } catch (e) {
       throwIfCancelled(signal)
-      attempts.push(host + ' · ' + failure(e))
-      if (preprint?.pdf === url && paper.doi) {
-        let body = ''
-        try { body = await readPreprint(preprint.xml, paper.doi, signal) }
-        catch (e) { throwIfCancelled(signal); attempts.push(preprint.archive + ' text · ' + failure(e)) }
-        if (body) return saveText(body, preprint.archive)
-      }
-      continue
+      attempts.push(source + ' · ' + failure(e))
     }
-    throwIfCancelled(signal)
-    const file = await savePdf(ctx.runDir, data, paper.title)
-    attempts.push(host + ' · PDF saved')
-    return { document: { paper, text, file }, attempts }
-  }
-  if (repository.text) {
-    let body = ''
-    try { body = await articleText(repository.text, signal) }
-    catch (e) { throwIfCancelled(signal); attempts.push('PMC text · ' + failure(e)) }
-    if (body) return saveText(body, 'PubMed Central')
   }
   if (!attempts.length) attempts.push('No open link indexed')
-  return { attempts }
+}
+
+export async function retrieve(paper: ScholarPaper, ctx: RetrievalContext,
+  hosts = new DownloadHosts(), cpu = new Slots(2)): Promise<Retrieval> {
+  const attempts: string[] = []
+  let copy: PreparedCopy | undefined
+  try {
+    copy = await within(ctx.signal, PAPER_MS, budget => prepareCopy(paper, ctx, budget, attempts, hosts, cpu))
+  } catch (e) {
+    throwIfCancelled(ctx.signal)
+    if (!(e instanceof Error && e.name === 'TimeoutError')) throw e
+    attempts.push('Paper time limit reached')
+  }
+  throwIfCancelled(ctx.signal)
+  if (!copy) return { paper, attempts }
+  // Never race storage against a timer. Disk errors must fail the run, and
+  // expired requests must not create stray files after the run has finished.
+  const file = await saveArticle(ctx.runDir, copy.data, paper.title, copy.plain ? '.txt' : '.pdf')
+  attempts.push(copy.source + (copy.plain ? ' · Article text saved' : ' · PDF saved'))
+  return { paper, document: { paper, text: copy.text, file }, attempts }
 }
 
 export async function resolveCopies(online: ScholarPaper[], signal: AbortSignal, log: Logger): Promise<ScholarPaper[]> {
-  const info = await findAccess(online, signal)
-  throwIfCancelled(signal)
-  info.errors.forEach(err => log.warn('Open copy lookup · ' + err))
-  return online.map(p => withAccess(p, info.details.get(p.doi?.toLowerCase().trim() ?? '')))
+  if (!online.length) return []
+  const batches: ScholarPaper[][] = []
+  for (let i = 0; i < online.length; i += 15) batches.push(online.slice(i, i + 15))
+  return (await mapLimit(batches, 2, async batch => {
+    try {
+      const info = await within(signal, 15_000, s => findAccess(batch, s))
+      throwIfCancelled(signal)
+      info.errors.forEach(err => log.warn('Open copy lookup · ' + err))
+      return batch.map(p => withAccess(p, info.details.get(p.doi?.toLowerCase().trim() ?? '')))
+    } catch (e) {
+      throwIfCancelled(signal)
+      if (!(e instanceof Error && e.name === 'TimeoutError')) throw e
+      log.warn('Open copy lookup timed out. Trying indexed links.')
+      return batch
+    }
+  })).flat()
 }
 
 export async function studyPapers(local: Document[], online: ScholarPaper[], download: boolean, ctx: EvidenceContext): Promise<Study[]> {
-  const { log, stage, signal } = ctx
-  const count = local.length + online.length
-  let done = 0
-  if (download && online.length) log.stage(stage, 'running', 'Checking open repositories for ' + online.length + ' sources')
+  const { log, stage, review } = ctx
+  const failed = new AbortController()
+  const signal = AbortSignal.any([ctx.signal, failed.signal])
+  const network = review?.stop ? AbortSignal.any([signal, review.stop]) : signal
+  const hosts = runHosts.get(ctx.signal) ?? new DownloadHosts()
+  runHosts.set(ctx.signal, hosts)
+  const transfers = new Slots(8)
+  const cpu = new Slots(2)
+  const readers = new Slots(3)
+  const progress = (message: string): void => {
+    if (!review && stage !== 'retrieval') log.stage(stage, 'running', message)
+  }
   await log.checkpoint?.()
-  const enriched = download && !ctx.download ? await resolveCopies(online, signal, log) : online
-  const items = [...local.map(doc => ({ doc, paper: doc.paper })), ...enriched.map(paper => ({ doc: undefined, paper }))]
-  const studies = await mapLimit(items, 3, async ({ doc, paper }): Promise<Study> => {
-    throwIfCancelled(signal)
-    if (doc || download) log.stage(stage, 'running', 'Reading sources · ' + done + '/' + count)
+  throwIfCancelled(signal)
+  const items = [...local.map(doc => doc.paper), ...online].map((paper, i) => {
+    const saved = review?.saved(i)
+    const restored = saved ? undefined : review?.restore(i)
+    return { paper, saved, restored, doc: local[i] }
+  })
+  const pending = items.filter(item => !item.doc && !item.saved && !item.restored)
+  let done = items.filter(item => item.saved).length
+  if (download && !ctx.download && pending.length && !network.aborted) {
+    progress('Checking open repositories for ' + pending.length + ' sources')
+    try {
+      const enriched = await resolveCopies(pending.map(item => item.paper), network, log)
+      pending.forEach((item, i) => { item.paper = enriched[i] })
+    } catch (e) {
+      throwIfCancelled(signal)
+      if (!review?.stop?.aborted || !(e instanceof CancelledError)) throw e
+    }
+  }
+
+  const collect = async (paper: ScholarPaper, doc?: Document): Promise<Retrieval | undefined> => {
+    if (!doc && review?.stop?.aborted) return
     await log.checkpoint?.()
-    const stored = !doc && download ? await ctx.cache?.existing(paper, signal) : undefined
-    const { document, attempts } = doc ? { document: doc, attempts: ['Attached PDF'] } : stored ?
-      { document: { paper, file: await savePdf(ctx.runDir, stored.data, paper.title), text: stored.text }, attempts: ['Reused project PDF'] } :
-      download ? await retrieve(paper, ctx) : { document: undefined, attempts: ['PDF downloads off'] }
-    if (document && !doc && !stored) log.count?.('downloaded')
-    await log.checkpoint?.()
     throwIfCancelled(signal)
+    if (doc) return { paper, document: doc, attempts: ['Attached PDF'] }
+    if (review?.stop?.aborted) return
+    if (!download) return { paper, attempts: ['PDF downloads off'] }
+    if (ctx.cache) {
+      const stored = await cpu.run(signal, () => ctx.cache!.existing(paper, signal))
+      throwIfCancelled(signal)
+      if (stored) {
+        const file = await savePdf(ctx.runDir, stored.data, paper.title)
+        return { paper, document: { paper, file, text: stored.text }, attempts: ['Reused project PDF'] }
+      }
+    }
+    try {
+      const result = await retrieve(paper, { ...ctx, signal }, hosts, cpu)
+      if (result.document) log.count?.('downloaded')
+      else if (review?.stop?.aborted) return
+      return result
+    } catch (e) {
+      throwIfCancelled(signal)
+      if (!review?.stop?.aborted || !(e instanceof CancelledError)) throw e
+    }
+  }
+
+  // Release the download slot before waiting for a model. Only extracted text
+  // and file names enter the reading queue, never unbounded raw PDF buffers.
+  const tasks = items.map(async ({ paper, saved, restored, doc }, i): Promise<Study | undefined> => {
+    if (saved) return saved
+    const result = restored ?? await transfers.run(signal, () => collect(paper, doc))
+    if (!result) return
+    throwIfCancelled(signal)
+    if (!restored) await review?.retrieved(i, result)
+    throwIfCancelled(signal)
+    const { document, attempts } = result
+    paper = document?.paper ?? result.paper ?? paper
     for (const attempt of attempts) log.info(paper.title.slice(0, 65) + ' · ' + attempt)
     let evidence: Evidence
+    let reused = false
     if (document) {
-      const read = () => analyze(document, ctx)
-      const result = ctx.cache ? await ctx.cache.notes(document, ctx.question, read) : { evidence: await read(), reused: false }
-      evidence = result.evidence
-      log.count?.(result.reused ? 'reused' : 'analyzed')
-      if (result.reused) log.info('Reused reading notes · ' + paper.title.slice(0, 100))
+      const notes = await readers.run(signal, async () => {
+        await log.checkpoint?.()
+        throwIfCancelled(signal)
+        progress('Reading sources · ' + done + '/' + items.length)
+        const read = () => analyze(document, { ...ctx, signal })
+        return ctx.cache ? ctx.cache.notes(document, ctx.question, read) : { evidence: await read(), reused: false }
+      })
+      throwIfCancelled(signal)
+      evidence = notes.evidence
+      reused = notes.reused
+      log.count?.(reused ? 'reused' : 'analyzed')
+      if (reused) log.info('Reused reading notes · ' + paper.title.slice(0, 100))
     } else evidence = { label: 'Abstract only', reason: attempts.slice(0, 3).join(' / ') }
     evidence.attempts = attempts
     done++
     if (document || paper.abstract.trim()) log.info(evidence.label + ' · ' + paper.title.slice(0, 140))
-    return { paper, evidence }
+    const study = { paper, evidence }
+    await review?.complete(i, study, reused)
+    return study
   })
+  let studies: Study[]
+  try {
+    studies = (await Promise.all(tasks)).filter((s): s is Study => !!s)
+  } catch (e) {
+    // Stop queued work, close active transfers and drain outstanding writes.
+    failed.abort()
+    await Promise.allSettled(tasks)
+    throwIfCancelled(ctx.signal)
+    throw e
+  }
   throwIfCancelled(signal)
   const usable = studies.filter(s => s.evidence.file || s.paper.abstract.trim())
-  if (usable.length !== studies.length) log.count?.('excluded', studies.length - usable.length)
-  if (usable.length !== studies.length) log.warn('Skipped ' + (studies.length - usable.length) + ' sources with no readable PDF or abstract.')
+  if (!review && usable.length !== studies.length) {
+    log.count?.('excluded', studies.length - usable.length)
+    log.warn('Skipped ' + (studies.length - usable.length) + ' sources with no readable PDF or abstract.')
+  }
   return usable
 }
 

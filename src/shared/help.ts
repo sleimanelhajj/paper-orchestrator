@@ -43,7 +43,12 @@ export const GUIDES = [
   },
   {
     group: 'Results', title: 'Can I pause a run and resume it later?',
-    body: 'Open the active run from Runs. Choose Pause to hold upcoming work at a checkpoint. Current operations can finish. Keep the app open and choose Resume to continue. Stop run ends the run and leaves completed files in the folder. Closing the app interrupts the run.',
+    body: 'Open Runs and choose Pause to hold upcoming work. Current operations can finish. Choose Resume to continue. If you close the app or stop a review started in version 0.6.2 or later, open Runs in the same project and choose Resume review. Keep the original run folder and app profile. A search interrupted before selection can run again. Full paper runs require the app to stay open.',
+    screen: 'runs', link: 'Open Runs'
+  },
+  {
+    group: 'Results', title: 'Can I start synthesis with the papers already collected?',
+    body: 'In an active review, watch retrieval and reading separately. After the first eligible paper is ready, choose Continue with collected papers. This stops remaining downloads and replacement searches. Files already retrieved finish reading. Your full-text requirement still applies. The estimate covers retrieval and reading of the current candidates. Replacement papers can extend it. Synthesis and the optional verification step follow.',
     screen: 'runs', link: 'Open Runs'
   },
   {

@@ -1,6 +1,7 @@
 .review-depth .option-detail + .option-line { margin-top: 12px; }
+.run-activity { margin-bottom: 20px; }
 .research-counters {
-  margin: 0 0 20px;
+  margin: 0;
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
   padding: 14px 0;
@@ -10,6 +11,23 @@
 .research-counters > div + div { border-left: 1px solid var(--rule-soft); }
 .research-counters dt { font-size: 12px; color: var(--ink-2); }
 .research-counters dd { margin: 3px 0 0; font-size: 22px; font-weight: 600; line-height: 1.2; }
+.review-collection {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  font-size: 13px;
+  color: var(--ink-2);
+  border-top: 1px solid var(--rule-soft);
+}
+.review-collection > div { flex: 1 1 340px; }
+.review-collection b { color: var(--pencil-ink); font-weight: 600; }
+.review-collection p { margin: 3px 0 0; font-size: 12.5px; }
+.review-collection .alert { flex-basis: 100%; }
+.dash-live .review-collection { margin-top: 12px; padding: 12px 0 0; }
+.run-grid .gdetail { white-space: normal; overflow-wrap: anywhere; }
+.runlist .acts { flex-wrap: wrap; }
 .page:has(.research-counters) .page-head h1 { overflow-wrap: anywhere; text-wrap: pretty; }
 @container (max-width: 880px) {
   .research-counters > div { padding: 0 10px; }

@@ -59,7 +59,7 @@ On **New paper** or **Literature review**, click a skill name to change it for t
 1. In **Review prompt**, write your question, scope and exclusions together. For example, “Which evaluation methods work best for small datasets? Compare studies since 2020 and exclude simulations.”
 2. Optionally paste a path into **Context folder** or use **Browse**. Set a start year if needed and an inclusive cutoff month. Dates apply to web results.
 3. Select up to 10, 20 or 40 sources, a provider and a save folder. Select **Start review**. No experiment files are required.
-4. Follow the search plan, search results, synthesis and report stages. Keep the app open. **Stop run** preserves files already written.
+4. Follow the search plan, search results, retrieval, reading, synthesis, optional verification and report stages. **Stop run** preserves files already written.
 5. In **Runs**, select **Open review**. Click a citation number to jump to its reference. A title opens the DOI or arXiv page when available, or a title search. Print from the browser to save a PDF.
 
 Open **Paper sources → Search sources** to choose where to search. Web records need a date and either an abstract or a link to usable article text. The source count is a maximum. Verify claims against primary sources. Use a separately documented protocol for systematic reviews.
@@ -110,7 +110,11 @@ Use **Context folder** for background. To make a PDF a citable source, use **Add
 
 ### Track, pause or stop a run
 
-Use **Runs** to reopen the active paper or review. Check progress and open the log for details. **Pause** holds upcoming work at a checkpoint. Operations already underway can finish. Leave the app open and choose **Resume** to continue. **Stop run** ends the run and preserves files already written. Closing the app interrupts the run.
+Use **Runs** to reopen the active paper or review. **Pause** holds upcoming work at a checkpoint. Operations already underway can finish. Choose **Resume** to continue. **Stop run** ends the run and preserves files already written.
+
+Retrieval and reading can overlap. The estimate covers those two steps for the currently queued sources and changes as replacement papers are added. The downloader limits simultaneous requests per host, gives each paper up to a minute for retrieval, and temporarily skips sites that repeatedly fail. The AI can take longer to read large papers. Choose **Continue with collected papers** once a source is ready to stop outstanding downloads, complete readings already in the queue and start synthesis with eligible evidence. A required full-text filter stays in force.
+
+For reviews started with 0.6.2 or later, choose **Runs → Resume review** after a stop, interruption or restart. Resume uses the original project, folder, provider and filters with the current model settings. Keep the app profile and run folder intact. Until completion the profile contains recovery data including the prompt, local paths, context excerpts, selections, extracted text and drafts. Unfinished work such as a search interrupted before selection or an in-flight AI call can repeat. Full paper runs still require the app to stay open.
 
 ## 4. Write a full paper
 

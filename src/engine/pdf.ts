@@ -7,6 +7,7 @@ import type { IncomingMessage } from 'node:http'
 import ipaddr from 'ipaddr.js'
 import { Parser } from 'htmlparser2'
 import { throwIfCancelled } from './types'
+import { ATTEMPT_MS, DownloadHosts, within } from './download-control'
 
 export const MAX_PDF = 75 * 1024 * 1024
 export interface PdfText {
@@ -32,7 +33,7 @@ export function pdfUrl(raw: string): URL {
 
 async function request(url: URL, signal: AbortSignal, accept: string): Promise<IncomingMessage> {
   // Resolve once and pin the checked public address. Repeat for every redirect.
-  const addresses = await lookup(url.hostname, { all: true })
+  const addresses = await within(signal, 8000, () => lookup(url.hostname, { all: true }))
   const target = addresses.find(a => a.family === 4) ?? addresses[0]
   if (!target || addresses.some(a => !publicAddress(a.address))) throw new Error('Non-public destination')
   signal.throwIfAborted()
@@ -42,7 +43,7 @@ async function request(url: URL, signal: AbortSignal, accept: string): Promise<I
       lookup: (_host, _opts, done) => done(null, target.address, target.family),
       headers: { Accept: accept, 'Accept-Encoding': 'identity', 'User-Agent': 'PaperOrchestrator/0.6.0 (scholarly article reader)' }
     }, resolve).once('error', reject)
-    req.setTimeout(40000, () => req.destroy(new Error('Timed out')))
+    req.setTimeout(8000, () => req.destroy(new Error('Timed out')))
   })
 }
 
@@ -73,19 +74,19 @@ export function advertisedPdf(html: string, base: string, doi?: string): string 
   return pdfUrl(new URL(href.trim(), base).href).href
 }
 
-export async function publicFile(raw: string, signal: AbortSignal, accept: string, limit: number, timeoutMs = 20000): Promise<{ data: Buffer; url: URL }> {
-  const timeout = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
-  let url = pdfUrl(raw)
-  for (let hop = 0; hop <= 6; hop++) {
+export async function publicFile(raw: string, signal: AbortSignal, accept: string, limit: number,
+  timeoutMs = 20000, hosts = new DownloadHosts()): Promise<{ data: Buffer; url: URL }> {
+  const getHop = async (url: URL, timeout: AbortSignal): Promise<Buffer | URL> => {
     const res = await request(url, timeout, accept)
     try {
       if ([301, 302, 303, 307, 308].includes(res.statusCode ?? 0) && res.headers.location) {
         const next = new URL(res.headers.location, url)
         if (next.protocol === 'http:') next.protocol = 'https:'
-        url = pdfUrl(next.href)
-        continue
+        return pdfUrl(next.href)
       }
-      if (res.statusCode !== 200) throw new Error('HTTP ' + res.statusCode)
+      if (res.statusCode !== 200) throw Object.assign(new Error('HTTP ' + res.statusCode), {
+        retryAfter: res.headers['retry-after']
+      })
       const html = /text\/html/i.test(res.headers['content-type'] ?? '')
       const cap = html ? Math.min(limit, 2500000) : limit
       const tooLarge = limit === MAX_PDF && !html ? 'PDF exceeds 75 MB' : 'Response too large'
@@ -97,29 +98,34 @@ export async function publicFile(raw: string, signal: AbortSignal, accept: strin
         if (len > cap) throw new Error(tooLarge)
         parts.push(part)
       }
-      return { data: Buffer.concat(parts), url }
+      return Buffer.concat(parts)
     } finally {
       res.destroy()
     }
   }
-  throw new Error('Too many redirects')
+  return within(signal, timeoutMs, async timeout => {
+    let url = pdfUrl(raw)
+    for (let hop = 0; hop <= 6; hop++) {
+      const result = await hosts.run(url.hostname, timeout, () => getHop(url, timeout))
+      if (Buffer.isBuffer(result)) return { data: result, url }
+      url = result
+    }
+    throw new Error('Too many redirects')
+  })
 }
 
-export async function downloadPdf(raw: string, signal: AbortSignal, doi?: string): Promise<Buffer> {
-  let link = raw
-  for (let page = 0; page < 2; page++) {
-    const fetch = (): ReturnType<typeof publicFile> => publicFile(link, signal, 'application/pdf,text/html;q=0.9,*/*;q=0.5', MAX_PDF, 300000)
-    const result = await fetch().catch(e => {
-      signal.throwIfAborted()
-      if (!['ECONNRESET', 'EPIPE', 'ETIMEDOUT', 'EAI_AGAIN'].includes(e.code) && !/^HTTP 50[234]$/.test(e.message)) throw e
-      return fetch()
-    })
-    if (result.data.subarray(0, 1024).includes('%PDF-')) return checkPdf(result.data)
-    const next = advertisedPdf(result.data.toString('utf8', 0, 750000), result.url.href, doi)
-    if (!next || next === link || next === result.url.href) break
-    link = next
-  }
-  throw new Error('Landing page without a readable PDF')
+export async function downloadPdf(raw: string, signal: AbortSignal, doi?: string, hosts = new DownloadHosts()): Promise<Buffer> {
+  return within(signal, ATTEMPT_MS, async attempt => {
+    let link = raw
+    for (let page = 0; page < 2; page++) {
+      const result = await publicFile(link, attempt, 'application/pdf,text/html;q=0.9,*/*;q=0.5', MAX_PDF, ATTEMPT_MS, hosts)
+      if (result.data.subarray(0, 1024).includes('%PDF-')) return checkPdf(result.data)
+      const next = advertisedPdf(result.data.toString('utf8', 0, 750000), result.url.href, doi)
+      if (!next || next === link || next === result.url.href) break
+      link = next
+    }
+    throw new Error('Landing page without a readable PDF')
+  })
 }
 
 export async function readLocalPdf(file: string, signal: AbortSignal): Promise<Buffer> {
@@ -132,8 +138,9 @@ export function extractPdf(data: Buffer, signal: AbortSignal): Promise<PdfText> 
   throwIfCancelled(signal)
   checkPdf(data)
   return new Promise((resolve, reject) => {
+    const copy = new Uint8Array(data)
     const worker = new Worker(join(__dirname, '../../resources/pdf-worker.cjs'), {
-      workerData: new Uint8Array(data), resourceLimits: { maxOldGenerationSizeMb: 320 }
+      workerData: copy, transferList: [copy.buffer], resourceLimits: { maxOldGenerationSizeMb: 320 }
     })
     let ended = false
     const stop = (): void => finish(null)

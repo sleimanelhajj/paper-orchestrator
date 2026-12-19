@@ -3,6 +3,7 @@ import { Pause, Play } from 'lucide-react'
 import type { Counter } from '../../../shared/research'
 import './runtime.css'
 import { REVIEW_STAGES, STAGES, useStore, newRunState, type StageState } from '../store'
+import ReviewCollection, { activeCollection } from './ReviewCollection'
 import { CheckMark, Icon, Page, QueryMark, SkipMark, StrikeMark, WorkingDots, clock, fmtDuration, roleColor, useNow } from './ui'
 
 /** "22 of 31 searches", "2/3 figures", "round 2/3" -> 0.71 */
@@ -69,7 +70,7 @@ const metrics: [Counter, string][] = [
   ['analyzed', 'Analyzed'], ['reused', 'Reused'], ['excluded', 'Excluded']
 ]
 
-function Margin({ st, now, paused }: { st: StageState; now: number; paused: boolean }): JSX.Element {
+function Margin({ st, now, paused, progress }: { st: StageState; now: number; paused: boolean; progress?: number }): JSX.Element {
   switch (st.status) {
     case 'done':
       return (
@@ -80,7 +81,7 @@ function Margin({ st, now, paused }: { st: StageState; now: number; paused: bool
       )
     case 'running': {
       if (paused) return <div className="gmark"><span>paused</span><Pause size={15} aria-hidden /></div>
-      const f = fraction(st.detail)
+      const f = progress ?? fraction(st.detail)
       return (
         <div className="gmark">
           {f === null && st.since ? <span>{clock(now - st.since)}</span> : null}
@@ -114,8 +115,7 @@ export default function RunView(): JSX.Element {
   useEffect(() => {
     if (!run || visibleSince === null) return
     let latest = 0
-    for (const s of STAGES) {
-      const at = run.stages[s.id].changedAt
+    for (const { changedAt: at } of Object.values(run.stages)) {
       if (at && at > seenUpTo && now - Math.max(at, visibleSince) >= SEEN_MS) latest = Math.max(latest, at)
     }
     if (latest) dispatch({ t: 'ack', runId: run.runId, at: latest })
@@ -142,6 +142,8 @@ export default function RunView(): JSX.Element {
   const modelIssue = /can't use the model|model .*not supported/i.test(err)
   const authIssue = !!err && !cancelled && !modelIssue && /not signed in|sign.?in|log.?in|login|usage limit|quota|rate.?limit|credit|401|403|429/i.test(err)
   const review = run.meta?.kind === 'review' || !!run.done?.reviewPath
+  const provider = run.meta?.provider === 'chatgpt' ? 'ChatGPT' : run.meta?.provider === 'claude' ? 'Claude' : ''
+  const collection = activeCollection(run)
   const stages = review ? REVIEW_STAGES : STAGES
   const live = stages.filter((s) => run.stages[s.id].status === 'running')
   const doneCount = stages.filter((s) => ['done', 'skipped'].includes(run.stages[s.id].status)).length
@@ -158,7 +160,7 @@ export default function RunView(): JSX.Element {
     run.stopping ? (
       <span>Stopping… waiting for the current model calls to end.</span>
     ) : paused ? (
-      <span role="status"><b>Paused.</b> Current operations can finish. Keep the app open to resume this run.</span>
+      <span role="status"><b>Paused.</b> Current operations can finish. {review ? 'After a restart, open Runs to resume a saved review.' : 'Keep the app open to resume this run.'}</span>
     ) : (
       <>
         <span>
@@ -169,7 +171,7 @@ export default function RunView(): JSX.Element {
           )}
         </span>
         <span className="num">Running {fmtDuration(now - run.startedAt)}</span>
-        {run.meta && <span>{run.meta.template} · {run.meta.provider === 'chatgpt' ? 'ChatGPT' : 'Claude'}</span>}
+        {run.meta && <span>{[run.meta.template, provider].filter(Boolean).join(' · ')}</span>}
       </>
     )
   ) : run.done?.ok ? (
@@ -203,11 +205,14 @@ export default function RunView(): JSX.Element {
       }
     >
       {active && pauseError && <p className="alert" role="alert">{pauseError}</p>}
-      <dl className="card research-counters" aria-label="Research activity">
-        {metrics.map(([key, label]) => (
-          <div key={key}><dt>{label}</dt><dd>{(run.metrics?.[key] ?? 0).toLocaleString()}</dd></div>
-        ))}
-      </dl>
+      <section className="card run-activity" aria-label="Research activity">
+        <dl className="research-counters">
+          {metrics.map(([key, label]) => (
+            <div key={key}><dt>{label}</dt><dd>{(run.metrics?.[key] ?? 0).toLocaleString()}</dd></div>
+          ))}
+        </dl>
+        {collection && <ReviewCollection run={run} />}
+      </section>
       {run.done && (
         <section className={'card result ' + (run.done.ok ? 'ok' : 'bad')}>
           <span className="mk">{run.done.ok ? <CheckMark /> : <StrikeMark />}</span>
@@ -233,6 +238,7 @@ export default function RunView(): JSX.Element {
                   <p>This looks like a sign-in or usage-limit problem. <button className="link" onClick={() => dispatch({ t: 'screen', screen: 'setup' })}>Open Setup</button> to check your account, then try again.</p>
                 )}
                 <div className="actions">
+                  {review && <button className="btn" onClick={() => dispatch({ t: 'screen', screen: 'runs' })}><Icon name="runs" />View runs</button>}
                   <button className="btn" onClick={() => window.api.openPath(run.done!.runDir)}><Icon name="folder" />Open folder</button>
                   <button className="btn ghost" onClick={() => dispatch({ t: 'screen', screen: review ? 'review' : 'new' })}><Icon name="plus" />{review ? 'New review' : 'New paper'}</button>
                 </div>
@@ -251,14 +257,19 @@ export default function RunView(): JSX.Element {
           <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             {stages.map((s, i) => {
               const st = run.stages[s.id]
+              const count = s.id === 'retrieval' ? collection?.retrieved : s.id === 'reading' ? collection?.completed : undefined
+              const total = s.id === 'reading' && collection?.closing ? collection.retrieved : collection?.total
+              const progress = count !== undefined && total ? Math.min(1, count / total) : undefined
+              const detail = st.detail || (st.status === 'running' && progress !== undefined
+                ? `${count} of ${total} ${s.id === 'retrieval' ? 'checked' : 'processed'}` : s.blurb)
               return (
                 <li key={s.id} className={'gline ' + st.status + (isFresh(st) ? ' fresh' : '')}>
                   <span className="gno">{i + 1}</span>
                   <div style={{ minWidth: 0 }}>
                     <div className="gname">{s.label}</div>
-                    <div className="gdetail" title={st.detail || s.blurb}>{st.detail || s.blurb}</div>
+                    <div className="gdetail" title={detail}>{detail}</div>
                   </div>
-                  <Margin st={st} now={now} paused={paused} />
+                  <Margin st={st} now={now} paused={paused} progress={progress} />
                 </li>
               )
             })}
@@ -289,7 +300,7 @@ export default function RunView(): JSX.Element {
                 ))}
               </div>
             )}
-            <div className="calls num">{run.callsDone} model calls finished{run.meta ? ` on your ${run.meta.provider === 'chatgpt' ? 'ChatGPT' : 'Claude'} plan` : ''}</div>
+            <div className="calls num">{run.callsDone} model calls finished{provider ? ` on your ${provider} plan` : ''}</div>
           </section>
 
           {run.meta && (
@@ -297,13 +308,12 @@ export default function RunView(): JSX.Element {
               <div className="card-head"><h3>{review ? 'This review' : 'This paper'}</h3></div>
               <dl className="facts">
                 <dt>{review ? 'Scope' : 'Template'}</dt><dd>{run.meta.template}</dd>
-                <dt>Provider</dt><dd>{run.meta.provider === 'chatgpt' ? 'ChatGPT' : 'Claude'}</dd>
-                <dt>Skills</dt>
-                <dd>
+                {provider && <><dt>Provider</dt><dd>{provider}</dd></>}
+                {run.meta.skills && <><dt>Skills</dt><dd>
                   {run.meta.skills.length ? (
                     <span className="skillrow">{run.meta.skills.map((n, i) => <span key={i} className="chip static" aria-pressed="true">{n}</span>)}</span>
                   ) : 'None'}
-                </dd>
+                </dd></>}
                 <dt>Saves to</dt><dd>{run.meta.outputDir}</dd>
               </dl>
             </section>

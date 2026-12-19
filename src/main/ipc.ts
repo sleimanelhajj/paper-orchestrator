@@ -11,7 +11,7 @@ import { importSkillMain, listSkillsMain, readSkillMain, removeSkillMain, setSki
 import { getWorkspace, updateResearch, cancelRecovery } from './research'
 import { cancelResearch, research, passages } from './insights'
 import { DEFAULT_PROJECT } from '../shared/research'
-import { pauseRun, cancelRun, listRuns, startRun, toolsDir } from './runs'
+import { pauseRun, continueReview, resumeReview, cancelRun, listRuns, startRun, toolsDir } from './runs'
 
 async function overrides(): Promise<ToolOverrides> {
   const s = await loadSettings()
@@ -44,6 +44,8 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   ipcMain.handle(IPC.cancelResearch, () => cancelResearch())
   ipcMain.handle(IPC.cancelRecovery, () => cancelRecovery())
   ipcMain.handle(IPC.pauseRun, (_e, id, paused) => pauseRun(id, paused))
+  ipcMain.handle(IPC.continueReview, (_e, id) => continueReview(id))
+  ipcMain.handle(IPC.resumeReview, (e, id) => resumeReview(id, e.sender))
   ipcMain.handle(IPC.lastReviewPrompt, async (_e, projectId = DEFAULT_PROJECT) => {
     const latest = (await listRuns()).find(run => run.kind === 'review' && run.status === 'done' && (run.projectId ?? DEFAULT_PROJECT) === projectId)
     if (!latest) return ''

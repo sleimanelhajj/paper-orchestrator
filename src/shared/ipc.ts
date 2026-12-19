@@ -144,13 +144,16 @@ export interface SkillInfo {
 export type SkillImportKind = 'file' | 'folder'
 
 export type RunEvent =
-  | { type: 'progress'; runId: string; metrics: import('./research').Metrics; paused: boolean }
+  | { type: 'resumed'; runId: string }
+  | { type: 'progress'; runId: string; metrics: import('./research').Metrics; paused: boolean; collection?: import('./research').CollectionProgress }
   | { type: 'stage'; runId: string; stage: StageId; status: StageStatus; detail?: string }
   | { type: 'log'; runId: string; level: 'info' | 'warn' | 'error'; message: string; time: number }
   | { type: 'llm'; runId: string; label: string; role: Role; model: string; phase: 'start' | 'end'; ms?: number }
   | { type: 'done'; runId: string; ok: boolean; pdfPath?: string; reviewPath?: string; runDir: string; error?: string }
 
 export interface RunSummary {
+  resumable?: boolean
+  provider?: ProviderId
   projectId?: string
   metrics?: import('./research').Metrics
   kind?: 'review' | 'paper'
@@ -179,6 +182,8 @@ export interface PaperApi {
   cancelRecovery(): Promise<void>
   cancelResearch(): Promise<void>
   pauseRun(id: string, paused: boolean): Promise<void>
+  continueReview(id: string): Promise<void>
+  resumeReview(id: string): Promise<string>
   getSettings(): Promise<AppSettings>
   saveSettings(s: AppSettings): Promise<AppSettings>
   checkTools(): Promise<ToolCheck[]>
@@ -217,6 +222,8 @@ export const IPC = {
   cancelRecovery: 'research:cancel-recovery',
   cancelResearch: 'research:cancel',
   pauseRun: 'run:pause',
+  continueReview: 'review:continue',
+  resumeReview: 'review:resume',
   getSettings: 'settings:get',
   saveSettings: 'settings:save',
   checkTools: 'tools:check',
