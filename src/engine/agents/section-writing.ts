@@ -21,6 +21,8 @@ interface CitationEntry {
   authors?: string[]
   year?: number | string
   abstract?: string
+  access?: string
+  pdfEvidence?: string
 }
 
 async function readFileOrError(p: string): Promise<string> {
@@ -69,6 +71,8 @@ export function formatCitationLibrary(map: Record<string, CitationEntry>): strin
     ctx += `--- Key: ${key} ---\n`
     ctx += `Title: ${d.title ?? 'Unknown Title'}\n`
     ctx += `Authors: ${authors} (${d.year ?? 'N/A'})\n`
+    if (d.access) ctx += `Evidence: ${d.access}\n`
+    if (d.pdfEvidence) ctx += `PDF notes: ${d.pdfEvidence}\n`
     ctx += `Abstract: ${d.abstract ?? 'No abstract available.'}\n\n`
   }
   return ctx

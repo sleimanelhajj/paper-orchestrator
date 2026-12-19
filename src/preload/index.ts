@@ -9,6 +9,8 @@ const api: PaperApi = {
   signIn: (id) => ipcRenderer.invoke(IPC.signIn, id),
   listTemplates: () => ipcRenderer.invoke(IPC.listTemplates),
   pickFolder: (title) => ipcRenderer.invoke(IPC.pickFolder, title),
+  pickPdfs: () => ipcRenderer.invoke(IPC.pickPdfs),
+  listLibrary: () => ipcRenderer.invoke(IPC.listLibrary),
   listFiles: (dir) => ipcRenderer.invoke(IPC.listFiles, dir),
   startRun: (req) => ipcRenderer.invoke(IPC.startRun, req),
   cancelRun: (runId) => ipcRenderer.invoke(IPC.cancelRun, runId),
@@ -19,7 +21,7 @@ const api: PaperApi = {
     ipcRenderer.on(IPC.runEvent, h)
     return () => ipcRenderer.removeListener(IPC.runEvent, h)
   },
-  askHelp: (question, provider) => ipcRenderer.invoke(IPC.askHelp, question, provider),
+  askHelp: (question, provider, screen, history) => ipcRenderer.invoke(IPC.askHelp, question, provider, screen, history),
   cancelHelp: () => ipcRenderer.invoke(IPC.cancelHelp),
   appVersion: () => ipcRenderer.invoke(IPC.appVersion),
   listSkills: () => ipcRenderer.invoke(IPC.listSkills),

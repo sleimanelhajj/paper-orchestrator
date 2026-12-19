@@ -77,9 +77,16 @@ export interface TemplateInfo {
   summary?: string
 }
 
-export interface ReviewOptions {
+export interface SourceOptions {
+  downloadPdfs?: boolean
+  openAccessOnly?: boolean
+  localPdfs?: string[]
+}
+
+export interface ReviewOptions extends SourceOptions {
   topic: string
-  focus: string
+  focus?: string
+  contextDir?: string
   fromYear?: number
   researchCutoff: string
   maxSources: 10 | 20 | 40
@@ -91,11 +98,12 @@ export interface ReviewRequest extends ReviewOptions {
   outputDir: string
 }
 
-export interface PaperRequest {
+export interface PaperRequest extends SourceOptions {
   kind?: 'paper'
   title: string // used for the run folder name
-  /** Folder with the user's materials. Must contain the idea file and experimental log. */
+  /** Pick the two input files or draft both from this directory. */
   materialsDir: string
+  generateMaterials?: boolean
   ideaFile: string // file name inside materialsDir
   experimentalLogFile: string // file name inside materialsDir
   templateId: string
@@ -144,6 +152,14 @@ export interface RunSummary {
   pdfPath?: string
 }
 
+export interface LibraryItem {
+  title: string
+  run: string
+  file: string
+  label: string
+  origin: 'web' | 'local'
+}
+
 export interface PaperApi {
   getSettings(): Promise<AppSettings>
   saveSettings(s: AppSettings): Promise<AppSettings>
@@ -154,13 +170,15 @@ export interface PaperApi {
   signIn(id: 'claude' | 'codex'): Promise<void>
   listTemplates(): Promise<TemplateInfo[]>
   pickFolder(title: string): Promise<string | null>
+  pickPdfs(): Promise<string[]>
+  listLibrary(): Promise<LibraryItem[]>
   listFiles(dir: string): Promise<string[]>
   startRun(req: StartRunRequest): Promise<string> // returns runId
   cancelRun(runId: string): Promise<void>
   listRuns(): Promise<RunSummary[]>
   openPath(p: string): Promise<void>
   onRunEvent(cb: (e: RunEvent) => void): () => void
-  askHelp(question: string, provider: ProviderId): Promise<string>
+  askHelp(question: string, provider: ProviderId, screen?: string, history?: { question: string; answer: string }[]): Promise<string>
   cancelHelp(): Promise<void>
   appVersion(): Promise<string>
   listSkills(): Promise<SkillInfo[]>
@@ -180,6 +198,8 @@ export const IPC = {
   signIn: 'tools:signin',
   listTemplates: 'templates:list',
   pickFolder: 'dialog:pickFolder',
+  pickPdfs: 'dialog:pickPdfs',
+  listLibrary: 'library:list',
   listFiles: 'fs:listFiles',
   startRun: 'run:start',
   cancelRun: 'run:cancel',

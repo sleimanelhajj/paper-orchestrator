@@ -22,7 +22,8 @@ Runs on the user's own Claude or ChatGPT subscription through the official Claud
 
 ## Operating Context
 
-- Inputs: a materials folder with an idea file (.md), an experimental log (.md), and optionally a `figures/` folder.
+- Full papers use an idea and an experimental log supplied by the user or drafted from the materials folder. Reviews accept a single prompt and an optional context folder.
+- Both workflows can analyze open and user-supplied PDFs, filter web searches to open access and show citation coverage. Library opens title-named copies inside run folders.
 - Outputs: one folder per run inside a user-chosen output folder, with `final_paper.pdf`, the LaTeX source, references and figures.
 - A run takes many minutes and makes dozens of model calls; several agents run in parallel. Users watch progress, stop runs, and revisit past runs.
 - First run requires setup: Claude Code and/or Codex signed in, LaTeX (tectonic), optionally Python with matplotlib for generated plots.

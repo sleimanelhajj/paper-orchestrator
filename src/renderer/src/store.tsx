@@ -63,7 +63,7 @@ export interface RunMeta {
   outputDir: string
 }
 
-export type Screen = 'home' | 'review' | 'help' | 'new' | 'runs' | 'setup' | 'settings' | 'run' | 'skills'
+export type Screen = 'home' | 'review' | 'help' | 'new' | 'runs' | 'library' | 'setup' | 'settings' | 'run' | 'skills'
 
 export interface AppState {
   screen: Screen

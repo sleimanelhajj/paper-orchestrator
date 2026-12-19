@@ -1,9 +1,9 @@
-## Paper Orchestrator 0.4.0
+## Paper Orchestrator 0.5.0
 
-- Start from **Welcome** and choose a full paper or a standalone literature review.
-- Run **Literature review** with a question and optional filters. Save a linked browser report, editable Markdown, BibTeX and a search record. Reviews work without LaTeX or Python.
-- Search 11,722 conference and journal entries across 29 fields. The library includes 36 venue kits and 11,686 draft profiles using shared layouts. Check current author instructions before submitting.
-- Search the **Help Center** offline or ask a question using Claude or ChatGPT.
-- The literature cutoff now includes the full selected month. The ACL template no longer sets its bibliography style twice.
+- Write your review prompt in one box. Paste or browse to a folder for optional background.
+- Download open papers and analyze extracted text in reviews and full papers. Limit web results to open access or add PDFs you already have.
+- Find PDFs by title in **Library**. Check each source’s **Full text**, **Partial text** or **Abstract only** status in the review or in `evidence.txt`.
+- In **New paper**, let the planner draft your idea and experimental log from the materials folder. The originals stay untouched.
+- Select **Ask AI** in the bottom-right corner for screen-specific help and follow-up questions.
 
-The Windows installer is unsigned. AI features use your chosen subscription. Verify claims and references against the original sources.
+PDF analysis is enabled by default and uses your selected AI plan. Only include files you can share with your provider. Verify citations, measurements and figures. The Windows installer is unsigned.

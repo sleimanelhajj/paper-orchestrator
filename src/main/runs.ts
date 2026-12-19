@@ -3,8 +3,10 @@
  * because all LLM calls share the user's CLI session and plan limits.
  */
 import { app, type WebContents } from 'electron'
-import { promises as fs, existsSync, appendFileSync, statSync } from 'fs'
-import { join } from 'path'
+import { promises as fs, existsSync, appendFileSync, lstatSync } from 'fs'
+import { join, relative, isAbsolute } from 'path'
+import { contextPath, draftMaterials } from '../engine/context'
+import { checkSources } from '../engine/evidence'
 import { randomUUID } from 'crypto'
 import { IPC, type RunEvent, type RunSummary, type StartRunRequest } from '../shared/ipc'
 import type { Logger, RunContext } from '../engine/types'
@@ -65,7 +67,8 @@ async function copyMaterials(src: string, dest: string, warn: (m: string) => voi
       const base = s.split(/[\\/]/).pop()
       if (base === 'node_modules' || base === '.git') return false
       try {
-        const st = statSync(s)
+        const st = lstatSync(s)
+        if (st.isSymbolicLink()) return false
         if (st.isFile()) total += st.size
       } catch {
         /* ignore */
@@ -98,10 +101,12 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
     if (!wc.isDestroyed()) wc.send(IPC.runEvent, e)
   }
 
+  const sources = checkSources(req)
   let templateDir: string | DraftVenue | null = null
   let engine: 'pdflatex' | undefined
   if (req.kind === 'review') {
-    validateReview(req)
+    const review = validateReview(req)
+    if (review.contextDir) await contextPath(review.contextDir)
   } else {
     templateDir = await resolveTemplate(req.templateId)
     if (!templateDir) throw new Error(`Template "${req.templateId}" was not found.`)
@@ -117,9 +122,11 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
         )
       }
     }
-    if (!req.ideaFile || !req.experimentalLogFile) throw new Error('Choose an idea file and an experimental log file.')
+    req.materialsDir = await contextPath(req.materialsDir)
+    if (!req.generateMaterials && [req.ideaFile, req.experimentalLogFile].some(f => !f || /[\\/:]/.test(f) || f === '.' || f === '..'))
+      throw new Error('Choose an idea file and an experimental log file.')
   }
-  const title = req.kind === 'review' ? req.topic.trim() : req.title
+  const title = req.kind === 'review' ? req.topic.trim().replace(/\s+/g, ' ').slice(0, 140) : req.title
   const cliId = req.provider === 'claude' ? 'claude' : 'codex'
   const cliPath = await findCli(cliId)
   if (!cliPath) {
@@ -129,6 +136,11 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
   }
 
   await fs.mkdir(outputDir, { recursive: true })
+  if (req.kind !== 'review' && !req.generateMaterials) {
+    const rel = relative(req.materialsDir, await fs.realpath(outputDir))
+    if (!isAbsolute(rel) && rel !== '..' && !rel.startsWith('..\\') && !rel.startsWith('../'))
+      throw new Error('Choose a save location outside your materials folder to avoid copying a run into itself.')
+  }
   const runDir = join(outputDir, uniqueName(runFolderName(title, new Date()), (n) => existsSync(join(outputDir, n))))
   await fs.mkdir(runDir, { recursive: true })
 
@@ -180,7 +192,16 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
       }
       if (!templateDir) throw new Error('Choose a template.')
       log.stage('setup', 'running', 'Preparing files')
-      await copyMaterials(req.materialsDir, join(runDir, 'raw_materials'), (m) => log.warn(m))
+      const raw = join(runDir, 'raw_materials')
+      if (req.generateMaterials) {
+        await draftMaterials(req.materialsDir, req.title, { runDir, llm, log, signal: ctl.signal })
+        const figures = join(req.materialsDir, 'figures')
+        if ((await fs.lstat(figures).catch(() => null))?.isDirectory()) {
+          await copyMaterials(figures, join(raw, 'figures'), m => log.warn(m))
+        }
+      } else {
+        await copyMaterials(req.materialsDir, raw, m => log.warn(m))
+      }
       const toolchain = await detectToolchain({
         latexPath: settings.latexPath || undefined,
         pythonPath: settings.pythonPath || undefined,
@@ -193,8 +214,10 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
         llm,
         log,
         signal: ctl.signal,
-        paths: buildRunPaths(runDir, req.ideaFile, req.experimentalLogFile),
+        paths: req.generateMaterials ? buildRunPaths(runDir, 'idea.md', 'experimental_log.md') :
+          buildRunPaths(runDir, req.ideaFile, req.experimentalLogFile),
         settings: {
+          sources,
           provider: req.provider,
           researchCutoff: req.researchCutoff,
           usePlotting: req.usePlotting,
@@ -213,6 +236,7 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
       summary.pdfPath = pdfPath
     } catch (err) {
       const cancelled = ctl.signal.aborted || err instanceof CancelledError
+      ctl.abort() // stop any sibling PDF, search or plotting work
       const kind = cancelled
         ? 'cancel'
         : err instanceof ProviderAuthError

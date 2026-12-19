@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import VenuePicker from './VenuePicker'
-import type { ProviderId } from '../../../shared/ipc'
+import SourceControls from './SourceControls'
+import type { ProviderId, SourceOptions } from '../../../shared/ipc'
 import { useStore, setupReady } from '../store'
 import { Field, Icon, Page, PathLine, ProviderPicker, Switch } from './ui'
 
@@ -24,6 +25,8 @@ export default function NewPaper(): JSX.Element {
   const [title, setTitle] = useState('')
   const [dir, setDir] = useState('')
   const [files, setFiles] = useState<string[]>([])
+  const [generate, setGenerate] = useState(false)
+  const [sources, setSources] = useState<SourceOptions>({ downloadPdfs: true })
   const [idea, setIdea] = useState('')
   const [log, setLog] = useState('')
   const [template, setTemplate] = useState('')
@@ -67,7 +70,7 @@ export default function NewPaper(): JSX.Element {
   }
 
   const providerOk = setupReady(state.tools, prov)
-  const missing = [!title.trim() && 'a title', !dir && 'a materials folder', dir && !idea && 'an idea file', dir && !log && 'an experimental log'].filter(Boolean) as string[]
+  const missing = [!title.trim() && 'a title', !dir && 'a materials folder', dir && !generate && !idea && 'an idea file', dir && !generate && !log && 'an experimental log'].filter(Boolean) as string[]
   const active = Object.values(state.runs).some(run => !run.done)
   const canStart = !active && missing.length === 0 && !!tpl && !!out && /^\d{4}-\d{2}$/.test(cutoff) && !busy
 
@@ -78,6 +81,8 @@ export default function NewPaper(): JSX.Element {
       const runId = await window.api.startRun({
         title: title.trim(),
         materialsDir: dir,
+        generateMaterials: generate,
+        ...sources,
         ideaFile: idea,
         experimentalLogFile: log,
         templateId: tpl,
@@ -106,18 +111,25 @@ export default function NewPaper(): JSX.Element {
   }
 
   return (
-    <Page title="New paper" lead="Point to your idea and experiment notes. The agents outline, research, draw figures, write and revise a LaTeX paper.">
+    <Page title="New paper" lead="Start from your research materials. The agents outline, research, draw figures, write and revise a LaTeX paper.">
       <div className="np">
         <section className="card" aria-label="Materials">
           <Field label="Paper title" hint="Also names the run folder." htmlFor="np-title">
             <input id="np-title" className="input" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Sparse attention for long documents" />
           </Field>
 
-          <Field label="Materials folder" hint={dir ? undefined : 'An idea file and an experimental log (.md or .txt). Add a figures folder to use your own images.'}>
+          <Field label="Materials folder" hint={dir ? undefined : 'Choose your research folder. Add a figures subfolder to use your own images.'}>
             <PathLine path={dir} empty="No folder chosen" onPick={() => void chooseFolder()} pickLabel={dir ? 'Change…' : 'Choose folder…'} />
           </Field>
 
-          {dir && (
+          <div>
+            <label className="option-line">
+              <input type="checkbox" id="np-generate" checked={generate} onChange={e => setGenerate(e.target.checked)} />
+              Let the agent draft my idea and experimental log
+            </label>
+            {generate && <p className="hint option-detail">Your provider receives excerpts from up to 30 files in this folder. Keep sensitive files out. Both drafts are saved in the run folder. Missing results are flagged.</p>}
+          </div>
+          {dir && !generate && (
             <div className="grid2">
               <Field label="Idea file" htmlFor="np-idea">
                 <select id="np-idea" className="input" value={idea} onChange={(e) => setIdea(e.target.value)}>
@@ -154,6 +166,7 @@ export default function NewPaper(): JSX.Element {
             )}
           </Field>
 
+          <SourceControls value={sources} onChange={setSources} />
           <Field
             label="Skills for this paper"
             hint={state.skills.length ? 'Applied while sections are written and revised.' : undefined}

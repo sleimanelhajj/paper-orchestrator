@@ -14,9 +14,9 @@ export function cancelHelp(): void {
   active?.abort()
 }
 
-export async function askHelp(question: string, provider: ProviderId): Promise<string> {
+export async function askHelp(question: string, provider: ProviderId, screen?: string, history?: { question: string; answer: string }[]): Promise<string> {
   if (provider !== 'claude' && provider !== 'chatgpt') throw new Error('Choose a provider.')
-  const request = helpRequest(question)
+  const request = helpRequest(question, screen, history)
   if (active) throw new Error('Another question is still in progress.')
   const ctl = new AbortController()
   active = ctl

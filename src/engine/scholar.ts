@@ -7,7 +7,9 @@
 import { sleep } from './util'
 
 export interface ScholarPaper {
-  source: 's2' | 'openalex'
+  source: 's2' | 'openalex' | 'local'
+  openAccess?: boolean
+  pdfUrls?: string[]
   title: string
   authors: string[]
   venue: string
@@ -172,15 +174,26 @@ export function isPaperAllowed(paper: { publicationDate?: string; year?: number 
 
 const S2_BASE = 'https://api.semanticscholar.org/graph/v1'
 const S2_FIELDS =
-  'title,authors,venue,year,abstract,citationCount,journal,publicationDate,externalIds,citationStyles'
+  'title,authors,venue,year,abstract,citationCount,journal,publicationDate,externalIds,citationStyles,isOpenAccess,openAccessPdf'
+
+function pdfLinks(urls: unknown[]): string[] {
+  return [...new Set(urls.filter((u): u is string => typeof u === 'string' && /^https?:\/\//i.test(u))
+    .map(u => u.replace(/^http:/i, 'https:')))].slice(0, 4)
+}
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 function fromS2(r: any): ScholarPaper | null {
   if (!r || typeof r.title !== 'string' || !r.title.trim()) return null
   const j = r.journal || {}
   const bib = r.citationStyles?.bibtex
+  const arxiv = r.externalIds?.ArXiv
+  const arxivUrl = typeof arxiv === 'string' && /^(?:[\w.-]+\/)?\d{4}(?:\.\d{4,5}|\d{3})(?:v\d+)?$/.test(arxiv)
+    ? 'https://arxiv.org/pdf/' + arxiv : undefined
+  const pdfUrls = pdfLinks([arxivUrl, r.openAccessPdf?.url])
   return {
     source: 's2',
+    openAccess: r.isOpenAccess === true || !!pdfUrls.length,
+    pdfUrls,
     title: r.title.trim(),
     authors: Array.isArray(r.authors) ? r.authors.map((a: any) => String(a?.name ?? '')).filter(Boolean) : [],
     venue: r.venue || '',
@@ -199,15 +212,15 @@ function fromS2(r: any): ScholarPaper | null {
 
 export async function searchSemanticScholar(
   query: string,
-  opts: { limit?: number; apiKey?: string; signal?: AbortSignal; quickFallback?: boolean } = {}
+  opts: { limit?: number; apiKey?: string; signal?: AbortSignal; quickFallback?: boolean; openAccessOnly?: boolean } = {}
 ): Promise<ScholarPaper[]> {
   const limit = opts.limit ?? 15
   const url = `${S2_BASE}/paper/search?${new URLSearchParams({ query, limit: String(limit), fields: S2_FIELDS })}`
   const headers: Record<string, string> = opts.apiKey ? { 'x-api-key': opts.apiKey } : {}
   s2Limiter.minIntervalMs = opts.apiKey ? timing.s2KeyedIntervalMs : timing.s2IntervalMs
-  const json = (await limitedGetJSON(url, s2Limiter, headers, opts.signal, opts.quickFallback ? 0 : timing.maxRetries)) as any
+  const json = (await limitedGetJSON(opts.openAccessOnly ? url + '&openAccessPdf' : url, s2Limiter, headers, opts.signal, opts.quickFallback ? 0 : timing.maxRetries)) as any
   const data: any[] = Array.isArray(json?.data) ? json.data : []
-  return data.map(fromS2).filter((p): p is ScholarPaper => p !== null)
+  return data.map(fromS2).filter((p): p is ScholarPaper => p !== null && (!opts.openAccessOnly || !!p.openAccess))
 }
 
 // ---------------------------------------------------------------------------
@@ -228,8 +241,12 @@ function fromOpenAlex(r: any): ScholarPaper | null {
   const bib = r.biblio || {}
   const pages = bib.first_page ? (bib.last_page && bib.last_page !== bib.first_page ? `${bib.first_page}--${bib.last_page}` : bib.first_page) : undefined
   const src = r.primary_location?.source
+  const locations = [r.best_oa_location, r.primary_location, ...(Array.isArray(r.locations) ? r.locations : [])]
+  const pdfUrls = pdfLinks(locations.filter(loc => loc?.is_oa === true).map(loc => loc.pdf_url))
   return {
     source: 'openalex',
+    openAccess: r.open_access?.is_oa === true || locations.some(loc => loc?.is_oa === true),
+    pdfUrls,
     title: title.trim(),
     authors: Array.isArray(r.authorships) ? r.authorships.map((a: any) => String(a?.author?.display_name ?? '')).filter(Boolean) : [],
     venue: src?.display_name || '',
@@ -244,11 +261,18 @@ function fromOpenAlex(r: any): ScholarPaper | null {
   }
 }
 
-export async function searchOpenAlex(query: string, opts: { limit?: number; signal?: AbortSignal } = {}): Promise<ScholarPaper[]> {
+export async function searchOpenAlex(query: string, opts: { limit?: number; signal?: AbortSignal; openAccessOnly?: boolean } = {}): Promise<ScholarPaper[]> {
   const url = `https://api.openalex.org/works?${new URLSearchParams({ search: query, 'per-page': String(opts.limit ?? 15) })}`
-  const json = (await limitedGetJSON(url, openAlexLimiter, {}, opts.signal)) as any
+  const json = (await limitedGetJSON(opts.openAccessOnly ? url + '&filter=is_oa:true' : url, openAlexLimiter, {}, opts.signal)) as any
   const data: any[] = Array.isArray(json?.results) ? json.results : []
-  return data.map(fromOpenAlex).filter((p): p is ScholarPaper => p !== null)
+  return data.map(fromOpenAlex).filter((p): p is ScholarPaper => p !== null && (!opts.openAccessOnly || !!p.openAccess))
+}
+
+export async function openPdfsByDoi(doi: string, signal: AbortSignal): Promise<string[]> {
+  if (!/^10\.\d{4,9}\/[^\s?#]{1,200}$/i.test(doi)) return []
+  const url = 'https://api.openalex.org/works/https://doi.org/' + doi.split('/').map(encodeURIComponent).join('/')
+  const result = fromOpenAlex(await limitedGetJSON(url, openAlexLimiter, {}, signal, 0))
+  return result?.doi?.toLowerCase() === doi.toLowerCase() ? result.pdfUrls ?? [] : []
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 
@@ -264,7 +288,7 @@ export interface SearchResult {
  */
 export async function searchPapers(
   query: string,
-  opts: { limit?: number; apiKey?: string; cutoff?: string; signal?: AbortSignal; quickFallback?: boolean } = {}
+  opts: { limit?: number; apiKey?: string; cutoff?: string; signal?: AbortSignal; quickFallback?: boolean; openAccessOnly?: boolean } = {}
 ): Promise<SearchResult> {
   let papers: ScholarPaper[] = []
   let error: string | undefined
@@ -298,7 +322,7 @@ function asciiFold(s: string): string {
 }
 
 export function normalizeTitle(title: string): string {
-  return asciiFold(title).toLowerCase().replace(/[^a-z0-9]/g, '')
+  return asciiFold(title).toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')
 }
 
 /** Port of _generate_key: AuthorYearTitleWords, ASCII letters/digits only (LaTeX/BibTeX safe). */
@@ -358,6 +382,11 @@ export function buildBibtex(p: ScholarPaper, key: string): string {
   if (p.bibtex) {
     const m = p.bibtex.match(/^@\w+\s*\{[^,]*,/)
     if (m && p.bibtex.trim().endsWith('}')) return p.bibtex.replace(/^(@\w+\s*\{)[^,]*,/, `$1${key},`)
+  }
+  if (p.source === 'local') {
+    const local = ['  title={{' + escapeBib(p.title) + '}}', '  note={User-provided PDF. Check bibliographic details}']
+    if (p.authors.length) local.push('  author={' + p.authors.map(escapeBib).join(' and ') + '}')
+    return '@misc{' + key + ',\n' + local.join(',\n') + '\n}'
   }
   const authors = p.authors.length ? p.authors.map(escapeBib).join(' and ') : 'Unknown'
   const type = p.journal ? 'article' : 'inproceedings'

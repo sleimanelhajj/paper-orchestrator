@@ -88,6 +88,7 @@ export interface Toolchain {
 }
 
 export interface RunSettings {
+  sources?: import('../shared/ipc').SourceOptions
   provider: ProviderId
   /** "YYYY-MM": literature newer than this is excluded. */
   researchCutoff: string

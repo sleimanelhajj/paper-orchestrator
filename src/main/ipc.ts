@@ -3,6 +3,7 @@ import { promises as fs } from 'fs'
 import { IPC, type AppSettings, type SkillImportKind, type ToolCheck } from '../shared/ipc'
 import { checkTools, installTool, signIn, type ToolOverrides } from '../engine/setup'
 import { loadSettings, saveSettings } from './settings'
+import { listLibrary } from '../engine/evidence'
 import { askHelp, cancelHelp } from './help'
 import { listTemplates } from './templates'
 import { importSkillMain, listSkillsMain, readSkillMain, removeSkillMain, setSkillEnabledMain } from './skills'
@@ -31,6 +32,14 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
     return r.canceled || !r.filePaths[0] ? null : r.filePaths[0]
   })
+  ipcMain.handle(IPC.listLibrary, async () => listLibrary(await listRuns()))
+  ipcMain.handle(IPC.pickPdfs, async () => {
+    const win = getWindow()
+    const opts: Electron.OpenDialogOptions = { title: 'Add papers to analyze', properties: ['openFile', 'multiSelections'],
+      filters: [{ name: 'PDF papers', extensions: ['pdf'] }] }
+    const result = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    return result.canceled ? [] : result.filePaths
+  })
   ipcMain.handle(IPC.listFiles, async (_e, dir: string) => {
     try {
       const entries = await fs.readdir(dir, { withFileTypes: true })
@@ -51,7 +60,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   ipcMain.handle(IPC.setSkillEnabled, (_e, id: string, enabled: boolean) => setSkillEnabledMain(id, !!enabled))
   ipcMain.handle(IPC.removeSkill, (_e, id: string) => removeSkillMain(id))
   ipcMain.handle(IPC.readSkill, (_e, id: string) => readSkillMain(id))
-  ipcMain.handle(IPC.askHelp, (_e, question, provider) => askHelp(question, provider))
+  ipcMain.handle(IPC.askHelp, (_e, question, provider, screen, history) => askHelp(question, provider, screen, history))
   ipcMain.handle(IPC.cancelHelp, () => cancelHelp())
   ipcMain.handle(IPC.appVersion, () => app.getVersion())
 }

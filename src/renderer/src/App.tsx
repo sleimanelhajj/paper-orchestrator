@@ -4,6 +4,8 @@ import SetupScreen from './components/SetupScreen'
 import Home from './components/Home'
 import ReviewScreen from './components/ReviewScreen'
 import HelpCenter from './components/HelpCenter'
+import Library from './components/Library'
+import HelpWidget from './components/HelpWidget'
 import NewPaper from './components/NewPaper'
 import RunView from './components/RunView'
 import RunsScreen from './components/RunsScreen'
@@ -16,6 +18,7 @@ const NAV: { id: Screen; label: string; icon: string }[] = [
   { id: 'new', label: 'New paper', icon: 'plus' },
   { id: 'review', label: 'Literature review', icon: 'review' },
   { id: 'runs', label: 'Runs', icon: 'runs' },
+  { id: 'library', label: 'Library', icon: 'library' },
   { id: 'skills', label: 'Skills', icon: 'skills' },
   { id: 'setup', label: 'Setup', icon: 'setup' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
@@ -26,6 +29,7 @@ function Shell(): JSX.Element {
   const { state, dispatch } = useStore()
   const main = useRef<HTMLElement>(null)
   const [visited, setVisited] = useState({ new: false, review: false })
+  const [helpOpen, setHelpOpen] = useState(false)
   const screen = state.screen
   useLayoutEffect(() => {
     main.current?.scrollTo(0, 0)
@@ -79,7 +83,8 @@ function Shell(): JSX.Element {
       <main className="main" ref={main}>
         {state.screen === 'home' && <Home />}
         {(visited.review || screen === 'review') && <div hidden={screen !== 'review'}><ReviewScreen /></div>}
-        {state.screen === 'help' && <HelpCenter />}
+        {state.screen === 'help' && <HelpCenter onAsk={() => setHelpOpen(true)} />}
+        {state.screen === 'library' && <Library />}
         {state.screen === 'setup' && <SetupScreen />}
         {(visited.new || screen === 'new') && <div hidden={screen !== 'new'}><NewPaper /></div>}
         {state.screen === 'run' && <RunView />}
@@ -87,6 +92,7 @@ function Shell(): JSX.Element {
         {state.screen === 'skills' && <SkillsScreen />}
         {state.screen === 'settings' && <SettingsScreen />}
       </main>
+      <HelpWidget open={helpOpen} onOpen={setHelpOpen} screen={NAV.find(n => n.id === screen)?.label ?? 'Run progress'} />
     </div>
   )
 }

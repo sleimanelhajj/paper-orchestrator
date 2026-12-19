@@ -45,14 +45,14 @@ export default function Home(): JSX.Element {
         <section className="card choice">
           <Manuscript />
           <h2>Write a paper</h2>
-          <p>Choose a folder with your idea and experiment log. Pick a conference or journal, then follow the draft from outline to revision.</p>
+          <p>Choose your research folder. Supply an idea and experiment log or let the agent draft them. Then select your conference or journal.</p>
           <span>PDF and editable LaTeX</span>
           <button className="btn primary big" onClick={() => dispatch({ t: 'screen', screen: 'new' })}>New paper <Icon name="arrow" /></button>
         </section>
         <section className="card choice">
           <Manuscript review />
           <h2>Review the literature</h2>
-          <p>Ask a research question. The researcher searches scholarly databases, compares abstracts and links findings to sources.</p>
+          <p>Ask a question and optionally share a folder for context. Compare open papers and your own PDFs with links to each source.</p>
           <span>Browser report, Markdown and BibTeX</span>
           <button className="btn big" onClick={() => dispatch({ t: 'screen', screen: 'review' })}>Literature review <Icon name="arrow" /></button>
         </section>

@@ -20,7 +20,7 @@ INPUTS:
 YOU MUST ONLY CITE THE GIVEN 'collected_papers', DO NOT cite new papers other than the given papers.
 
 CITATION REQUIREMENTS:
-- You have access to the abstract of ${paperCount} collected papers.
+- You have abstracts or PDF evidence for ${paperCount} papers. Use only claims supported by the supplied evidence.
 - You MUST cite at least ${minCitePaperCount} of them across the introduction and related work sections.
 - Introduction: Cite key statistics, foundational models (CLIP, etc.), and broad problem statements.
 - Related Work: Do deep comparative citations. Group distinct works (e.g., "Several methods [A, B, C]...").

@@ -1,11 +1,12 @@
 import type { ReviewOptions } from '../../shared/ipc'
+import { evidenceSummary, type Evidence } from '../evidence'
 import type { ScholarPaper } from '../scholar'
 
 export interface ReviewSection {
   heading: string
   paragraphs: { text: string; sources: number[] }[]
 }
-type Source = { id: number; key: string; paper: ScholarPaper }
+type Source = { id: number; key: string; paper: ScholarPaper; evidence: Evidence }
 type Query = { query: string; eligible: number; failed: boolean }
 
 function escape(s: string): string {
@@ -23,12 +24,19 @@ function sourceLink(p: ScholarPaper): string {
 export function renderReview(input: ReviewOptions, sections: ReviewSection[], sources: Source[], queries: Query[]): { html: string; markdown: string } {
   const used = new Set(sections.flatMap(s => s.paragraphs.flatMap(p => p.sources)))
   const range = (input.fromYear ? 'From ' + input.fromYear + ' ' : '') + 'through ' + input.researchCutoff
-  const note = `${used.size} cited · ${sources.length} selected · ${range}. This narrative review draws on abstracts and metadata from ${[...new Set(sources.map(s => s.paper.source === 's2' ? 'Semantic Scholar' : 'OpenAlex'))].join(' and ')}. Coverage is selective. Verify the findings against the full texts.`
-  const markdown = ['# ' + md(input.topic), md(note)]
-  const html = [`<header><small>Paper Orchestrator &nbsp; / &nbsp; Literature review</small><h1>${escape(input.topic)}</h1><p>${escape(note)}</p></header>`]
-  if (input.focus) {
-    html.push(`<p><b>Scope</b> &nbsp;${escape(input.focus)}</p>`)
-    markdown.push('**Scope** ' + md(input.focus))
+  const n = (label: Evidence['label']): number => sources.filter(s => s.evidence.label === label).length
+  const note = [used.size + ' cited', sources.length + ' selected', n('Full text') + ' full text', n('Partial text') + ' partial text',
+    n('Abstract only') + ' abstract only'].join(' · ') + '. Web search ' + range +
+    (input.openAccessOnly ? ', open access only' : '') + '. Review the original papers before relying on these findings.' +
+    (sources.some(s => s.paper.source === 'local') ? ' Attached PDFs are outside web filters. Check their bibliographic details.' : '')
+  const longPrompt = input.topic.length > 160 || input.topic.includes('\n')
+  const title = longPrompt ? 'Literature review' : input.topic
+  const scope = [longPrompt ? input.topic : '', input.focus].filter(Boolean).join('\n')
+  const markdown = ['# ' + md(title), md(note)]
+  const html = [`<header><small>Paper Orchestrator &nbsp; / &nbsp; Literature review</small><h1>${escape(title)}</h1><p>${escape(note)}</p></header>`]
+  if (scope) {
+    html.push(`<p><b>Scope</b> &nbsp;${escape(scope)}</p>`)
+    markdown.push('**Scope** ' + md(scope))
   }
   for (const s of sections) {
     html.push(`<h2>${escape(s.heading)}</h2>`)
@@ -43,11 +51,14 @@ export function renderReview(input: ReviewOptions, sections: ReviewSection[], so
     if (!list.length) continue
     html.push(`<h2>${title}</h2>`)
     markdown.push('## ' + title)
-    for (const { id, paper: p, key } of list) {
-      const url = sourceLink(p)
+    for (const { id, paper: p, key, evidence } of list) {
+      const file = evidence.file?.split('/').map(encodeURIComponent).join('/')
+      const url = p.source === 'local' && file ? file : sourceLink(p)
+      const label = evidenceSummary(evidence)
+      const pdf = file ? ' · <a href="' + escape(file) + '">Open PDF</a>' : ''
       const byline = [p.authors.slice(0, 5).join(', ') + (p.authors.length > 5 ? ' et al.' : ''), p.venue, p.year || p.publicationDate, p.doi].filter(Boolean).join(' · ')
-      html.push(`<p id="ref-${id}" class="ref">[${id}] <a href="${escape(url)}" rel="noreferrer">${escape(p.title)}</a><br>${escape(byline)} · <code>${escape(key)}</code></p>`)
-      markdown.push(`[${id}] [${md(p.title)}](<${url}>) — ${md(byline)} · ${md(key)}`)
+      html.push(`<p id="ref-${id}" class="ref">[${id}] <a href="${escape(url)}" rel="noreferrer">${escape(p.title)}</a><br>${escape(byline)} · <code>${escape(key)}</code><br><strong>${escape(label)}</strong>${pdf}</p>`)
+      markdown.push(`[${id}] [${md(p.title)}](<${url}>) — ${md(byline)} · ${md(key)} · **${md(label)}**${file ? ' · [Open PDF](<' + file + '>)' : ''}`)
     }
   }
   html.push('<h2>Search record</h2>')
@@ -59,7 +70,7 @@ export function renderReview(input: ReviewOptions, sections: ReviewSection[], so
   }
   return {
     markdown: markdown.join('\n\n') + '\n',
-    html: `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'"><title>${escape(input.topic)}</title>
+    html: `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'"><title>${escape(title)}</title>
 <style>body{color:#202e45;max-width:44rem;margin:3rem auto;padding:0 5%;font:18px/1.65 Georgia,serif;overflow-wrap:anywhere}header{border-bottom:1px solid #a8bcd4;padding-bottom:1rem}small{font:bold .8rem system-ui;color:#22578c;letter-spacing:.1em;text-transform:uppercase}h1,h2{line-height:1.15;text-wrap:balance}h2{margin-top:2rem;break-after:avoid}a{color:#175895;text-underline-offset:.16em}header p,.ref{color:#435974;font:15px/1.65 system-ui}.ref{break-inside:avoid}.ref:target{background:#eef5ff}code{font-size:.84em}@media print{body{margin:0;padding:0;font-size:11pt}.ref{font-size:9pt}}</style></head><body><main>${html.join('\n')}</main></body></html>`
   }
 }

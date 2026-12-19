@@ -20,13 +20,25 @@ Open the **Setup** screen. Each item shows a green check when ready.
 
 ## 3. Run a literature review
 
-1. Enter a question such as “How do cold-start evaluation splits affect reported accuracy in drug–target prediction?”
-2. Optionally describe populations, datasets, methods, comparison groups or exclusions. Leave the start year empty to include older records. The cutoff includes the selected month. A record with only a year uses year-level precision.
+1. In **Review prompt**, write your question, scope and exclusions together. For example, “Which evaluation methods work best for small datasets? Compare studies since 2020 and exclude simulations.”
+2. Optionally paste a path into **Context folder** or use **Browse**. Set a start year if needed and an inclusive cutoff month. Dates apply to web results.
 3. Select up to 10, 20 or 40 sources, a provider and a save folder. Select **Start review**. No experiment files are required.
 4. Follow the search plan, search results, synthesis and report stages. Keep the app open. **Stop run** preserves files already written.
 5. In **Runs**, select **Open review**. Click a citation number to jump to its reference. A title opens the DOI or arXiv page when available, or a title search. Print from the browser to save a PDF.
 
-The researcher screens abstracts from Semantic Scholar and falls back to OpenAlex. Records without dates or abstracts are excluded. The source count is a maximum. Searches can miss relevant papers. Verify claims against primary sources. Use a separately documented protocol for systematic reviews.
+The researcher searches Semantic Scholar with OpenAlex as a fallback. Search records need a date and either an abstract or an accessible PDF. The source count is a maximum. Verify claims against primary sources. Use a separately documented protocol for systematic reviews.
+
+### Paper sources in either workflow
+
+- Leave **Download and analyze open PDFs** checked to read open copies of selected papers. Turn it off to use web abstracts only. PDF reading can use several additional model calls per paper.
+- Select **Only open-access web results** to filter web records. An open record can lack a usable PDF. The app uses an available abstract if the PDF cannot be read. It skips web results with neither.
+- Use **Add PDFs** for up to 20 local papers, including papers obtained through your institution that you can share with your AI provider. They count toward the review limit. They are included independently of web dates and access filters. Verify their title, authors and other citation details. Provide searchable copies of scanned or password-protected documents.
+- In **Library**, search for a paper or run title. Choose **Open PDF**. Copies are stored under `papers` in the run folder. The filename uses the title, with Windows-incompatible characters removed and long names shortened to fit the path. Duplicate names get a number. Attached papers use the PDF title or original filename.
+- Check `evidence.txt` for reading notes and coverage next to each citation key. **Full text** means the researcher received extracted text from every page. **Partial text** means some pages had no text or the reader reached its 100-page or 220,000-character limit. **Abstract only** means only the abstract and metadata were used. Each PDF can be up to 25 MB. Verify visual content separately, including figures, scans and image-based tables.
+
+### Folder context
+
+Use **Context folder** for background. To make a PDF a citable source, use **Add PDFs**. The review and automatic materials options read excerpts from up to 30 files, 48,000 characters total, including subfolders. Supported formats include Markdown, plain text, CSV, TSV, JSON, YAML, RST, TeX, logs, DOCX and text-based PDFs. Check `context.json` for filenames and excerpt sizes. Only select folders whose contents you can share with your provider. Keep credentials and sensitive material out of the folder. Search terms derived from the project go to academic search services.
 
 | Review file | Use |
 |---|---|
@@ -40,7 +52,9 @@ The researcher screens abstracts from Semantic Scholar and falls back to OpenAle
 
 ### Prepare your materials
 
-Create a folder, for example `my-paper`, containing:
+Select a research folder and check **Let the agent draft my idea and experimental log** to prepare both inputs from that folder. The planner saves `idea.md` and `experimental_log.md` in the new run’s `raw_materials` folder and proceeds to the outline. It is instructed to flag missing results. Compare both drafts with your original records.
+
+For manual control, leave the checkbox off and create a folder containing these files.
 
 - `idea.md`: what problem you address, your hypothesis, your method, your contributions.
 - `experimental_log.md`: your setup, result tables with real numbers, ablations, and observations.
@@ -64,7 +78,7 @@ In **Settings** you can change which model handles each role (planner, critic, w
 
 ## 6. Get help
 
-Open **Help Center** and type keywords to search built-in guides offline. To request an AI answer, choose a provider, type a question and select **Ask AI**. Each request starts fresh using your question and the app guide. The app does not attach your paper files or logs. Leave out private information. Use **Stop answer** to cancel.
+Open **Help Center** to search the offline guides. For step-by-step assistance on the current screen, select **Ask AI** in the lower-right corner. Choose your provider, enter a question and press **Send**. Press **Stop** to cancel an answer or **Clear chat** to reset the conversation. Your provider receives the guide, screen name, current question and up to three prior exchanges. Paper files and logs are excluded. Leave out private information.
 
 ### Troubleshooting
 
