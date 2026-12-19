@@ -14,6 +14,8 @@ files:
   - '!docs/**'
   - '!examples/**'
 extraResources:
+  - from: node_modules/pdfjs-dist/LICENSE
+    to: PDF.js-LICENSE.txt
   - from: resources/skill-notices.txt
     to: skill-notices.txt
   - from: resources/templates

@@ -8,6 +8,7 @@ import {
 import type { Article } from '../../../shared/research'
 import { errorMessage, useResearch } from '../research'
 import { useStore } from '../store'
+import { openReader } from '../reader-link'
 import { documentPath, inScope, pageNumbers, searchArticles, sortedArticles, type Scope, type Order } from './library-model'
 import './library.css'
 
@@ -46,6 +47,12 @@ export default function Library(): JSX.Element {
 function ProjectLibrary(): JSX.Element {
   const { workspace, project, articles, libraryScope, refresh, update, busy, loading, openAnalysis, search, setSearch } = useResearch()
   const { dispatch } = useStore()
+  const [automatic, setAutomatic] = useState<boolean>()
+  useEffect(() => {
+    let live = true
+    void window.api.inventory.automatic().then(s => { if (live) setAutomatic(s.enabled) })
+    return () => { live = false }
+  }, [])
   const [scope, setScope] = useState<Scope>(libraryScope)
   const [order, setOrder] = useState<Order>('recent')
   const [size, setSize] = useState(() => {
@@ -184,6 +191,10 @@ function ProjectLibrary(): JSX.Element {
           onClick={() => void perform('Refreshing library…', refresh)}><RefreshCw /></button>
         <button className="btn primary" disabled={blocked} title="Import up to 40 PDFs" onClick={() => importFiles()}><Upload />Import PDFs</button>
       </header>
+      {automatic !== undefined && <div className="hint">
+        {automatic ? 'Your selected AI provider analyzes new library papers automatically. ' : 'Automatic indexing is off. '}
+        <button className="link" onClick={() => dispatch({t:'screen',screen:'inventory'})}>Manage research inventory</button>
+      </div>}
       <div className="lib-filters" role="group" aria-label="Filter papers">
         {filters.map(([id, label]) => (
           <button key={id} aria-pressed={scope === id} onClick={() => setScope(id)}>
@@ -256,7 +267,7 @@ function ProjectLibrary(): JSX.Element {
                 </div>
                 <div className="lib-foot">
                   {file ? <>
-                    <button className="lib-open" onClick={() => openFile(a)}><FileText />{fileLabel(file)}<ArrowUpRight /></button>
+                    <button className="lib-open" onClick={() => openReader(a.id)}><BookOpen />Read paper<ArrowUpRight /></button>
                     <span>{/\.txt$/i.test(file) ? 'Repository text' : a.total ? (a.pages != null && a.pages !== a.total ? a.pages + '/' : '') + a.total + (a.total === 1 ? ' page' : ' pages') : 'PDF'}</span>
                   </> : recover(a)}
                   <button className="lib-icon" title="Paper details" aria-label={'Details for ' + a.title} onClick={() => setDetail(a.id)}><ChevronRight /></button>
@@ -295,7 +306,8 @@ function ProjectLibrary(): JSX.Element {
             <p>Text available on {article.pages} of {article.total} pages.</p>}
           {article.reason && !inScope(article, 'full') && <p className="lib-reason">{article.reason}</p>}
           <div className="lib-actions">
-            {documentPath(article.file) && <button className="btn primary sm" onClick={() => openFile(article)}><FileText />{fileLabel(article.file!)}</button>}
+            {!!(article.abstract || documentPath(article.file)) && <button className="btn primary sm" onClick={() => { setDetail(''); openReader(article.id) }}><BookOpen />Read paper</button>}
+            {documentPath(article.file) && <button className="btn sm" onClick={() => openFile(article)}><FileText />{fileLabel(article.file!)}</button>}
             {!inScope(article, 'full') && recover(article)}
             {!!(article.abstract || documentPath(article.file)) && <button className="btn sm" onClick={() => { setDetail(''); openAnalysis('chat', [article.id]) }}><MessageSquareText />Ask paper</button>}
             <button className="btn sm" onClick={() => share([article.id])}><FolderPlus />Add to project</button>

@@ -6,13 +6,28 @@ import type { ResearchAction, ResearchResult, Workspace } from '../shared/resear
 import { listRuns } from './runs'
 
 let instance: ResearchStore | undefined
+let observer: ((articles: Workspace['articles']) => Promise<void>) | undefined
+export function onLibraryUpdate(listener: NonNullable<typeof observer>): void { observer = listener }
 const store = (): ResearchStore => instance ??= new ResearchStore(join(app.getPath('userData'), 'research'))
 
 export async function getWorkspace(): Promise<Workspace> {
-  return store().sync(await listRuns())
+  const view = await store().sync(await listRuns())
+  await observer?.(view.articles)
+  return view
 }
 
 export const readPages = (id: string) => store().pages(id)
+export async function ingestReading(run: import('../shared/ipc').RunSummary, study: import('../engine/evidence').Study) {
+  const added = await store().ingestReading(run,study)
+  await observer?.(added)
+}
+export const getPaper = (id: string) => store().getPaper(id)
+export const readProjectPdf = (projectId: string, id: string) => store().readPdf(projectId, id)
+export async function addRecords(projectId: string, papers: import('../engine/scholar').ScholarPaper[]) {
+  const records = await store().addRecords(projectId, papers)
+  await observer?.(records)
+  return records
+}
 export const saveResult = (result: ResearchResult) => store().saveResult(result)
 export async function cacheForRun(projectId: string, provider: string, model: string): Promise<ResearchCache> {
   await getWorkspace()
@@ -28,7 +43,9 @@ export async function updateResearch(action: ResearchAction): Promise<Workspace>
     recovering = ctl
   }
   try {
-    return await store().update(action, ctl.signal)
+    const view = await store().update(action, ctl.signal)
+    await observer?.(view.articles)
+    return view
   } finally {
     if (recovering === ctl) recovering = undefined
   }

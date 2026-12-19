@@ -2,6 +2,30 @@
 
 Start on **Dashboard**. Choose **Literature review** to explore a question, **Library** to work with saved papers or **New paper** to write from your own results. Collapse the sidebar to make room for your work. Expand it to see the section labels.
 
+## Research tools in 0.8
+
+### Build a database of resources
+
+1. **Research inventory** covers all projects by default. Its local catalogue keeps a record for each library paper. With **Automatic indexing** on, new papers and newly readable copies are queued in the background. This sends extracted text to the selected AI provider and counts toward plan limits. Turn it off before adding material you cannot share.
+2. For papers already on your laptop when you upgrade, choose **Index existing papers**. A large library may take many calls. You can choose a smaller set first. Sharing an unchanged paper between projects reuses its saved analysis.
+3. Search by name or choose a type such as datasets, encoders, models, methods, metrics, software, tasks or hardware. Choose **Introduced** to see what authors contributed or **Baseline** to isolate comparators. Filter for **Shared by 2+ papers** to see common choices. Export the records with supporting passages as CSV.
+4. In **Knowledge graph**, select a resource and a paper. Open the quoted page in the reader to check its context. The app checks quotations against extracted text. Tables, scans and ambiguous wording can lead to missing or misclassified entries. Check whether the source was a full paper, partial text or an abstract. Attach a readable PDF in Library to improve coverage.
+
+### Get an independent draft review
+
+Choose **Review my draft**. Upload a PDF, DOCX, TeX, Markdown or text file, or paste the draft. Check the extracted text and optionally add a review focus. Review the public search terms before submitting, especially for unpublished work. Turn off **Search public indexes** to restrict comparisons to project papers.
+
+Choose a connected provider for each reviewer and select **Run reviewers**. The selected providers receive extracted draft text, your focus and comparison passages in separate calls. The three reviewers assess novelty, methods and support for claims without seeing each other’s answers. They can use the same model. The draft text and report are saved locally in this project.
+
+Select a finding to highlight its source in the draft and read the overlap or difference. Inspect **Search record and sources** for public terms, papers compared and failed searches. Check the original sources. A limited search can miss relevant prior work. **Review history** reopens past reports and **Export Markdown** saves a copy.
+
+### Read, screen and write
+
+- **Notebook & reader** saves highlights and notes alongside source pages. Ask **Research Copilot** about the evidence and check the passages it cites.
+- **Review manager** records screening decisions, possible duplicates and reasons for exclusion. Its PRISMA-style flow counts project records. Check study-level duplicates yourself. Optional OpenAlex searches use public keywords and run manually, daily or weekly while the app is open. Add new papers and extend a saved review in batches of up to 12 while preserving its original version.
+- **References** organizes tags and collections and exchanges BibTeX or RIS files with Zotero. Repeat the export and import to transfer later changes.
+- **Manuscript** saves chapter edits automatically. Review proposed changes before applying them and save versions to restore earlier work.
+
 ## 1. Install
 
 1. Open the [latest release](https://github.com/sleimanelhajj/paper-orchestrator/releases/latest) and download `Paper-Orchestrator-Setup-<version>.exe`.

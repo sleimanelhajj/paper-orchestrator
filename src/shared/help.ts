@@ -2,6 +2,46 @@ import type { LLMRequest } from '../engine/types'
 
 export const GUIDES = [
   {
+    group: 'Research', title: 'What gets added to the research inventory automatically?',
+    body: 'Research inventory is one local database across all projects. Automatic indexing is on by default. It sends readable text from new library papers and improved copies to your selected AI provider and uses your plan. A literature review can add papers as it reads them. Sharing a paper between projects reuses the same record. To pause this, open Research inventory and switch off Automatic indexing. For papers you had before upgrading, choose Index existing papers once. You can also choose a subset, retry failures or recheck a saved paper.',
+    screen: 'inventory', link: 'Manage research inventory'
+  },
+  {
+    group: 'Research', title: 'Which papers used this encoder or dataset? What did they introduce?',
+    body: 'Open Research inventory. Choose All projects or your current project, filter by resource type and search for a name. Choose Introduced for new contributions or Baseline for comparisons. Select Shared by 2+ papers for common resources. Select a resource to read the supporting quotes. Check the evidence scope because abstract-only records may omit important details. You can export the records as CSV. In Knowledge graph, select a resource and then a linked paper to open its evidence.',
+    screen: 'graph', link: 'Open Knowledge graph'
+  },
+  {
+    group: 'Research', title: 'How do I check my draft for novelty and find similar papers?',
+    body: 'In Review my draft, choose a PDF, DOCX, LaTeX, Markdown or text file, or paste text. Add a focus. Check the public search terms and remove confidential details, or switch off Search public indexes to compare only with project papers. Run reviewers sends the extracted draft and passages to the selected providers in three separate calls for novelty, methods and evidence. The reviewers may share a model. Click a finding to highlight its passage. Check Search record and sources for coverage and failures. No search can establish novelty. Use Review history to revisit results or Export Markdown to save a copy.',
+    screen: 'peer', link: 'Review my draft'
+  },
+  {
+    group: 'Workspace', title: 'How do I highlight or annotate a source?',
+    body: 'Open Notebook & reader and pick a project paper. Select extracted text to save a highlight or source-linked note, or ask AI about that selection. Check the PDF page when the layout matters. Notes stay with the project.',
+    screen: 'notebook', link: 'Open Notebook & reader'
+  },
+  {
+    group: 'Research', title: 'How can I explore disagreements in my project?',
+    body: 'Use Research Copilot to ask about the project papers and follow up in conversation. Check the source passages before relying on any interpretation. To compare a possible contradiction, include papers from at least two sources.',
+    screen: 'copilot', link: 'Open Research Copilot'
+  },
+  {
+    group: 'Research', title: 'How can I screen papers or keep a review up to date?',
+    body: 'In Review manager, set your criteria, review project papers, record exclusion reasons and check possible duplicates. The PRISMA-style counts refer to records. Under Research alerts, save public keywords for OpenAlex and choose manual, daily or weekly checks. Scheduled checks run while the app is open and catch up on launch. Add relevant articles to your project. Use the living review tool to extend a saved review with up to 12 papers per update. The original stays intact.',
+    screen: 'monitor', link: 'Open Review manager'
+  },
+  {
+    group: 'Workspace', title: 'How do I organize references or exchange files with Zotero?',
+    body: 'In References, organize papers with tags and collections. Exchange BibTeX or RIS files with a reference manager such as Zotero. Changes in one app need a new export and import to appear in the other.',
+    screen: 'references', link: 'Open References'
+  },
+  {
+    group: 'Writing', title: 'How do I write a manuscript one chapter at a time?',
+    body: 'In Manuscript, organize chapters and edit the text. Review AI suggestions before applying them. The editor saves changes automatically. Save a version before a major change so you can restore it later. Up to 30 versions are kept.',
+    screen: 'writer', link: 'Open Manuscript'
+  },
+  {
     group: 'Workspace', title: 'How do I start a project or switch between projects?',
     body: 'Select the project name in the top bar, then New project or an existing project. Choose the pencil button to edit the project name or notes. Your AI provider receives the notes when you ask about papers or run an evidence analysis. Each project keeps its own draft inputs until the app closes. Press Ctrl+K to find tools and papers. Press Ctrl+Backslash to collapse or expand the sidebar.',
     screen: 'dashboard', link: 'Open Dashboard'

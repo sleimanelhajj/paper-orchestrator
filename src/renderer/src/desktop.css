@@ -82,7 +82,12 @@
 .desk .main:has(.lib-pager) { scroll-padding-bottom:76px; }
 .desk.compact .rail nav { scrollbar-width:none; }
 .desk .rail nav { scrollbar-width:none; }
-@media(max-height:700px) {
+@media(max-height:980px) {
+  .desk .navbtn { height:32px; }
+  .desk .nav-section { padding-bottom:7px; gap:1px; }
+  .desk .brand { height:54px; }
+}
+@media(max-height:840px) {
   .desk .navbtn { height:30px; }
   .compact .nav-section { padding-bottom:6px; }
   .compact .nav-section:not(:first-child) { padding-top:6px; }

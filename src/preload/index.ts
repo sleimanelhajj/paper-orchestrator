@@ -1,7 +1,25 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC, type PaperApi, type RunEvent } from '../shared/ipc'
+import { studio, peer } from './studio'
+import { monitor } from './monitor'
+import { references } from './references'
 
 const api: PaperApi = {
+  studio, peer, monitor, references,
+  inventory: {
+    automatic: () => ipcRenderer.invoke('inventory:automatic'),
+    setAutomatic: enabled => ipcRenderer.invoke('inventory:set-automatic',enabled),
+    list: project => ipcRenderer.invoke('inventory:list',project),
+    status: project => ipcRenderer.invoke('inventory:status',project),
+    start: (project,ids,provider,force) => ipcRenderer.invoke('inventory:start',project,ids,provider,force),
+    cancel: project => ipcRenderer.invoke('inventory:cancel',project),
+    exportCsv: (project,ids) => ipcRenderer.invoke('inventory:export',project,ids),
+    onChange(listener) {
+      const handler = (_: Electron.IpcRendererEvent, status: import('../shared/inventory').InventoryStatus) => listener(status)
+      ipcRenderer.on('inventory:change',handler)
+      return () => { ipcRenderer.removeListener('inventory:change',handler) }
+    }
+  },
   workspace: () => ipcRenderer.invoke(IPC.workspace),
   updateResearch: action => ipcRenderer.invoke(IPC.updateResearch, action),
   research: query => ipcRenderer.invoke(IPC.research, query),

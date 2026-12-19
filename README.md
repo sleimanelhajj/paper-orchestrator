@@ -16,7 +16,13 @@ Run the installer, get a desktop shortcut, and updates arrive automatically.
 
 ## What it does
 
-### Research workspace in 0.6
+### Research workspace in 0.8
+
+**Research inventory** builds one local database across projects. As new readable papers arrive, your selected AI provider extracts datasets, encoders, methods, software, models, metrics, tasks, hardware and other resources. This uses your AI plan. You can disable **Automatic indexing** before importing sensitive material. Choose **Index existing papers** to include your earlier library. Explore the evidence in **Knowledge graph** or export a CSV.
+
+**Review my draft** runs three separate AI reviews of novelty, methods and evidence. Inspect the highlighted text, source comparisons and search coverage. Review the proposed public queries before submitting. The panel can identify possible overlap, but it cannot certify novelty.
+
+Use the reader and notebook to save passages, Research Copilot to compare sources, Review manager to screen papers and track new work, References for file exchange and Manuscript for chapter drafts and revisions.
 
 On the first launch after upgrading, the library indexes your earlier runs. Your original run folders stay in place. Allow disk space for local copies of the papers.
 

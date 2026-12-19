@@ -164,18 +164,43 @@ export class ResearchStore {
   private async syncRun(db: Catalogue, run: RunSummary): Promise<boolean> {
     // An interrupted review may still add citations on resume. Index its final sources only once.
     if (!run?.runDir || !isAbsolute(run.runDir) || run.status === 'running' || run.resumable || db.indexed.includes(run.runId)) return false
-    const projectId = run.projectId ?? DEFAULT_PROJECT
     const sources = await array(join(run.runDir, 'sources.json'))
     const records = sources.length ? sources : (await array(join(run.runDir, 'evidence.json'))).map(e =>
       ({ paper: e?.paper ?? { title: e?.title, source: e?.origin === 'web' ? 's2' : 'local' }, evidence: e }))
     const excluded = await array(join(run.runDir, 'excluded.json'))
     if (!records.length && !excluded.length) return false
-    const ids = new Map<number, string>()
-    for (const entry of [...records, ...excluded]) {
+    const ids = await this.ingest(db,run,[...records, ...excluded])
+    db.claims.push(...await cited(run, ids))
+    db.indexed.push(run.runId)
+    return true
+  }
+
+  /** Make a reading available as soon as it finishes. The final pass still indexes the report's claims. */
+  ingestReading(run: RunSummary, reading: import('./evidence').Study): Promise<Article[]> {
+    return this.commit(async db => {
+      const ids = await this.ingest(db,run,[{...reading, id:1}])
+      const entry = db.articles.find(a => a.id === ids.get(1))
+      if (!entry) return { result: [] as Article[], changed:false }
+      const { paper: _paper, digest: _digest, ...article } = entry
+      return { result:[article],changed:true }
+    })
+  }
+
+  private async ingest(db: Catalogue,run:RunSummary,records: {id?:number;paper:Partial<ScholarPaper>;evidence:Evidence}[]) {
+    const projectId = run.projectId ?? DEFAULT_PROJECT
+    const ids = new Map<number,string>()
+    for (const entry of records) {
       const e: Evidence = entry?.evidence ?? {}
       if (!clean(entry?.paper?.title)) continue
       const incoming = makeBook(entry.paper, projectId, run.startedAt)
       let book = db.articles.find(b => match(b, incoming.paper))
+      // A short title alone is insufficient across runs. Reuse the same reading
+      // when the final source list arrives for this run.
+      if (!book && incoming.origin === 'web' && normalizeTitle(incoming.title).length <= 10) {
+        book = db.articles.find(b => b.runs.some(r => r.id === run.runId) &&
+          b.title === incoming.title && b.year === incoming.year &&
+          (!b.doi || !incoming.doi || sameDoi(b.doi, incoming.doi)))
+      }
       if (!book && e.file && typeof e.file === 'string' && /^papers\/[^\\/:*?"<>|\x00-\x1f]+\.(?:pdf|txt)$/i.test(e.file)) {
         // Match a renamed local copy by digest, without combining different DOIs.
         if (incoming.origin === 'local') {
@@ -191,7 +216,7 @@ export class ResearchStore {
       addProject(book, projectId)
       book.addedAt = Math.max(book.addedAt, run.startedAt)
       if (!book.runs.some(r => r.id === run.runId)) book.runs.push({ id: run.runId, title: run.title, projectId, notes: clean(e.notes) || undefined })
-      if (Number.isInteger(entry.id)) ids.set(entry.id, book.id)
+      if (typeof entry.id === 'number' && Number.isInteger(entry.id)) ids.set(entry.id, book.id)
       if (incoming.origin === 'web' && (!book.doi || !book.abstract || book.origin === 'local')) {
         book.paper = { ...incoming.paper, doi: incoming.doi ?? book.doi, abstract: incoming.abstract || book.abstract }
         book.doi = book.paper.doi
@@ -213,9 +238,7 @@ export class ResearchStore {
       })
       else if (!book.file) book.reason = 'The run copy is missing or unreadable.'
     }
-    db.claims.push(...await cited(run, ids))
-    db.indexed.push(run.runId)
-    return true
+    return ids
   }
 
   private async runBytes(file: string): Promise<Buffer> {
@@ -348,6 +371,50 @@ export class ResearchStore {
     if (book.file.endsWith('.txt')) return [{ articleId: id, location: 'Article text', text: data.toString('utf8').slice(0, 220000) }]
     const t = await this.cache.extract(data, new AbortController().signal)
     return t.pages.map((text, i) => ({ articleId: id, location: 'Page ' + (i + 1), text })).filter(p => p.text.trim())
+  }
+
+  async getPaper(id: string): Promise<ScholarPaper> {
+    const book = (await this.load()).articles.find(b => b.id === id)
+    if (!book) throw new Error('Paper unavailable.')
+    return book.paper
+  }
+
+  async readPdf(projectId: string, id: string): Promise<Uint8Array> {
+    const book = (await this.load()).articles.find(b => b.id === id && b.projects.includes(projectId))
+    if (!book?.file || !/\.pdf$/i.test(book.file) || !await this.available(book)) throw new Error('No PDF is available for this paper.')
+    const data = await readLocalPdf(book.file, new AbortController().signal)
+    if (hash(data) !== book.digest) throw new Error('This paper has changed on disk. Import it again.')
+    return new Uint8Array(data)
+  }
+
+  async addRecords(projectId: string, papers: ScholarPaper[]): Promise<Article[]> {
+    if (!Array.isArray(papers) || papers.length > 5000 || papers.some(p => !clean(p?.title))) throw new Error('Choose up to 5,000 titled papers.')
+    return this.commit(async db => {
+      if (!db.projects.some(p => p.id === projectId)) throw new Error('Choose an existing project.')
+      const ids = papers.map(p => {
+        const incoming = makeBook(p, projectId, Date.now())
+        const book = db.articles.find(b => match(b, incoming.paper))
+        if (!book) {
+          db.articles.push(incoming)
+          return incoming.id
+        }
+        addProject(book, projectId)
+        if (!book.doi && incoming.doi) book.paper.doi = book.doi = incoming.doi
+        if (!book.abstract && incoming.abstract) book.paper.abstract = book.abstract = incoming.abstract
+        if (!book.authors.length && incoming.authors.length) book.paper.authors = book.authors = incoming.authors
+        if (!book.year && incoming.year) book.paper.year = book.year = incoming.year
+        if (!book.venue && incoming.venue) book.paper.venue = book.venue = incoming.venue
+        if (p.source !== 'local') {
+          book.origin = 'web'
+          book.paper = { ...book.paper, ...incoming.paper, doi: book.doi, title: book.title, authors: book.authors, year: book.year,
+            abstract: book.abstract, venue: book.venue, pdfUrls: Array.from(new Set([...(book.paper.pdfUrls ?? []), ...(incoming.paper.pdfUrls ?? [])])) }
+        }
+        if (!book.file) book.access = label(book)
+        return book.id
+      })
+      const index = new Map((await this.view(db)).articles.map(a => [a.id, a]))
+      return { result: ids.map(id => index.get(id)!), changed: ids.length > 0 }
+    })
   }
 }
 

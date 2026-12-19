@@ -24,3 +24,6 @@ Paper Orchestrator is not affiliated with or endorsed by Google, Anthropic or Op
 Venue directory metadata from OpenAlex (https://openalex.org), CC0.
 Subject outlines and drafting guidance are produced by Paper Orchestrator.
 Bundled venue style files retain their original terms. See each SOURCE.md.
+
+The PDF reader uses Mozilla PDF.js, Copyright Mozilla Foundation, under
+the Apache License 2.0. See PDF.js-LICENSE.txt in the installed resources.

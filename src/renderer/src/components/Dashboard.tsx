@@ -48,7 +48,8 @@ export default function Dashboard({ edit }: { edit: () => void }): JSX.Element {
         <p>{loading ? 'Loading your library…' : intro ? 'Start your first review or bring your own papers.' :
           'Your research activity and saved evidence in ' + project.name + '.'}</p>
       </div>
-      <div><button className="btn" onClick={() => go('new')}><FilePenLine size={16} />New paper</button>
+      <div><button className="btn" onClick={() => go('peer')}><FileCheck2 size={16} />Review my draft</button>
+        <button className="btn" onClick={() => go('new')}><FilePenLine size={16} />New paper</button>
         <button className="btn primary" onClick={() => go('review')}><FileSearch size={16} />New review</button></div>
     </header>
     {error && <div role="alert" className="alert">{error}</div>}

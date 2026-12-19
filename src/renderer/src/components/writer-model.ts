@@ -1,0 +1,36 @@
+import type { Chapter, StudioApi } from '../../../shared/studio'
+
+export function sameDraft(a: Chapter, b: Chapter): boolean {
+  return a.id === b.id && a.projectId === b.projectId && a.title === b.title && a.body === b.body &&
+    (a.sources === b.sources || JSON.stringify(a.sources) === JSON.stringify(b.sources))
+}
+
+export type Revision = Pick<Chapter, 'title' | 'body' | 'sources'>
+
+// Run local writes in order. In particular, edits made during generation
+// must be on disk before the service takes a snapshot for a replacement.
+export class ChapterWrites {
+  private tail: Promise<void> = Promise.resolve()
+  private last = new Map<string, Chapter>()
+
+  constructor(private save: StudioApi['saveChapter']) {}
+  remember(chapter: Chapter): void { this.last.set(chapter.id, chapter) }
+
+  write(draft: Chapter, revision?: Revision): Promise<Chapter> {
+    const next = this.tail.then(async () => {
+      let stored = this.last.get(draft.id)
+      const input = { ...draft, title: draft.title.trim() || 'Untitled chapter', updatedAt: stored?.updatedAt ?? draft.updatedAt }
+      if (!stored || !sameDraft(stored, input)) {
+        stored = await this.save(input, false)
+        this.remember(stored)
+      }
+      if (revision) {
+        stored = await this.save({ ...stored, ...revision, title: revision.title.trim() || 'Untitled chapter' }, true)
+        this.remember(stored)
+      }
+      return stored
+    })
+    this.tail = next.then(() => {}, () => {})
+    return next
+  }
+}

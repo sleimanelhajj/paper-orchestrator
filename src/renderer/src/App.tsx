@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import {
-  Activity, ArrowRight, BookOpenCheck, BookOpenText, Boxes, Check, ChevronDown, ChevronRight,
+  Activity, ArrowRight, BookOpenCheck, BookOpenText, Database, Network, Boxes, Check, ChevronDown, ChevronRight,
+  FileCheck2, NotebookPen, Quote, ScrollText, Sparkles, ListFilter,
   CircleHelp, FilePenLine, FileSearch, Folder, FolderPlus, LayoutDashboard, LibraryBig,
   Lightbulb, MessagesSquare, PanelLeftClose, PanelLeftOpen, Pause, PencilLine, Plug, Plus,
   Search, Settings2, TableProperties, X, type LucideIcon
@@ -24,13 +25,25 @@ import SettingsScreen from './components/SettingsScreen'
 import SkillsScreen from './components/SkillsScreen'
 import { BrandMark, ThemeSwitch } from './components/ui'
 import './desktop.css'
+import Notebook from './components/Notebook'
+import PeerReview from './components/PeerReview'
+import Writer from './components/Writer'
+import References from './components/References'
+import Monitor from './components/Monitor'
+import Inventory from './components/Inventory'
+import Copilot from './components/Copilot'
+import type { PeerStatus } from '../../shared/peer'
+import type { InventoryStatus } from '../../shared/inventory'
 
 type Entry = [Screen, string, LucideIcon]
 const sections: [string, Entry[]][] = [
-  ['Workspace', [['dashboard', 'Dashboard', LayoutDashboard], ['library', 'Library', LibraryBig], ['runs', 'Runs', Activity]]],
-  ['Research', [['review', 'Literature review', FileSearch], ['matrix', 'Evidence matrix', TableProperties],
+  ['Workspace', [['dashboard', 'Dashboard', LayoutDashboard], ['copilot', 'Research Copilot', Sparkles],
+    ['library', 'Library', LibraryBig], ['notebook', 'Notebook & reader', NotebookPen], ['references', 'References', Quote], ['runs', 'Runs', Activity]]],
+  ['Research', [['review', 'Literature review', FileSearch], ['peer', 'Review my draft', FileCheck2],
+    ['inventory', 'Research inventory', Database], ['graph', 'Knowledge graph', Network],
+    ['monitor', 'Review manager', ListFilter], ['matrix', 'Evidence matrix', TableProperties],
     ['gaps', 'Gap finder', Lightbulb], ['verify', 'Citation check', BookOpenCheck], ['chat', 'Ask papers', MessagesSquare]]],
-  ['Writing', [['new', 'New paper', FilePenLine], ['skills', 'Skills', Boxes]]],
+  ['Writing', [['new', 'New paper', FilePenLine], ['writer', 'Manuscript', ScrollText], ['skills', 'Skills', Boxes]]],
   ['Application', [['setup', 'Setup', Plug], ['settings', 'Settings', Settings2], ['help', 'Help Center', CircleHelp]]]
 ]
 const navigation: Entry[] = [...sections.flatMap(([, rows]) => rows), ['home', 'Getting started', BookOpenText]]
@@ -118,7 +131,7 @@ function Palette({ close, go }: { close: () => void; go: (id: Screen) => void })
 
 function Shell(): JSX.Element {
   const { state, dispatch } = useStore()
-  const { project, articles, analyses, setProject, setLibraryScope, openAnalysis, loading, error, refresh } = useResearch()
+  const { project, workspace, articles, analyses, setProject, setLibraryScope, openAnalysis, loading, error, refresh } = useResearch()
   const job = useSyncExternalStore(analyses.subscribe, analyses.status)
   const jobLabel = job && navigation.find(n => n[0] === job.mode)?.[1]
   const openJob = () => {
@@ -128,10 +141,37 @@ function Shell(): JSX.Element {
   }
   const main = useRef<HTMLElement>(null)
   const [collapsed, collapse] = useState(() => localStorage.getItem('rail.collapsed') === 'yes')
-  const [visited, setVisited] = useState({ new: false, review: false })
+  const [visited, setVisited] = useState<Partial<Record<Screen,boolean>>>({})
+  const [reader, target] = useState<{project: string; articleId: string; page?: number; key: number}>()
+  const [peer, setPeer] = useState<PeerStatus>()
+  const [indexing, setIndexing] = useState<InventoryStatus | null>(null)
+  useEffect(() => {
+    let initial = true
+    const off = window.api.inventory.onChange(s => { initial = false; setIndexing(s) })
+    void window.api.inventory.status('*').then(s => { if (initial) setIndexing(s) })
+    return () => { initial = false; off() }
+  }, [])
   const [helpOpen, setHelpOpen] = useState(false)
   const [popup, pop] = useState<'projects' | 'edit' | 'new' | 'palette' | null>(null)
   const screen = state.screen
+  const peerActive = peer && !['done','failed'].includes(peer.phase)
+  useEffect(() => {
+    const jump = (event: Event) => {
+      const detail = (event as CustomEvent<{articleId:string; page?:number}>).detail
+      const book = workspace.articles.find(a => a.id === detail?.articleId)
+      if (!book) return
+      const next = book.projects.includes(project.id) ? project.id : book.projects[0]
+      if (next !== project.id) setProject(next)
+      target(old => ({ ...detail, project: next, key:(old?.key ?? 0)+1 }))
+      dispatch({t:'screen',screen:'notebook'})
+    }
+    window.addEventListener('studio:open-reader',jump)
+    return () => window.removeEventListener('studio:open-reader',jump)
+  },[workspace,dispatch,project.id,setProject])
+  useEffect(() => window.api.peer.onStatus(event => setPeer(event)),[])
+  useEffect(() => {
+    if (screen === 'peer' && peer?.projectId === project.id && !peerActive) setPeer(undefined)
+  },[screen,peer,peerActive,project.id])
   const label = navigation.find(n => n[0] === screen)?.[1] ?? 'Run progress'
   const running = Object.values(state.runs).find(r => !r.done)
   const providerReady = state.tools?.some(t => (t.id === 'claude' || t.id === 'codex') && t.state === 'ok')
@@ -142,7 +182,8 @@ function Shell(): JSX.Element {
   }
   useLayoutEffect(() => {
     main.current?.scrollTo(0, 0)
-    if (screen === 'new' || screen === 'review') setVisited(prev => prev[screen] ? prev : { ...prev, [screen]: true })
+    document.querySelector('#sidebar [aria-current="page"]')?.scrollIntoView({ block: 'nearest' })
+    setVisited(prev => prev[screen] ? prev : { ...prev, [screen]: true })
   }, [screen])
   useEffect(() => { localStorage.setItem('rail.collapsed', collapsed ? 'yes' : 'no') }, [collapsed])
   useEffect(() => {
@@ -172,7 +213,7 @@ function Shell(): JSX.Element {
                 {!collapsed && <>{title}
                   {id === 'library' && !!articles.length && <span className="rail-total">{articles.length}</span>}
                   {id === 'setup' && state.tools && !providerReady && <span className="rail-status">!</span>}</>}
-                {((id === 'runs' && running) || (job?.projectId === project.id && job.mode === id && inProgress(job))) &&
+                {((id === 'runs' && running) || (id === 'inventory' && indexing?.running) || (id === 'peer' && peerActive && peer.projectId === project.id) || (job?.projectId === project.id && job.mode === id && inProgress(job))) &&
                   <i className="rail-live" aria-label="In progress"/>}
               </button>
             })}
@@ -194,6 +235,14 @@ function Shell(): JSX.Element {
           </button>
           <ChevronRight size={14} className="crumb-arrow" /><span className="crumb-title">{label}</span>
           <div className="desk-spacer" />
+          {indexing?.running && screen !== 'inventory' && !peer && !job && <button className="live-switch"
+            title="Open Research inventory to manage automatic indexing" onClick={() => go('inventory')}>
+            <Database size={14}/>Indexing {indexing.completed}/{indexing.total}</button>}
+          {peer && (screen !== 'peer' || peer.projectId !== project.id) &&
+            <button className="live-switch" onClick={() => {
+              if (project.id !== peer.projectId) setProject(peer.projectId)
+              go('peer')
+            }}><FileCheck2 size={15} />{peerActive ? 'Reviewing draft' : peer.phase === 'done' ? 'Draft review ready' : 'Review stopped'}</button>}
           {job && (job.mode !== screen || job.projectId !== project.id) &&
             <button className="live-switch analysis-switch" onClick={openJob} title={'Open ' + jobLabel}
               aria-label={'Open ' + jobLabel + (inProgress(job) ? ' progress' : ' result')}>
@@ -214,6 +263,17 @@ function Shell(): JSX.Element {
           {(visited.review || screen === 'review') && <div key={'review-' + project.id} hidden={screen !== 'review'}><ReviewScreen /></div>}
           {screen === 'help' && <HelpCenter onAsk={() => setHelpOpen(true)} />}
           {screen === 'library' && <Library />}
+          {screen === 'references' && <References key={project.id} />}
+          {(visited.notebook || visited.graph || screen === 'notebook' || screen === 'graph') && <div hidden={screen !== 'notebook' && screen !== 'graph'} key={'notes-'+project.id}>
+            <Notebook articleId={reader?.project === project.id ? reader.articleId : undefined}
+              initialTab={screen === 'graph' ? 'Knowledge graph' : undefined} readerKey={reader?.key}
+              page={reader?.project === project.id ? reader.page : undefined} />
+          </div>}
+          {(visited.inventory || screen === 'inventory') && <div hidden={screen !== 'inventory'} key={'inventory-'+project.id}><Inventory /></div>}
+          {(visited.peer || screen === 'peer') && <div hidden={screen !== 'peer'} key={'peer-'+project.id}><PeerReview /></div>}
+          {(visited.writer || screen === 'writer') && <div hidden={screen !== 'writer'} key={'writer-'+project.id}><Writer /></div>}
+          {(visited.copilot || screen === 'copilot') && <div hidden={screen !== 'copilot'} key={'copilot-'+project.id}><Copilot /></div>}
+          {(visited.monitor || screen === 'monitor') && <div hidden={screen !== 'monitor'} key={'monitor-'+project.id}><Monitor /></div>}
           {insights.includes(screen) && loading && <div className="page" role="status">Loading papers…</div>}
           {insights.includes(screen) && !loading && <Insights key={project.id + '/' + screen} mode={screen as ResearchMode} />}
           {screen === 'setup' && <SetupScreen />}
