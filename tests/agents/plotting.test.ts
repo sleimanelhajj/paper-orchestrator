@@ -132,7 +132,7 @@ describe('runPython', () => {
     const t = await runPython(PYTHON!, 'import time; time.sleep(30)', { cwd: tmp, timeoutMs: 500 })
     expect(t.ok).toBe(false)
     expect(t.stderr).toContain('Timed out')
-  })
+  }, 30000) // starts real Python twice; slow when the whole suite runs in parallel
 
   it('reports a missing interpreter without throwing', async () => {
     const r = await runPython(path.join(tmp, 'no-such-python.exe'), 'print(1)', { cwd: tmp })

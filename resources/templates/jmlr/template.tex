@@ -1,0 +1,93 @@
+\documentclass[twoside,11pt]{article}
+
+% Any additional packages needed should be included after jmlr2e.
+% jmlr2e.sty includes epsfig, amssymb, natbib and graphicx and sets plainnat.
+\usepackage{jmlr2e}
+\graphicspath{{figures/}}
+
+% Heading arguments: {volume}{year}{pages}{date submitted}{date published}{paper id}{author-full-names}
+\jmlrheading{1}{2026}{1-\pageref{LastPage}}{1/26; Revised 1/26}{1/26}{26-0000}{Author One and Author Two}
+\usepackage{lastpage}
+
+% Short headings: running title (<= 50 chars) and author last names
+\ShortHeadings{Running Title}{One and Two}
+\firstpageno{1}
+
+\begin{document}
+
+%%%%%%%%% TITLE - PLEASE UPDATE TITLE HERE
+\title{My Title}
+
+\author{\name Author One \email one@university.edu \\
+       \addr Department\\
+       University\\
+       City, Country
+       \AND
+       \name Author Two \email two@university.edu \\
+       \addr Department\\
+       University\\
+       City, Country}
+
+\editor{Editor name (assigned by JMLR)}
+
+\maketitle
+
+\begin{abstract}
+%%%%%%%%% ABSTRACT %%%%%%%%%
+Abstract here (at most 200 words).
+%%%%%%%%% ABSTRACT %%%%%%%%%
+\end{abstract}
+
+\begin{keywords}
+  keyword one, keyword two, keyword three, keyword four, keyword five
+\end{keywords}
+
+\section{Introduction}
+\label{sec:intro}
+%%%%%%%%% INTRODUCTION %%%%%%%%%
+Introduction here.
+%%%%%%%%% INTRODUCTION %%%%%%%%%
+
+\section{Related Work}
+\label{sec:related_work}
+%%%%%%%%% RELATED WORK %%%%%%%%%
+Related work here.
+%%%%%%%%% RELATED WORK %%%%%%%%%
+
+\section{Methodology}
+\label{sec:method}
+%%%%%%%%% METHOD %%%%%%%%%
+Methodology here.
+%%%%%%%%% METHOD %%%%%%%%%
+
+\section{Experiments}
+\label{sec:experiments}
+%%%%%%%%% EXPERIMENTS %%%%%%%%%
+Experimental setup, results, and analysis here.
+%%%%%%%%% EXPERIMENTS %%%%%%%%%
+
+\section{Conclusion}
+\label{sec:conclusion}
+%%%%%%%%% CONCLUSION %%%%%%%%%
+Conclusion here.
+%%%%%%%%% CONCLUSION %%%%%%%%%
+
+% Acknowledgements and Disclosure of Funding (funding and competing interests) go before appendices and references
+\acks{%
+%%%%%%%%% ACKNOWLEDGMENTS %%%%%%%%%
+Acknowledgments, funding disclosure and competing interests here.
+%%%%%%%%% ACKNOWLEDGMENTS %%%%%%%%%
+}
+
+%%%%%%%%% Appendix %%%%%%%%%
+% If you want to add appendix, uncomment the following lines:
+% \appendix
+% \section{xxx}
+%%%%%%%%% Appendix %%%%%%%%%
+
+\vskip 0.2in
+%%%%%%%%% REFERENCES %%%%%%%%%
+\bibliography{references}
+%%%%%%%%% REFERENCES %%%%%%%%%
+
+\end{document}

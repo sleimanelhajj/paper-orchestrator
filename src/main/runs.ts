@@ -16,6 +16,7 @@ import { loadSkillsForRun } from '../engine/skills'
 import { loadSettings } from './settings'
 import { skillsDir } from './skills'
 import { resolveTemplateDir } from './templates'
+import { parseTemplateMeta } from './templates-core'
 import { friendlyError, markStaleRuns, runFolderName, uniqueName } from './runs-core'
 
 type Emit = (e: RunEvent) => void
@@ -85,6 +86,17 @@ export async function startRun(req: StartRunRequest, wc: WebContents): Promise<s
 
   const templateDir = await resolveTemplateDir(req.templateId)
   if (!templateDir) throw new Error(`Template "${req.templateId}" was not found.`)
+  const templateMeta = parseTemplateMeta(await fs.readFile(join(templateDir, 'template.json'), 'utf8').catch(() => null))
+  const engine = templateMeta?.engine === 'pdflatex' ? ('pdflatex' as const) : undefined
+  if (engine) {
+    // fail before any model call: this venue's official style refuses to build without pdfLaTeX
+    const probe = await detectToolchain({ latexPath: settings.latexPath || undefined, toolsDir: toolsDir(), engine })
+    if (!probe.latex) {
+      throw new Error(
+        `${templateMeta?.name ?? req.templateId} needs pdfLaTeX: its official style file does not build with the built-in LaTeX engine (tectonic). Install MiKTeX (miktex.org) or TeX Live, or pick another venue.`
+      )
+    }
+  }
   const cliId = req.provider === 'claude' ? 'claude' : 'codex'
   const cliPath = await findCli(cliId)
   if (!cliPath) {
@@ -134,7 +146,8 @@ export async function startRun(req: StartRunRequest, wc: WebContents): Promise<s
       const toolchain = await detectToolchain({
         latexPath: settings.latexPath || undefined,
         pythonPath: settings.pythonPath || undefined,
-        toolsDir: toolsDir()
+        toolsDir: toolsDir(),
+        engine
       })
       const skills = await loadSkillsForRun(skillsDir(), req.skillIds).catch(() => [])
       if (skills.length) log.info(`Skills for this paper: ${skills.map((s) => s.name).join(', ')}`)

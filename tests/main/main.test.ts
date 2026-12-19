@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { defaultSettings, deepMerge, validateSettings } from '../../src/main/settings-core'
 import { sanitizeTitle, runFolderName, uniqueName, markStaleRuns, friendlyError } from '../../src/main/runs-core'
-import { templateDisplayName } from '../../src/main/templates-core'
+import { parseTemplateMeta, templateDisplayName, templateInfo } from '../../src/main/templates-core'
 
 describe('settings', () => {
   const d = defaultSettings('C:/Users/x/Documents')
@@ -67,5 +67,18 @@ describe('history', () => {
     expect(friendlyError(new Error('x'), 'auth')).toMatch(/not signed in/)
     expect(friendlyError(new Error('x'), 'limit')).toMatch(/limit/)
     expect(friendlyError(new Error('boom'))).toBe('boom')
+  })
+})
+
+describe('template metadata', () => {
+  it('labels a venue as conference or journal and keeps its field and summary', () => {
+    const meta = parseTemplateMeta('{"name":"ISMB/ECCB 2027","kind":"conference","field":"Bioinformatics","summary":"7 pages"}')
+    expect(templateInfo('ismb2027', true, meta)).toEqual({ id: 'ismb2027', builtIn: true, name: 'ISMB/ECCB 2027 (Conference)', kind: 'conference', field: 'Bioinformatics', summary: '7 pages' })
+    expect(templateInfo('bioinformatics', true, parseTemplateMeta('{"name":"Bioinformatics (OUP)","kind":"journal"}')).name).toBe('Bioinformatics (OUP) (Journal)')
+  })
+  it('falls back to the folder name when template.json is missing or broken', () => {
+    expect(templateInfo('cvpr2025', true, parseTemplateMeta(null)).name).toBe('CVPR 2025')
+    expect(templateInfo('mine', false, parseTemplateMeta('{not json')).name).toBe('mine')
+    expect(templateInfo('x', false, parseTemplateMeta('{"kind":"poster"}')).kind).toBeUndefined()
   })
 })

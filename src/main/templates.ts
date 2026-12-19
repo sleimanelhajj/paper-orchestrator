@@ -2,7 +2,7 @@ import { app } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
 import type { TemplateInfo } from '../shared/ipc'
-import { templateDisplayName } from './templates-core'
+import { parseTemplateMeta, templateInfo } from './templates-core'
 
 export const builtInTemplatesDir = (): string =>
   app.isPackaged ? join(process.resourcesPath, 'templates') : join(app.getAppPath(), 'resources/templates')
@@ -24,7 +24,8 @@ async function scan(dir: string, builtIn: boolean): Promise<TemplateInfo[]> {
     } catch {
       continue
     }
-    out.push({ id: e.name, name: templateDisplayName(e.name), builtIn })
+    const meta = parseTemplateMeta(await fs.readFile(join(dir, e.name, 'template.json'), 'utf8').catch(() => null))
+    out.push(templateInfo(e.name, builtIn, meta))
   }
   return out
 }

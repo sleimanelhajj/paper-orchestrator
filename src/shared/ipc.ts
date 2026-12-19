@@ -59,10 +59,19 @@ export interface ToolCheck {
   canSignIn: boolean
 }
 
+export type VenueKind = 'conference' | 'journal'
+
 export interface TemplateInfo {
   id: string // folder name, e.g. "cvpr2025"
-  name: string // display name, e.g. "CVPR 2025"
+  /** Display name with its kind, e.g. "ISMB/ECCB 2027 (Conference)". */
+  name: string
   builtIn: boolean
+  /** From the template's template.json; absent for templates without one. */
+  kind?: VenueKind
+  /** Field grouping for the picker, e.g. "Bioinformatics" or "AI and machine learning". */
+  field?: string
+  /** One line: page limit, review type, format notes. */
+  summary?: string
 }
 
 export interface StartRunRequest {

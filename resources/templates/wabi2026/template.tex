@@ -1,0 +1,83 @@
+% Compatibility shim for the tectonic compiler: the fontawesome5 package (loaded by lipics-v2021.cls
+% only for the e-mail/home icons in the author block) crashes tectonic on Windows, so it is marked as
+% already loaded and its icon commands are stubbed out. Remove these 4 lines when compiling with
+% pdflatex/latexmk to get the icons.
+\makeatletter\@namedef{ver@fontawesome5.sty}{2099/01/01}\makeatother
+\newcommand{\faIcon}[2][]{}\newcommand{\faHome}{}\newcommand{\faOrcid}{}
+\documentclass[a4paper,USenglish,cleveref,autoref,thm-restate]{lipics-v2021}
+% Add "anonymous" to the options above only if the call for papers asks for anonymised submissions
+% (not confirmed for WABI 2026 -- check the official page).
+\graphicspath{{figures/}}
+
+\bibliographystyle{plainurl}% the mandatory bibstyle
+
+%%%%%%%%% TITLE - PLEASE UPDATE TITLE HERE
+\title{My Title}
+
+\author{Jane Author}{Department, University, Country}{jane.author@university.edu}{}{}
+
+\authorrunning{J. Author}
+
+\Copyright{Jane Author}
+
+\ccsdesc[100]{Applied computing~Computational biology}
+
+\keywords{keyword one, keyword two}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+%%%%%%%%% ABSTRACT %%%%%%%%%
+Abstract here.
+%%%%%%%%% ABSTRACT %%%%%%%%%
+\end{abstract}
+
+\section{Introduction}
+\label{sec:intro}
+%%%%%%%%% INTRODUCTION %%%%%%%%%
+Introduction here.
+%%%%%%%%% INTRODUCTION %%%%%%%%%
+
+\section{Preliminaries}
+\label{sec:prelim}
+%%%%%%%%% PRELIMINARIES %%%%%%%%%
+Preliminaries here.
+%%%%%%%%% PRELIMINARIES %%%%%%%%%
+
+\section{Methods}
+\label{sec:methods}
+%%%%%%%%% METHODS %%%%%%%%%
+Methods here.
+%%%%%%%%% METHODS %%%%%%%%%
+
+\section{Results}
+\label{sec:results}
+%%%%%%%%% RESULTS %%%%%%%%%
+Results here.
+%%%%%%%%% RESULTS %%%%%%%%%
+
+\section{Discussion}
+\label{sec:discussion}
+%%%%%%%%% DISCUSSION %%%%%%%%%
+Discussion here.
+%%%%%%%%% DISCUSSION %%%%%%%%%
+
+\section{Conclusion}
+\label{sec:conclusion}
+%%%%%%%%% CONCLUSION %%%%%%%%%
+Conclusion here.
+%%%%%%%%% CONCLUSION %%%%%%%%%
+
+%%%%%%%%% REFERENCES %%%%%%%%%
+\bibliography{references}
+%%%%%%%%% REFERENCES %%%%%%%%%
+
+%%%%%%%%% Appendix %%%%%%%%%
+% Optional brief appendix (up to 5 pages, outside the page limit). Uncomment to use:
+% \appendix
+% \section{xxx}
+%%%%%%%%% Appendix %%%%%%%%%
+
+\end{document}

@@ -1,7 +1,7 @@
 {
   "name": "paper-orchestrator",
   "productName": "Paper Orchestrator",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Desktop app that turns research notes and experiment logs into LaTeX papers, using your own Claude or ChatGPT account.",
   "author": "Sleiman El Hajj",
   "license": "Apache-2.0",

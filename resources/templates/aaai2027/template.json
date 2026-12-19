@@ -1,0 +1,7 @@
+{
+  "name": "AAAI-27",
+  "kind": "conference",
+  "field": "AI and machine learning",
+  "summary": "7 content pages + 2 for references \u00b7 double-blind \u00b7 official aaai2027 style (do not modify), reproducibility checklist \u00b7 needs pdfLaTeX (MiKTeX or TeX Live)",
+  "engine": "pdflatex"
+}

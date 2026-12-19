@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { ProviderId } from '../../../shared/ipc'
+import type { ProviderId, TemplateInfo } from '../../../shared/ipc'
 import { useStore, setupReady } from '../store'
 import { Field, Icon, Page, PathLine, ProviderPicker, Switch } from './ui'
 
@@ -15,6 +15,24 @@ function pick(files: string[], keys: string[], exts: string[], exclude?: string)
     if (hit) return hit
   }
   return ''
+}
+
+const KIND_ORDER = { conference: 0, journal: 1 } as const
+
+/** "Bioinformatics · Conferences", "Bioinformatics · Journals", "AI and machine learning · Conferences", … */
+function groupTemplates(list: TemplateInfo[]): [string, TemplateInfo[]][] {
+  const groups = new Map<string, TemplateInfo[]>()
+  const sorted = [...list].sort(
+    (a, b) =>
+      (a.field ?? '~').localeCompare(b.field ?? '~') ||
+      (KIND_ORDER[a.kind ?? 'journal'] ?? 2) - (KIND_ORDER[b.kind ?? 'journal'] ?? 2) ||
+      a.name.localeCompare(b.name)
+  )
+  for (const t of sorted) {
+    const key = t.field ? `${t.field} · ${t.kind === 'journal' ? 'Journals' : t.kind === 'conference' ? 'Conferences' : 'Other'}` : 'Other templates'
+    groups.set(key, [...(groups.get(key) ?? []), t])
+  }
+  return [...groups.entries()]
 }
 
 export default function NewPaper(): JSX.Element {
@@ -132,9 +150,13 @@ export default function NewPaper(): JSX.Element {
           )}
 
           <div className="grid2">
-            <Field label="Template" htmlFor="np-tpl">
+            <Field label="Venue template" htmlFor="np-tpl" hint={state.templates.find((t) => t.id === tpl)?.summary}>
               <select id="np-tpl" className="input" value={tpl} onChange={(e) => setTemplate(e.target.value)}>
-                {state.templates.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                {groupTemplates(state.templates).map(([group, list]) => (
+                  <optgroup key={group} label={group}>
+                    {list.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                  </optgroup>
+                ))}
               </select>
             </Field>
             <Field label="Literature cutoff" hint="Papers newer than this month are left out." htmlFor="np-cut">

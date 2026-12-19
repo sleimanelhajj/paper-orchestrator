@@ -66,6 +66,17 @@ Independent steps run in parallel. Each role uses a suited model:
 
 All of these are configurable in Settings, for both providers.
 
+## Venue templates
+
+36 built-in templates, each with the venue's own section order, required statements, length limits and a `guidelines.md` the agents follow (facts checked against official pages on 2026-12-19; anything unconfirmed is marked in the file):
+
+- **Bioinformatics conferences:** ISMB/ECCB 2027, RECOMB 2027, ACM-BCB 2027, IEEE BIBM 2026, PSB 2027, WABI 2026, MLCB 2026, MICCAI 2026
+- **Bioinformatics journals:** Bioinformatics, Briefings in Bioinformatics, Nucleic Acids Research, Bioinformatics Advances, NAR Genomics and Bioinformatics, PLOS Computational Biology, BMC Bioinformatics, Genome Biology, Nature Methods, Nature Communications, IEEE/ACM TCBB, Computers in Biology and Medicine, Journal of Biomedical Informatics, Cell Systems
+- **AI and machine learning conferences:** NeurIPS 2026, ICML 2027, ICLR 2027, AAAI-27, CVPR 2027, ACL 2027 / ARR, IJCAI 2027, KDD 2027 (plus CVPR 2025 and ICLR 2025 from PaperOrchestra)
+- **AI and machine learning journals:** JMLR, TMLR, Nature Machine Intelligence, Patterns
+
+Official style files (NeurIPS, ICML, ICLR, AAAI, CVPR, ACL, IJCAI, PSB, LIPIcs/WABI, JMLR, TMLR) ship unmodified with their template, with a `SOURCE.md` recording where they came from and their license. AAAI's style requires pdfLaTeX, so that template needs MiKTeX or TeX Live installed; the app checks before a run starts.
+
 ## Output folder
 
 Choose where papers are saved in the app before each run (or set a default). Each run gets its own subfolder with the LaTeX source, references, figures and the compiled PDF.

@@ -13,6 +13,8 @@ export interface ToolOverrides {
   pythonPath?: string
   /** App-managed folder for downloaded tools. */
   toolsDir: string
+  /** A template that only builds with pdfLaTeX (e.g. AAAI's official style) asks for it here. */
+  engine?: 'pdflatex'
 }
 
 async function exists(p: string | undefined | null): Promise<boolean> {
@@ -187,6 +189,10 @@ async function findPdflatex(o: ToolOverrides): Promise<string | null> {
 }
 
 async function findLatex(o: ToolOverrides): Promise<Toolchain['latex']> {
+  if (o.engine === 'pdflatex') {
+    const p = await findPdflatex(o)
+    return p ? { kind: 'pdflatex', path: p } : null
+  }
   // An explicit override that exists wins; otherwise prefer tectonic over pdflatex.
   if (o.latexPath && (await exists(o.latexPath))) {
     return { kind: /tectonic/i.test(path.basename(o.latexPath)) ? 'tectonic' : 'pdflatex', path: o.latexPath }
