@@ -4,12 +4,15 @@ import NewPaper from './components/NewPaper'
 import RunView from './components/RunView'
 import RunsScreen from './components/RunsScreen'
 import SettingsScreen from './components/SettingsScreen'
+import SkillsScreen from './components/SkillsScreen'
+import { BrandMark, Icon, ThemeSwitch } from './components/ui'
 
-const NAV: { id: Screen; label: string; glyph: string }[] = [
-  { id: 'new', label: 'New paper', glyph: '§' },
-  { id: 'runs', label: 'Runs', glyph: '¶' },
-  { id: 'setup', label: 'Setup', glyph: '†' },
-  { id: 'settings', label: 'Settings', glyph: '‡' }
+const NAV: { id: Screen; label: string; icon: string }[] = [
+  { id: 'new', label: 'New paper', icon: 'plus' },
+  { id: 'runs', label: 'Runs', icon: 'runs' },
+  { id: 'skills', label: 'Skills', icon: 'skills' },
+  { id: 'setup', label: 'Setup', icon: 'setup' },
+  { id: 'settings', label: 'Settings', icon: 'settings' }
 ]
 
 function Shell(): JSX.Element {
@@ -24,34 +27,45 @@ function Shell(): JSX.Element {
     )
   }
   const running = Object.values(state.runs).filter((r) => !r.done).length
-  const needsSetup = state.tools !== null && state.screen !== 'setup' && !state.tools.some((t) => (t.id === 'claude' || t.id === 'codex') && t.state === 'ok')
+  const needsSetup = state.tools !== null && !state.tools.some((t) => (t.id === 'claude' || t.id === 'codex') && t.state === 'ok')
+  const enabledSkills = state.skills.filter((s) => s.enabled).length
   return (
     <div className="shell">
-      <aside className="side">
+      <aside className="rail">
         <div className="brand">
-          <span className="brand-mark">P</span>
-          <span className="brand-name">Paper<br />Orchestrator</span>
+          <span className="brand-mark"><BrandMark /></span>
+          Paper Orchestrator
         </div>
-        <nav>
+        <nav aria-label="Main">
           {NAV.map((n) => {
             const active = state.screen === n.id || (n.id === 'runs' && state.screen === 'run')
             return (
-              <button key={n.id} className={'nav' + (active ? ' active' : '')} onClick={() => dispatch({ t: 'screen', screen: n.id })}>
-                <span className="glyph" aria-hidden>{n.glyph}</span>
+              <button
+                key={n.id}
+                className={'navbtn' + (active ? ' on' : '')}
+                aria-current={active ? 'page' : undefined}
+                onClick={() => dispatch({ t: 'screen', screen: n.id })}
+              >
+                <Icon name={n.icon} />
                 {n.label}
-                {n.id === 'runs' && running > 0 && <span className="pill">{running}</span>}
-                {n.id === 'setup' && needsSetup && <span className="pill warn">!</span>}
+                {n.id === 'runs' && running > 0 && <span className="count" title={`${running} running`}>{running}</span>}
+                {n.id === 'skills' && enabledSkills > 0 && <span className="count" title={`${enabledSkills} on`}>{enabledSkills}</span>}
+                {n.id === 'setup' && needsSetup && <span className="count warn" title="Connect Claude or ChatGPT">!</span>}
               </button>
             )
           })}
         </nav>
-        <p className="side-foot">Runs on your own Claude or ChatGPT account. No API keys.</p>
+        <div className="rail-foot">
+          <p className="rail-note">Runs on your own Claude or ChatGPT plan. No API keys.</p>
+          <ThemeSwitch />
+        </div>
       </aside>
       <main className="main">
         {state.screen === 'setup' && <SetupScreen />}
         {state.screen === 'new' && <NewPaper />}
         {state.screen === 'run' && <RunView />}
         {state.screen === 'runs' && <RunsScreen />}
+        {state.screen === 'skills' && <SkillsScreen />}
         {state.screen === 'settings' && <SettingsScreen />}
       </main>
     </div>

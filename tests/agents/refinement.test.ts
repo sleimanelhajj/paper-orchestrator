@@ -81,6 +81,19 @@ describe('parseWorklogAndLatex', () => {
 })
 
 describe('runRefinementAgent', () => {
+  it('gives skills to the refinement rewrite but not to critic calls', async () => {
+    const { llm, calls } = fakeLLM([{ overall: 5 }, { overall: 6 }])
+    const ctx = await setup(1, llm)
+    ctx.settings.skills = [{ name: 'Humanizer', instructions: 'VARY SENTENCES' }]
+    await runRefinementAgent(ctx, { compile: stubCompile().compile })
+    const rewrite = calls.filter((c) => c.label?.startsWith('refinement round'))
+    expect(rewrite.length).toBeGreaterThan(0)
+    for (const c of rewrite) expect(c.system).toContain('VARY SENTENCES')
+    const critics = calls.filter((c) => c.role === 'critic')
+    expect(critics.length).toBeGreaterThan(0)
+    for (const c of critics) expect(JSON.stringify(c)).not.toContain('VARY SENTENCES')
+  })
+
   it('accepts improving rounds and returns the final pdf', async () => {
     const { llm } = fakeLLM([{ overall: 5 }, { overall: 6 }, { overall: 7 }])
     const ctx = await setup(2, llm)

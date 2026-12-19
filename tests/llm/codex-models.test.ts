@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { promises as fs } from 'fs'
 import os from 'os'
 import path from 'path'
-import { chooseCodexModel, parseConfigModel, parseModelsCache, resolveCodexModel } from '../../src/engine/llm/codex-models'
+import { chooseCodexModel, parseConfigModel, parseModelsCache, pickForTier, resolveCodexModel } from '../../src/engine/llm/codex-models'
+import { buildCodexArgs } from '../../src/engine/llm/codex'
+import { DEFAULT_MODELS } from '../../src/shared/ipc'
+import { defaultSettings, validateSettings } from '../../src/main/settings-core'
 import { classifyError, ProviderLimitError, ProviderModelError } from '../../src/engine/llm/errors'
 
 const CACHE = JSON.stringify({
@@ -32,14 +35,56 @@ describe('Codex default model', () => {
     expect(chooseCodexModel({ configModel: 'gpt-5.5', available: [], all: [] })).toBe('')
   })
 
-  it('resolves from a codex home folder and never overrides an explicit model', async () => {
+  it('resolves from a codex home folder and keeps an explicit model the account offers', async () => {
     const home = await fs.mkdtemp(path.join(os.tmpdir(), 'po-codexhome-'))
     await fs.writeFile(path.join(home, 'config.toml'), 'model = "gpt-5.5"\n')
     await fs.writeFile(path.join(home, 'models_cache.json'), CACHE)
     expect(await resolveCodexModel('', home)).toBe('gpt-6.3-astra')
-    expect(await resolveCodexModel('my-model', home)).toBe('my-model')
+    expect(await resolveCodexModel('gpt-6.2-astra', home)).toBe('gpt-6.2-astra')
     expect(await resolveCodexModel('', path.join(home, 'missing'))).toBe('')
     await fs.rm(home, { recursive: true, force: true })
+  })
+})
+
+describe('ChatGPT role models', () => {
+  const avail = ['gpt-6.3-astra', 'gpt-6.2-astra', 'gpt-6.2-sol', 'gpt-6.1-terra', 'gpt-6-luna']
+
+  it('picks the closest model per tier', () => {
+    expect(pickForTier('strong', avail)).toBe('gpt-6.3-astra')
+    expect(pickForTier('standard', avail)).toBe('gpt-6.2-sol')
+    expect(pickForTier('fast', avail)).toBe('gpt-6-luna')
+    expect(pickForTier('fast', ['x-astra'])).toBe('x-astra')
+    expect(pickForTier('strong', [])).toBe('')
+  })
+
+  it('swaps a model the account does not offer and reports it', async () => {
+    const home = await fs.mkdtemp(path.join(os.tmpdir(), 'po-codexhome-'))
+    await fs.writeFile(path.join(home, 'models_cache.json'), CACHE)
+    const swaps: string[] = []
+    expect(await resolveCodexModel('gpt-9-ultra', home, 'strong', (a, b) => swaps.push(`${a}->${b}`))).toBe('gpt-6.3-astra')
+    expect(swaps).toEqual(['gpt-9-ultra->gpt-6.3-astra'])
+    expect(await resolveCodexModel('gpt-6.2-astra', home, 'fast')).toBe('gpt-6.2-astra')
+    await fs.rm(home, { recursive: true, force: true })
+  })
+
+  it('defaults follow the Claude split: strongest plans and reviews, everyday model writes', () => {
+    const m = DEFAULT_MODELS.chatgpt
+    expect(m.planner).toBe(m.critic)
+    expect(m.writer).toBe(m.researcher)
+    expect(Object.values(m).every((v) => v.length > 0)).toBe(true)
+  })
+
+  it('replaces the all-blank ChatGPT models saved by v0.1.x, keeps real choices', () => {
+    const d = defaultSettings('C:/Docs')
+    const blank = { planner: '', critic: '', writer: '', researcher: '', plotter: '', fast: '' }
+    expect(validateSettings({ models: { chatgpt: blank } }, d).models.chatgpt).toEqual(DEFAULT_MODELS.chatgpt)
+    expect(validateSettings({ models: { chatgpt: { ...blank, writer: 'gpt-6.2-astra' } } }, d).models.chatgpt.writer).toBe('gpt-6.2-astra')
+  })
+
+  it('passes reasoning effort as a config override', () => {
+    const a = buildCodexArgs({ model: 'gpt-6.3-astra', effort: 'high', images: [], outFile: 'o.txt', workDir: '.' })
+    expect(a.slice(a.indexOf('-c'), a.indexOf('-c') + 2)).toEqual(['-c', 'model_reasoning_effort=high'])
+    expect(buildCodexArgs({ model: '', images: [], outFile: 'o.txt', workDir: '.' })).not.toContain('-c')
   })
 })
 

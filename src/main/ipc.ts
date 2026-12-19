@@ -1,9 +1,10 @@
 import { app, dialog, ipcMain, shell, BrowserWindow } from 'electron'
 import { promises as fs } from 'fs'
-import { IPC, type AppSettings, type ToolCheck } from '../shared/ipc'
+import { IPC, type AppSettings, type SkillImportKind, type ToolCheck } from '../shared/ipc'
 import { checkTools, installTool, signIn, type ToolOverrides } from '../engine/setup'
 import { loadSettings, saveSettings } from './settings'
 import { listTemplates } from './templates'
+import { importSkillMain, listSkillsMain, readSkillMain, removeSkillMain, setSkillEnabledMain } from './skills'
 import { cancelRun, listRuns, startRun, toolsDir } from './runs'
 
 async function overrides(): Promise<ToolOverrides> {
@@ -44,5 +45,10 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     const err = await shell.openPath(p)
     if (err) throw new Error(err)
   })
+  ipcMain.handle(IPC.listSkills, () => listSkillsMain())
+  ipcMain.handle(IPC.importSkill, (_e, kind: SkillImportKind) => importSkillMain(kind === 'folder' ? 'folder' : 'file', getWindow()))
+  ipcMain.handle(IPC.setSkillEnabled, (_e, id: string, enabled: boolean) => setSkillEnabledMain(id, !!enabled))
+  ipcMain.handle(IPC.removeSkill, (_e, id: string) => removeSkillMain(id))
+  ipcMain.handle(IPC.readSkill, (_e, id: string) => readSkillMain(id))
   ipcMain.handle(IPC.appVersion, () => app.getVersion())
 }

@@ -36,6 +36,10 @@ function clampInt(v: unknown, min: number, max: number, fallback: number): numbe
   return Math.min(max, Math.max(min, Math.round(n)))
 }
 
+function allBlank(m: unknown): boolean {
+  return isObj(m) && Object.keys(m).length > 0 && Object.values(m).every((v) => typeof v !== 'string' || v.trim() === '')
+}
+
 /** Coerces arbitrary stored/submitted data into a valid AppSettings. */
 export function validateSettings(raw: unknown, defaults: AppSettings): AppSettings {
   const s = deepMerge(defaults, raw)
@@ -44,7 +48,8 @@ export function validateSettings(raw: unknown, defaults: AppSettings): AppSettin
     provider: s.provider === 'chatgpt' ? 'chatgpt' : 'claude',
     models: {
       claude: { ...defaults.models.claude, ...s.models?.claude },
-      chatgpt: { ...defaults.models.chatgpt, ...s.models?.chatgpt }
+      // v0.1.x saved every ChatGPT role blank ("Codex default"); treat that as unset so the new defaults apply
+      chatgpt: allBlank(s.models?.chatgpt) ? { ...defaults.models.chatgpt } : { ...defaults.models.chatgpt, ...s.models?.chatgpt }
     },
     outputDir: str(s.outputDir, defaults.outputDir).trim() || defaults.outputDir,
     semanticScholarApiKey: str(s.semanticScholarApiKey, '').trim(),

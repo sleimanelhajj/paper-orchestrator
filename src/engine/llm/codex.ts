@@ -7,9 +7,11 @@ import type { CliCall } from './claude'
 import type { LLMRequest } from '../types'
 
 /** Flags verified against https://learn.chatgpt.com/docs/developer-commands?surface=cli (Codex CLI reference). */
-export function buildCodexArgs(opts: { model: string; images: string[]; outFile: string; workDir: string }): string[] {
+export function buildCodexArgs(opts: { model: string; effort?: string; images: string[]; outFile: string; workDir: string }): string[] {
   const a = ['exec', '-s', 'read-only', '--skip-git-repo-check', '--color', 'never', '-C', opts.workDir]
   if (opts.model) a.push('-m', opts.model)
+  // -c overrides a config.toml key for this call (a bare word is read as a string)
+  if (opts.effort) a.push('-c', `model_reasoning_effort=${opts.effort}`)
   a.push('-o', opts.outFile)
   for (const img of opts.images) a.push('-i', img)
   // a flag after the images so a greedy -i value list can never swallow the prompt marker
@@ -24,7 +26,7 @@ export async function callCodex(req: LLMRequest, c: CliCall): Promise<string> {
   try {
     const images = (req.images ?? []).map((p) => path.resolve(p))
     const prompt = (req.system && req.system.trim() ? req.system.trim() + '\n\n---\n\n' : '') + req.prompt
-    const args = buildCodexArgs({ model: c.model, images, outFile, workDir: c.workDir })
+    const args = buildCodexArgs({ model: c.model, effort: c.effort, images, outFile, workDir: c.workDir })
     let res
     try {
       res = await runProcess({

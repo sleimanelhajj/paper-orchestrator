@@ -1,13 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ToolCheck } from '../../../shared/ipc'
 import { useStore, setupReady } from '../store'
-import { Page } from './ui'
+import { CheckMark, Icon, Page, StrikeMark } from './ui'
 
 const INFO: Record<ToolCheck['id'], { name: string; why: string; required: string }> = {
-  claude: { name: 'Claude Code', why: 'Lets the app use your Claude plan as the AI. Opus plans and reviews, Sonnet writes.', required: 'One of Claude or ChatGPT' },
-  codex: { name: 'OpenAI Codex (ChatGPT)', why: 'Lets the app use your ChatGPT plan as the AI, through "Sign in with ChatGPT".', required: 'One of Claude or ChatGPT' },
-  latex: { name: 'LaTeX (tectonic)', why: 'Compiles the paper into a PDF. Downloads missing packages on demand.', required: 'Required' },
-  python: { name: 'Python', why: 'Only needed to draw plots from your experiment data. Papers without plots work without it.', required: 'Optional' }
+  claude: { name: 'Claude Code', why: 'Uses your Claude plan as the AI. The copy inside the Claude desktop app counts too.', required: 'Claude or ChatGPT' },
+  codex: { name: 'Codex (ChatGPT)', why: 'Uses your ChatGPT plan as the AI, through “Sign in with ChatGPT”.', required: 'Claude or ChatGPT' },
+  latex: { name: 'LaTeX', why: 'Compiles the paper into a PDF. Tectonic downloads missing packages by itself.', required: 'Required' },
+  python: { name: 'Python', why: 'Only for drawing plots from your experiment data. Papers without plots work without it.', required: 'Optional' }
 }
 
 const STATE_LABEL: Record<ToolCheck['state'], string> = {
@@ -17,6 +17,9 @@ const STATE_LABEL: Record<ToolCheck['state'], string> = {
   error: 'Problem',
   checking: 'Checking'
 }
+
+const cleanErr = (e: unknown): string =>
+  (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
 
 export default function SetupScreen(): JSX.Element {
   const { state, dispatch, recheck } = useStore()
@@ -37,7 +40,7 @@ export default function SetupScreen(): JSX.Element {
     try {
       await window.api.installTool(id)
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e))
+      setErr(cleanErr(e))
     }
     await recheck()
     setBusy(null)
@@ -48,77 +51,102 @@ export default function SetupScreen(): JSX.Element {
       await window.api.signIn(id)
       setSigning((s) => ({ ...s, [id]: true }))
     } catch (e) {
-      setErr(e instanceof Error ? e.message : String(e))
+      setErr(cleanErr(e))
     }
   }
 
-  const ready = setupReady(tools, state.settings?.provider)
+  const ready = setupReady(tools)
   const hasCli = !!tools?.some((t) => (t.id === 'claude' || t.id === 'codex') && t.state === 'ok')
 
   return (
-    <Page title="Setup" lead="Paper Orchestrator uses programs already on your computer. Connect one AI account and LaTeX, and you are ready to write.">
-      <p className="note">You only need one of Claude or ChatGPT. Connect whichever you pay for. You can switch for each paper.</p>
-      {err && <p className="alert">{err}</p>}
-      <div className="cards">
-        {(tools ?? []).map((t) => {
-          const info = INFO[t.id]
-          const needsSignIn = t.state === 'not-signed-in'
-          return (
-            <section key={t.id} className={'card tool ' + t.state}>
-              <div className="tool-top">
-                <h3>{info.name}</h3>
-                <span className={'badge ' + t.state}>{STATE_LABEL[t.state]}</span>
-              </div>
-              <p className="why">{info.why}</p>
-              <p className="detail">{t.detail || ' '}</p>
-              <div className="actions">
-                {t.state === 'missing' && t.installable && (
-                  <button className="btn primary" disabled={!!busy} onClick={() => install(t.id)}>
-                    {busy === t.id ? 'Installing…' : 'Install'}
-                  </button>
-                )}
-                {(needsSignIn || (t.state === 'error' && t.canSignIn)) && t.canSignIn && (
-                  <button className="btn primary" onClick={() => signIn(t.id as 'claude' | 'codex')}>
-                    Sign in
-                  </button>
-                )}
-                {signing[t.id] && t.state !== 'ok' && (
-                  <button className="btn" onClick={() => recheck()}>
-                    I've signed in — recheck
-                  </button>
-                )}
-                {t.state !== 'ok' && !(signing[t.id]) && (
-                  <button className="btn ghost" disabled={state.checking} onClick={() => recheck()}>
-                    Recheck
-                  </button>
-                )}
-                <span className="req">{info.required}</span>
-              </div>
-            </section>
-          )
-        })}
-        {!tools && <p className="muted">Checking your computer…</p>}
-      </div>
+    <Page
+      title="Setup"
+      lead="Paper Orchestrator uses programs already on your computer. Connect one AI plan and LaTeX, and you're ready to write."
+      actions={
+        <button className="btn ghost" disabled={state.checking} onClick={() => void recheck()}>
+          <Icon name="refresh" />
+          {state.checking ? 'Checking…' : 'Check again'}
+        </button>
+      }
+    >
+      <p className="notice" style={{ marginBottom: 18 }}>You need only one of Claude or ChatGPT. Connect the one you pay for; you can switch for each paper.</p>
+      {err && <p className="alert" style={{ marginBottom: 18 }}>{err}</p>}
+
+      <section className="card" aria-label="What this computer has">
+        <div className="galley-head">
+          <span>Checklist · {tools ? tools.length : 4} items</span>
+          <span className="num">{tools ? `${tools.filter((t) => t.state === 'ok').length} of ${tools.length} ready` : 'checking…'}</span>
+        </div>
+        <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+          {(tools ?? []).map((t, i) => {
+            const info = INFO[t.id]
+            const needsSignIn = t.canSignIn && (t.state === 'not-signed-in' || t.state === 'error')
+            const blocking = t.state !== 'ok' && t.id === 'latex'
+            return (
+              <li key={t.id} className={'gline tool-line ' + (t.state === 'ok' ? 'done' : blocking ? 'failed' : 'todo')}>
+                <span className="gno">{i + 1}</span>
+                <div style={{ minWidth: 0 }}>
+                  <div className="gname">
+                    {info.name} <span className="req">{info.required}</span>
+                  </div>
+                  <div className="gwhy">{info.why}</div>
+                  <div className="gdetail tool-detail" title={t.detail}>{t.detail || '\u00a0'}</div>
+                </div>
+                <div className="gmark tool-act">
+                  {t.state === 'missing' && t.installable && (
+                    <button className="btn primary sm" disabled={!!busy} onClick={() => void install(t.id)}>
+                      <Icon name="download" />
+                      {busy === t.id ? 'Installing…' : 'Install'}
+                    </button>
+                  )}
+                  {needsSignIn && (
+                    <button className="btn primary sm" onClick={() => void signIn(t.id as 'claude' | 'codex')}>
+                      <Icon name="key" />
+                      Sign in
+                    </button>
+                  )}
+                  {signing[t.id] && t.state !== 'ok' && (
+                    <button className="btn sm" onClick={() => void recheck()}>I've signed in, check again</button>
+                  )}
+                  {t.state === 'ok' ? (
+                    <><span>Ready</span><span className="mk"><CheckMark /></span></>
+                  ) : blocking ? (
+                    <><span style={{ color: 'var(--red)' }}>Needed</span><span className="mk"><StrikeMark /></span></>
+                  ) : (
+                    <span className="todo-text">{STATE_LABEL[t.state]}</span>
+                  )}
+                </div>
+              </li>
+            )
+          })}
+          {!tools && (
+            <li className="gline pending">
+              <span className="gno">·</span>
+              <div className="gdetail">Looking for Claude Code, Codex, LaTeX and Python on this computer…</div>
+              <span />
+            </li>
+          )}
+        </ol>
+      </section>
+
       {(busy || state.setupLog.length > 0) && (
-        <div className="card">
-          <h3>Install progress</h3>
-          <div className="logbox" ref={logRef}>
+        <section className="card" style={{ marginTop: 18 }}>
+          <div className="card-head"><h3>Install progress</h3></div>
+          <div className="logbox" ref={logRef} style={{ marginTop: 0 }}>
             {state.setupLog.map((l, i) => (
               <div key={i} className={'logline ' + l.level}>{l.message}</div>
             ))}
+            {state.setupLog.length === 0 && <div className="logline">Starting…</div>}
           </div>
-        </div>
+        </section>
       )}
-      <div className="footer-bar">
-        <button className="btn ghost" disabled={state.checking} onClick={() => recheck()}>
-          {state.checking ? 'Checking…' : 'Recheck all'}
-        </button>
-        <button className="btn primary" disabled={!ready} onClick={() => dispatch({ t: 'screen', screen: 'new' })}>
+
+      <div className="setup-foot">
+        <button className="btn primary big" disabled={!ready} onClick={() => dispatch({ t: 'screen', screen: 'new' })}>
+          <Icon name="plus" />
           Start a paper
         </button>
-        {!ready && tools && (
-          <span className="muted">{hasCli ? 'LaTeX is still needed.' : 'Connect Claude or ChatGPT, and install LaTeX.'}</span>
-        )}
+        {!ready && tools && <span className="muted">{hasCli ? 'LaTeX is still needed.' : 'Connect Claude or ChatGPT, and install LaTeX.'}</span>}
       </div>
     </Page>
   )

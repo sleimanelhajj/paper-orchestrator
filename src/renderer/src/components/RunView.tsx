@@ -1,8 +1,92 @@
 import { useEffect, useRef, useState } from 'react'
-import { STAGES, useStore, newRunState } from '../store'
-import { Page, fmtDuration, useNow } from './ui'
+import { STAGES, useStore, newRunState, type StageState } from '../store'
+import { CheckMark, Icon, Page, QueryMark, SkipMark, StrikeMark, WorkingDots, clock, fmtDuration, roleColor, useNow } from './ui'
 
-const GLYPH = { pending: '○', running: '◐', done: '●', skipped: '–', failed: '✕' } as const
+/** "22 of 31 searches", "2/3 figures", "round 2/3" -> 0.71 */
+function fraction(detail?: string): number | null {
+  const m = detail?.match(/(\d+)\s*(?:\/|of)\s*(\d+)/i)
+  if (!m) return null
+  const [a, b] = [Number(m[1]), Number(m[2])]
+  return b > 0 ? Math.min(1, a / b) : null
+}
+
+/** A change counts as seen once it has been on screen, in a focused window, for this long. */
+const SEEN_MS = 4000
+
+/** True while the app window is focused and not minimized; since when. */
+function useVisibleSince(): number | null {
+  const now = (): number | null => (document.hidden || !document.hasFocus() ? null : Date.now())
+  const [since, setSince] = useState<number | null>(now)
+  useEffect(() => {
+    const update = (): void => setSince((prev) => (document.hidden || !document.hasFocus() ? null : prev ?? Date.now()))
+    window.addEventListener('focus', update)
+    window.addEventListener('blur', update)
+    document.addEventListener('visibilitychange', update)
+    return () => {
+      window.removeEventListener('focus', update)
+      window.removeEventListener('blur', update)
+      document.removeEventListener('visibilitychange', update)
+    }
+  }, [])
+  return since
+}
+
+/** Engine call labels -> plain words. Unknown labels are shown as they are. */
+export function plainLabel(label: string): string {
+  const rules: [RegExp, string][] = [
+    [/^outline$/, 'Planning the outline'],
+    [/^plot (\S+): plan$/, 'Planning figure $1'],
+    [/^plot (\S+): style$/, 'Choosing a style for $1'],
+    [/^plot (\S+): (?:code|regen \d+)$/, 'Writing plot code for $1'],
+    [/^plot (\S+): fix (\d+)$/, 'Fixing plot code for $1, try $2'],
+    [/^plot (\S+): critic (\d+)$/, 'Reviewing figure $1, round $2'],
+    [/^plot (\S+): caption$/, 'Captioning $1'],
+    [/^literature: plan queries$/, 'Planning literature searches'],
+    [/^literature: filter results$/, 'Choosing papers from search results'],
+    [/^literature: pick paper$/, 'Picking a paper to cite'],
+    [/^literature: write intro & related work$/, 'Writing the introduction and related work'],
+    [/^extract title$/, 'Cleaning up a citation title'],
+    [/^section writing$/, 'Writing the sections'],
+    [/^meta-review v(\d+)$/, 'Summing up the reviews of revision $1'],
+    [/^review v(\d+) \((\d+)\/(\d+)\)$/, 'Reviewing revision $1, reviewer $2 of $3'],
+    [/^meta-review (.+)$/, 'Summing up the reviews of the $1 draft'],
+    [/^review (.+) \((\d+)\/(\d+)\)$/, 'Reviewing the $1 draft, reviewer $2 of $3'],
+    [/^refinement round (\d+)$/, 'Revising the paper, round $1'],
+    [/^formatting review$/, 'Checking the formatting'],
+    [/^formatting fix$/, 'Fixing the formatting'],
+    [/^fix LaTeX errors/, 'Fixing LaTeX errors']
+  ]
+  for (const [re, out] of rules) if (re.test(label)) return label.replace(re, out)
+  return label.charAt(0).toUpperCase() + label.slice(1)
+}
+
+function Margin({ st, now }: { st: StageState; now: number }): JSX.Element {
+  switch (st.status) {
+    case 'done':
+      return (
+        <div className="gmark">
+          {st.took !== undefined && <span>{clock(st.took)}</span>}
+          <span className="mk"><CheckMark /></span>
+        </div>
+      )
+    case 'running': {
+      const f = fraction(st.detail)
+      return (
+        <div className="gmark">
+          {f === null && st.since ? <span>{clock(now - st.since)}</span> : null}
+          <span className={'hair' + (f === null ? ' indet' : '')}><i style={f === null ? undefined : { width: `${Math.round(f * 100)}%` }} /></span>
+          <span className="mk"><WorkingDots /></span>
+        </div>
+      )
+    }
+    case 'failed':
+      return <div className="gmark"><span>stopped here</span><span className="mk"><StrikeMark /></span></div>
+    case 'skipped':
+      return <div className="gmark"><span>skipped</span><span className="mk"><SkipMark /></span></div>
+    default:
+      return <div className="gmark"><span>waiting</span><span className="mk" /></div>
+  }
+}
 
 export default function RunView(): JSX.Element {
   const { state, dispatch } = useStore()
@@ -10,19 +94,45 @@ export default function RunView(): JSX.Element {
   const [showLog, setShowLog] = useState(false)
   const logRef = useRef<HTMLDivElement>(null)
   const active = !!run && !run.done
-  const now = useNow(active)
+  const now = useNow(true, 1000)
+  const visibleSince = useVisibleSince()
+  const seenUpTo = run ? state.seen[run.runId] ?? 0 : 0
+
+  // a changed line stays marked until it has been on screen in a focused window for SEEN_MS
+  useEffect(() => {
+    if (!run || visibleSince === null) return
+    let latest = 0
+    for (const s of STAGES) {
+      const at = run.stages[s.id].changedAt
+      if (at && at > seenUpTo && now - Math.max(at, visibleSince) >= SEEN_MS) latest = Math.max(latest, at)
+    }
+    if (latest) dispatch({ t: 'ack', runId: run.runId, at: latest })
+  }, [now, visibleSince, run, seenUpTo, dispatch])
 
   useEffect(() => {
     if (showLog) logRef.current?.scrollTo({ top: logRef.current.scrollHeight })
   }, [run?.logs.length, showLog])
 
   if (!run) {
-    return <Page title="Run"><p className="muted">No run selected. Pick one from Runs.</p></Page>
+    return (
+      <Page title="Run">
+        <div className="card empty">
+          <h3>No run selected</h3>
+          <p>Pick a paper from Runs, or start a new one.</p>
+          <button className="btn primary" onClick={() => dispatch({ t: 'screen', screen: 'new' })}><Icon name="plus" />New paper</button>
+        </div>
+      </Page>
+    )
   }
+
   const err = run.done && !run.done.ok ? run.done.error ?? '' : ''
   const cancelled = /^Run cancelled/i.test(err)
   const modelIssue = /can't use the model|model .*not supported/i.test(err)
   const authIssue = !!err && !cancelled && !modelIssue && /not signed in|sign.?in|log.?in|login|usage limit|quota|rate.?limit|credit|401|403|429/i.test(err)
+  const live = STAGES.filter((s) => run.stages[s.id].status === 'running')
+  const doneCount = STAGES.filter((s) => ['done', 'skipped'].includes(run.stages[s.id].status)).length
+
+  const isFresh = (st: StageState): boolean => !!st.changedAt && st.changedAt > seenUpTo
 
   const stop = async (): Promise<void> => {
     if (!window.confirm('Stop this run? Work done so far stays in the run folder, but the paper will not be finished.')) return
@@ -30,111 +140,155 @@ export default function RunView(): JSX.Element {
     await window.api.cancelRun(run.runId)
   }
 
+  const lead = active ? (
+    run.stopping ? (
+      <span>Stopping… waiting for the current model calls to end.</span>
+    ) : (
+      <>
+        <span>
+          {live.length > 0 ? (
+            <><b>{live.map((s) => s.label).join(' and ')}</b>{live.length === 1 && run.stages[live[0].id].detail ? ` · ${run.stages[live[0].id].detail}` : ''}</>
+          ) : (
+            'Preparing the next step'
+          )}
+        </span>
+        <span className="num">Running {fmtDuration(now - run.startedAt)}</span>
+        {run.meta && <span>{run.meta.template} · {run.meta.provider === 'chatgpt' ? 'ChatGPT' : 'Claude'}</span>}
+      </>
+    )
+  ) : run.done?.ok ? (
+    <span>Your paper is ready.</span>
+  ) : cancelled ? (
+    <span>You stopped this run.</span>
+  ) : (
+    <span>The run stopped before the paper was finished.</span>
+  )
+
   return (
     <Page
       title={run.title}
-      lead={
-        active
-          ? run.stopping
-            ? 'Stopping… waiting for the current model calls to end.'
-            : `Running for ${fmtDuration(now - run.startedAt)}`
-          : run.done?.ok
-            ? 'Your paper is ready.'
-            : cancelled
-              ? 'You stopped this run.'
-              : 'The run stopped.'
-      }
+      lead={lead}
       actions={
         active && (
           <button className="btn stop" disabled={run.stopping} onClick={() => void stop()}>
-            {run.stopping ? 'Stopping…' : '■ Stop run'}
+            <span className="sq" aria-hidden />
+            {run.stopping ? 'Stopping…' : 'Stop run'}
           </button>
         )
       }
     >
       {run.done && (
-        <div className={'card result ' + (run.done.ok ? 'ok' : 'bad')}>
-          {run.done.ok ? (
-            <>
-              <h3>Finished</h3>
-              <div className="actions">
-                {run.done.pdfPath && <button className="btn primary" onClick={() => window.api.openPath(run.done!.pdfPath!)}>Open PDF</button>}
-                <button className="btn" onClick={() => window.api.openPath(run.done!.runDir)}>Open folder</button>
-              </div>
-            </>
-          ) : (
-            <>
-              <h3>{cancelled ? 'Run stopped' : 'Run failed'}</h3>
-              <p className="errtext">{run.done.error || 'Unknown error.'}</p>
-              {modelIssue && (
-                <p>
-                  The chosen model isn't available to your account.{' '}
-                  <button className="link" onClick={() => dispatch({ t: 'screen', screen: 'settings' })}>Open Settings</button> to pick a different model, then start the paper again.
-                </p>
-              )}
-              {authIssue && (
-                <p>
-                  This looks like a sign-in or usage-limit problem.{' '}
-                  <button className="link" onClick={() => dispatch({ t: 'screen', screen: 'setup' })}>Open Setup</button> to check your account, then try again.
-                </p>
-              )}
-              <div className="actions">
-                <button className="btn" onClick={() => window.api.openPath(run.done!.runDir)}>Open folder</button>
-              </div>
-            </>
-          )}
-        </div>
+        <section className={'card result ' + (run.done.ok ? 'ok' : 'bad')}>
+          <span className="mk">{run.done.ok ? <CheckMark /> : <StrikeMark />}</span>
+          <div>
+            {run.done.ok ? (
+              <>
+                <h3>Finished</h3>
+                <p>The PDF and its LaTeX source are in the run folder. Check every claim, number and citation before you submit.</p>
+                <div className="actions">
+                  {run.done.pdfPath && <button className="btn primary" onClick={() => window.api.openPath(run.done!.pdfPath!)}><Icon name="pdf" />Open PDF</button>}
+                  <button className="btn" onClick={() => window.api.openPath(run.done!.runDir)}><Icon name="folder" />Open folder</button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h3>{cancelled ? 'Run stopped' : 'Run failed'}</h3>
+                <p className="errtext">{err || 'Unknown error.'}</p>
+                {modelIssue && (
+                  <p>The chosen model isn't available to your account. <button className="link" onClick={() => dispatch({ t: 'screen', screen: 'settings' })}>Open Settings</button> to pick another, then start the paper again.</p>
+                )}
+                {authIssue && (
+                  <p>This looks like a sign-in or usage-limit problem. <button className="link" onClick={() => dispatch({ t: 'screen', screen: 'setup' })}>Open Setup</button> to check your account, then try again.</p>
+                )}
+                <div className="actions">
+                  <button className="btn" onClick={() => window.api.openPath(run.done!.runDir)}><Icon name="folder" />Open folder</button>
+                  <button className="btn ghost" onClick={() => dispatch({ t: 'screen', screen: 'new' })}><Icon name="plus" />New paper</button>
+                </div>
+              </>
+            )}
+          </div>
+        </section>
       )}
 
       <div className="run-grid">
-        <section className="card">
-          <h3>Progress</h3>
-          <ol className="timeline">
-            {STAGES.map((s) => {
+        <section className="card" aria-label="Progress">
+          <div className="galley-head">
+            <span>Galley · {STAGES.length} stages</span>
+            <span className="num">{doneCount} of {STAGES.length} marked done</span>
+          </div>
+          <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+            {STAGES.map((s, i) => {
               const st = run.stages[s.id]
               return (
-                <li key={s.id} className={'step ' + st.status}>
-                  <span className="dot" aria-hidden>{GLYPH[st.status]}</span>
-                  <div>
-                    <div className="step-name">{s.label}<span className="step-status">{st.status === 'pending' ? '' : st.status}</span></div>
-                    <div className="step-detail">{st.detail || s.blurb}</div>
+                <li key={s.id} className={'gline ' + st.status + (isFresh(st) ? ' fresh' : '')}>
+                  <span className="gno">{i + 1}</span>
+                  <div style={{ minWidth: 0 }}>
+                    <div className="gname">{s.label}</div>
+                    <div className="gdetail" title={st.detail || s.blurb}>{st.detail || s.blurb}</div>
                   </div>
+                  <Margin st={st} now={now} />
                 </li>
               )
             })}
           </ol>
         </section>
 
-        <section className="card">
-          <h3>Agents at work{run.agents.length > 0 && <span className="count">{run.agents.length}</span>}</h3>
-          {run.agents.length === 0 ? (
-            <p className="muted">{active ? 'Waiting for the next step…' : 'No agents running.'}</p>
-          ) : (
-            <ul className="agents">
-              {run.agents.map((a) => (
-                <li key={a.key}>
-                  <span className="pulse" aria-hidden />
-                  <div className="agent-main">
-                    <span className="agent-label">{a.label}</span>
-                    <span className="agent-meta">{a.role}{a.model ? ` · ${a.model}` : ''}</span>
+        <div className="side-stack">
+          <section className="card" aria-label="Agents at work">
+            <div className="card-head">
+              <h3>Agents at work</h3>
+              <span className="num">{run.agents.length > 0 ? `${run.agents.length} now` : active ? 'between steps' : 'none'}</span>
+            </div>
+            {run.agents.length === 0 ? (
+              <p className="queries muted" style={{ padding: '14px 18px', fontSize: 13 }}>
+                {active ? 'No model is working this second. The next step starts shortly.' : 'No agents running.'}
+              </p>
+            ) : (
+              <div className="queries">
+                {run.agents.map((a) => (
+                  <div className="q" key={a.key} style={{ ['--c' as string]: roleColor(a.role) }}>
+                    <QueryMark role={a.role} />
+                    <div style={{ minWidth: 0 }}>
+                      <b title={plainLabel(a.label)}>{plainLabel(a.label)}</b>
+                      <small>{a.role}{a.model ? <span> · {a.model}</span> : null}</small>
+                    </div>
+                    <time>{clock(now - a.startedAt)}</time>
                   </div>
-                  <span className="elapsed">{fmtDuration(now - a.startedAt)}</span>
-                </li>
-              ))}
-            </ul>
+                ))}
+              </div>
+            )}
+            <div className="calls num">{run.callsDone} model calls finished{run.meta ? ` on your ${run.meta.provider === 'chatgpt' ? 'ChatGPT' : 'Claude'} plan` : ''}</div>
+          </section>
+
+          {run.meta && (
+            <section className="card" aria-label="This paper">
+              <div className="card-head"><h3>This paper</h3></div>
+              <dl className="facts">
+                <dt>Template</dt><dd>{run.meta.template}</dd>
+                <dt>Provider</dt><dd>{run.meta.provider === 'chatgpt' ? 'ChatGPT' : 'Claude'}</dd>
+                <dt>Skills</dt>
+                <dd>
+                  {run.meta.skills.length ? (
+                    <span className="skillrow">{run.meta.skills.map((n) => <span key={n} className="chip static" aria-pressed="true">{n}</span>)}</span>
+                  ) : 'None'}
+                </dd>
+                <dt>Saves to</dt><dd>{run.meta.outputDir}</dd>
+              </dl>
+            </section>
           )}
-          <p className="hint">{run.callsDone} model calls finished</p>
-        </section>
+        </div>
       </div>
 
-      <div className="log-head">
+      <div className="logbar">
         <button className="link" onClick={() => setShowLog((v) => !v)}>{showLog ? 'Hide log' : 'Show log'} ({run.logs.length})</button>
       </div>
       {showLog && (
-        <div className="logbox tall" ref={logRef}>
+        <div className="card logbox" ref={logRef}>
+          {run.logs.length === 0 && <div className="logline">Nothing logged yet.</div>}
           {run.logs.map((l, i) => (
             <div key={i} className={'logline ' + l.level}>
-              <time>{new Date(l.time).toLocaleTimeString()}</time> {l.message}
+              <time>{new Date(l.time).toLocaleTimeString()}</time>
+              {l.message}
             </div>
           ))}
         </div>

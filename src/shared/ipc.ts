@@ -33,13 +33,15 @@ export const DEFAULT_MODELS: Record<ProviderId, RoleModels> = {
     plotter: 'sonnet',
     fast: 'haiku'
   },
+  // Matched to the Claude setup. Accounts that lack one of these get the closest available model
+  // automatically (see src/engine/llm/codex-models.ts).
   chatgpt: {
-    planner: '',
-    critic: '',
-    writer: '',
-    researcher: '',
-    plotter: '',
-    fast: ''
+    planner: 'gpt-6.3-astra',
+    critic: 'gpt-6.3-astra',
+    writer: 'gpt-6.2-sol',
+    researcher: 'gpt-6.2-sol',
+    plotter: 'gpt-6.2-sol',
+    fast: 'gpt-6-luna'
   }
 }
 
@@ -75,7 +77,26 @@ export interface StartRunRequest {
   outputDir: string
   usePlotting: boolean
   researchCutoff: string // "YYYY-MM"
+  /** Skills to apply to this paper. Omitted = every enabled skill. */
+  skillIds?: string[]
 }
+
+/** A user-uploaded Claude skill (e.g. an AI-humanizer). Applied to the writing and refinement stages. */
+export interface SkillInfo {
+  id: string // folder name under userData/skills
+  name: string // from SKILL.md frontmatter `name`, else the file/folder name
+  description: string // from frontmatter `description`, else first paragraph (may be '')
+  enabled: boolean // applied to new papers by default
+  addedAt: number
+  /** Files in the skill folder that are fed to the model (SKILL.md first), relative paths. */
+  files: string[]
+  /** Characters of instructions sent to the model (after the size cap). */
+  chars: number
+  /** True when the skill's text was cut to fit the size cap. */
+  truncated: boolean
+}
+
+export type SkillImportKind = 'file' | 'folder'
 
 export type RunEvent =
   | { type: 'stage'; runId: string; stage: StageId; status: StageStatus; detail?: string }
@@ -109,6 +130,13 @@ export interface PaperApi {
   openPath(p: string): Promise<void>
   onRunEvent(cb: (e: RunEvent) => void): () => void
   appVersion(): Promise<string>
+  listSkills(): Promise<SkillInfo[]>
+  /** Opens a picker: 'file' = SKILL.md / .md / .txt / .zip, 'folder' = a skill folder. Null if cancelled. Throws a readable Error on a bad skill. */
+  importSkill(kind: SkillImportKind): Promise<SkillInfo | null>
+  setSkillEnabled(id: string, enabled: boolean): Promise<SkillInfo[]>
+  removeSkill(id: string): Promise<SkillInfo[]>
+  /** The instructions text exactly as the model will see it. */
+  readSkill(id: string): Promise<string>
 }
 
 export const IPC = {
@@ -125,5 +153,10 @@ export const IPC = {
   listRuns: 'run:list',
   openPath: 'shell:openPath',
   runEvent: 'run:event',
-  appVersion: 'app:version'
+  appVersion: 'app:version',
+  listSkills: 'skills:list',
+  importSkill: 'skills:import',
+  setSkillEnabled: 'skills:setEnabled',
+  removeSkill: 'skills:remove',
+  readSkill: 'skills:read'
 } as const

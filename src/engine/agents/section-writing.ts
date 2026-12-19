@@ -10,6 +10,7 @@ import type { RunContext } from '../types'
 import { throwIfCancelled } from '../types'
 import { pathExists, readText, writeText } from '../util'
 import { SECTION_WRITING_SYSTEM_PROMPT } from '../prompts/section-writing'
+import { withSkills } from '../skills'
 
 interface FigureInfo {
   name?: string
@@ -138,12 +139,16 @@ ${template}
 6. Return the **full** compilable LaTeX file.
 `
 
+  const skills = ctx.settings.skills ?? []
+  if (skills.length) log.info(`Applying skills: ${skills.map((s) => s.name).join(', ')}`)
+  const system = withSkills(SECTION_WRITING_SYSTEM_PROMPT, skills)
+
   let latex = ''
   for (let attempt = 1; attempt <= 2; attempt++) {
     log.stage('writing', 'running', `writing the full paper (${images.length} figure images attached)`)
     const response = await llm.complete({
       role: 'writer',
-      system: SECTION_WRITING_SYSTEM_PROMPT,
+      system,
       prompt,
       images: images.length ? images : undefined,
       label: 'section writing'

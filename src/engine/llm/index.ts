@@ -3,7 +3,7 @@ import type { LLMClient, LLMRequest, ProviderId, Role } from '../types'
 import type { RoleModels } from '../../shared/ipc'
 import { callClaude, type CliCall } from './claude'
 import { callCodex } from './codex'
-import { resolveCodexModel } from './codex-models'
+import { resolveCodexModel, type CodexTier } from './codex-models'
 import { ProviderAuthError, ProviderLimitError, ProviderModelError, TransientError } from './errors'
 import { extractJSON, JSON_ONLY_INSTRUCTION } from './json'
 
@@ -26,7 +26,13 @@ export interface CreateLLMOptions {
   maxParallel?: number
   cliPaths?: { claude?: string | null; codex?: string | null }
   onCall?: (e: LLMCallEvent) => void
+  /** One-off notes for the run log, e.g. a model swapped for one this account offers. */
+  onNotice?: (message: string) => void
 }
+
+/** ChatGPT: how hard each role thinks, and which model tier stands in when its model isn't offered. */
+const CODEX_EFFORT: Record<Role, string> = { planner: 'high', critic: 'high', writer: 'medium', researcher: 'medium', plotter: 'medium', fast: 'low' }
+const CODEX_TIER: Record<Role, CodexTier> = { planner: 'strong', critic: 'strong', writer: 'standard', researcher: 'standard', plotter: 'standard', fast: 'fast' }
 
 /** Backoff for transient errors; tests shrink this. */
 export const retryConfig = { baseMs: 3000, retries: 2, timeoutMs: 15 * 60 * 1000 }
@@ -55,17 +61,21 @@ export function createLLMClient(opts: CreateLLMOptions): LLMClient {
 
   async function once(req: LLMRequest, model: string): Promise<string> {
     const cliPath = opts.cliPaths?.[cliName] || cliName
-    const call: CliCall = { cliPath, model, workDir: opts.workDir, signal: opts.signal, timeoutMs: retryConfig.timeoutMs }
+    const effort = opts.provider === 'chatgpt' ? CODEX_EFFORT[req.role] : undefined
+    const call: CliCall = { cliPath, model, effort, workDir: opts.workDir, signal: opts.signal, timeoutMs: retryConfig.timeoutMs }
     return opts.provider === 'claude' ? callClaude(req, call) : callCodex(req, call)
   }
 
-  // ChatGPT: an empty model means "Codex default", which can be stale (see codex-models.ts). Resolve once per run.
-  let codexDefault: Promise<string> | null = null
+  // ChatGPT: check each role's model against what this account offers (see codex-models.ts). Resolved once per run.
+  const codexModels = new Map<Role, Promise<string>>()
   async function modelFor(role: Role): Promise<string> {
     const configured = (opts.models[role] ?? '').trim()
-    if (opts.provider !== 'chatgpt' || configured) return configured
-    codexDefault ??= resolveCodexModel('').catch(() => '')
-    return codexDefault
+    if (opts.provider !== 'chatgpt') return configured
+    if (!codexModels.has(role)) {
+      const swap = (from: string, to: string): void => opts.onNotice?.(`ChatGPT model "${from}" isn't available on this account; using "${to}" for ${role} tasks.`)
+      codexModels.set(role, resolveCodexModel(configured, undefined, CODEX_TIER[role], swap).catch(() => configured))
+    }
+    return codexModels.get(role)!
   }
 
   async function complete(req: LLMRequest): Promise<string> {

@@ -75,6 +75,15 @@ describe('runSectionWritingAgent', () => {
     expect(r.prompt).not.toMatch(/\{(outline_content|figures_content|template_content)\}/)
   })
 
+  it('appends enabled skills to the writer system prompt', async () => {
+    const { ctx, requests } = await makeCtx(['```latex\n' + DOC + '\n```'])
+    ctx.settings.skills = [{ name: 'Humanizer', instructions: 'VARY SENTENCES' }]
+    await runSectionWritingAgent(ctx)
+    expect(requests[0].system).toContain('{cleveref}')
+    expect(requests[0].system).toContain('### Skill: Humanizer')
+    expect(requests[0].system).toContain('VARY SENTENCES')
+  })
+
   it('retries once when the answer is not a document, then fails', async () => {
     const { ctx, requests } = await makeCtx(['nope'])
     await expect(runSectionWritingAgent(ctx)).rejects.toThrow()

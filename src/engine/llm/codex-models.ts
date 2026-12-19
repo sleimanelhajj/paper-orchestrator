@@ -57,8 +57,35 @@ export async function readCodexModelInfo(codexHome = process.env.CODEX_HOME || p
   return { configModel, available, all }
 }
 
-/** Resolves an empty model to a usable one (see above). Non-empty models are returned unchanged. */
-export async function resolveCodexModel(requested: string, codexHome?: string): Promise<string> {
-  if (requested.trim()) return requested.trim()
-  return chooseCodexModel(await readCodexModelInfo(codexHome))
+export type CodexTier = 'strong' | 'standard' | 'fast'
+
+/** Closest available model for a tier: strongest listed, the everyday "-sol" model, or the cheap "luna" one. */
+export function pickForTier(tier: CodexTier, available: string[]): string {
+  if (available.length === 0) return ''
+  const sol = available.find((m) => /-sol$/i.test(m))
+  if (tier === 'strong') return available[0]
+  if (tier === 'standard') return sol ?? available[0]
+  return available.find((m) => /luna/i.test(m)) ?? sol ?? available[0]
+}
+
+/**
+ * Resolves the model for one Codex call.
+ * - empty: Codex's own default, unless that default is stale (see chooseCodexModel)
+ * - a model this account's cache doesn't list: the closest model for the role's tier
+ * - otherwise (or with no cache to check against): unchanged
+ * `onSwap` reports a replacement so the run log can say so.
+ */
+export async function resolveCodexModel(
+  requested: string,
+  codexHome?: string,
+  tier: CodexTier = 'standard',
+  onSwap?: (from: string, to: string) => void
+): Promise<string> {
+  const want = requested.trim()
+  const info = await readCodexModelInfo(codexHome)
+  if (!want) return chooseCodexModel(info)
+  if (info.all.length === 0 || info.all.includes(want)) return want
+  const alt = pickForTier(tier, info.available)
+  if (alt && alt !== want) onSwap?.(want, alt)
+  return alt || want
 }

@@ -19,7 +19,12 @@ const api: PaperApi = {
     ipcRenderer.on(IPC.runEvent, h)
     return () => ipcRenderer.removeListener(IPC.runEvent, h)
   },
-  appVersion: () => ipcRenderer.invoke(IPC.appVersion)
+  appVersion: () => ipcRenderer.invoke(IPC.appVersion),
+  listSkills: () => ipcRenderer.invoke(IPC.listSkills),
+  importSkill: (kind) => ipcRenderer.invoke(IPC.importSkill, kind),
+  setSkillEnabled: (id, enabled) => ipcRenderer.invoke(IPC.setSkillEnabled, id, enabled),
+  removeSkill: (id) => ipcRenderer.invoke(IPC.removeSkill, id),
+  readSkill: (id) => ipcRenderer.invoke(IPC.readSkill, id)
 }
 
 contextBridge.exposeInMainWorld('api', api)

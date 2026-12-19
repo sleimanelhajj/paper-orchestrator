@@ -122,7 +122,9 @@ describe('codex provider', () => {
     expect(c.args).toContain('--skip-git-repo-check')
     expect(c.args).toContain('-i')
     expect(c.args[c.args.length - 1]).toBe('-')
-    expect(c.args).not.toContain('-m') // chatgpt default model is empty
+    // writer role: the everyday model at medium effort (no models cache in this test, so used as set)
+    expect(c.args[c.args.indexOf('-m') + 1]).toBe(DEFAULT_MODELS.chatgpt.writer)
+    expect(c.args[c.args.indexOf('-c') + 1]).toBe('model_reasoning_effort=medium')
     expect(c.input.startsWith('BE BRIEF')).toBe(true)
     expect(c.input).toContain('hello')
     expect(c.env.o).toBeNull()

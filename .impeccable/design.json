@@ -1,0 +1,667 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-19T08:12:05.052Z",
+  "title": "Design System: Paper Orchestrator",
+  "extensions": {
+    "colorMeta": {
+      "ground": {
+        "role": "neutral",
+        "displayName": "Proof Ground",
+        "canonical": "#f4f7fb",
+        "dark": "#0e1523",
+        "cssVar": "--ground",
+        "tonalRamp": [
+          "#262627",
+          "#444546",
+          "#626465",
+          "#818284",
+          "#9fa1a3",
+          "#bdc0c3",
+          "#d9dcdf",
+          "#f0f3f7"
+        ]
+      },
+      "ruled-line": {
+        "role": "neutral",
+        "displayName": "Ruled Line",
+        "canonical": "#e6eef7",
+        "dark": "#141e31",
+        "cssVar": "--ruled",
+        "tonalRamp": [
+          "#252628",
+          "#434548",
+          "#616468",
+          "#7e8388",
+          "#9ca1a7",
+          "#bac0c7",
+          "#d5dce5",
+          "#edf3f9"
+        ]
+      },
+      "sheet": {
+        "role": "neutral",
+        "displayName": "Sheet",
+        "canonical": "#ffffff",
+        "dark": "#15203a",
+        "cssVar": "--sheet",
+        "tonalRamp": [
+          "#262626",
+          "#454545",
+          "#636363",
+          "#828282",
+          "#a1a1a1",
+          "#bfbfbf",
+          "#dbdbdb",
+          "#f2f2f2"
+        ]
+      },
+      "sheet-2": {
+        "role": "neutral",
+        "displayName": "Sheet 2",
+        "canonical": "#f7fafd",
+        "dark": "#192643",
+        "cssVar": "--sheet-2",
+        "tonalRamp": [
+          "#262627",
+          "#444546",
+          "#626465",
+          "#818284",
+          "#9fa1a3",
+          "#bdc0c2",
+          "#d9dcde",
+          "#f0f3f6"
+        ]
+      },
+      "rule": {
+        "role": "neutral",
+        "displayName": "Rule",
+        "canonical": "#d5e1ee",
+        "dark": "#263552",
+        "cssVar": "--rule",
+        "tonalRamp": [
+          "#242729",
+          "#424549",
+          "#5f646a",
+          "#7c838b",
+          "#99a2ab",
+          "#b6c1cc",
+          "#d1ddea",
+          "#eef3f8"
+        ]
+      },
+      "rule-soft": {
+        "role": "neutral",
+        "displayName": "Soft Rule",
+        "canonical": "#e9f0f7",
+        "dark": "#1c2944",
+        "cssVar": "--rule-soft",
+        "tonalRamp": [
+          "#252628",
+          "#434547",
+          "#616467",
+          "#7f8386",
+          "#9da1a6",
+          "#bac0c6",
+          "#d6dce3",
+          "#edf3f9"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Printer's Ink",
+        "canonical": "#1b2740",
+        "dark": "#e7edf7",
+        "cssVar": "--ink",
+        "tonalRamp": [
+          "#1b2740",
+          "#3b455b",
+          "#5b6476",
+          "#7c8291",
+          "#9ca1ac",
+          "#bcbfc7",
+          "#d9dbe0",
+          "#f2f2f4"
+        ]
+      },
+      "ink-2": {
+        "role": "neutral",
+        "displayName": "Ink 2",
+        "canonical": "#46546e",
+        "dark": "#b1bdd2",
+        "cssVar": "--ink-2",
+        "tonalRamp": [
+          "#202733",
+          "#3a465b",
+          "#58647c",
+          "#798396",
+          "#9aa1b0",
+          "#bac0c9",
+          "#d9dce1",
+          "#f1f2f4"
+        ]
+      },
+      "ink-3": {
+        "role": "neutral",
+        "displayName": "Ink 3",
+        "canonical": "#62708a",
+        "dark": "#8d9ab3",
+        "cssVar": "--ink-3",
+        "tonalRamp": [
+          "#222730",
+          "#3d4656",
+          "#58647c",
+          "#77839a",
+          "#98a1b2",
+          "#bac0cb",
+          "#d8dce2",
+          "#f1f2f5"
+        ]
+      },
+      "rail": {
+        "role": "neutral",
+        "displayName": "Ink Rail",
+        "canonical": "#1b2740",
+        "dark": "#0a0f1a",
+        "cssVar": "--rail",
+        "tonalRamp": [
+          "#1b2740",
+          "#3b455b",
+          "#5b6476",
+          "#7c8291",
+          "#9ca1ac",
+          "#bcbfc7",
+          "#d9dbe0",
+          "#f2f2f4"
+        ]
+      },
+      "rail-2": {
+        "role": "neutral",
+        "displayName": "Rail 2",
+        "canonical": "#2a3b5e",
+        "dark": "#1b2842",
+        "cssVar": "--rail-2",
+        "tonalRamp": [
+          "#1c273e",
+          "#364667",
+          "#576480",
+          "#788399",
+          "#99a1b2",
+          "#bac0cb",
+          "#d8dbe2",
+          "#f1f2f5"
+        ]
+      },
+      "rail-ink": {
+        "role": "neutral",
+        "displayName": "Rail Ink",
+        "canonical": "#c7d3e6",
+        "dark": "#c3cee2",
+        "cssVar": "--rail-ink",
+        "tonalRamp": [
+          "#24262a",
+          "#41454b",
+          "#5e646d",
+          "#7b838f",
+          "#98a2b0",
+          "#b5c0d2",
+          "#d3dceb",
+          "#eff3f8"
+        ]
+      },
+      "rail-ink-2": {
+        "role": "neutral",
+        "displayName": "Rail Ink 2",
+        "canonical": "#8d9dbb",
+        "dark": "#7f8ead",
+        "cssVar": "--rail-ink-2"
+      },
+      "pencil": {
+        "role": "primary",
+        "displayName": "Blue Pencil",
+        "canonical": "#3d7fd0",
+        "dark": "#6ea8ec",
+        "cssVar": "--pencil",
+        "tonalRamp": [
+          "#142943",
+          "#234a79",
+          "#336aae",
+          "#4d8ad4",
+          "#79a6de",
+          "#a4c3e9",
+          "#ccddf3",
+          "#edf3fb"
+        ]
+      },
+      "pencil-ink": {
+        "role": "primary",
+        "displayName": "Pencil Ink",
+        "canonical": "#23609f",
+        "dark": "#93bff3",
+        "cssVar": "--pencil-ink",
+        "tonalRamp": [
+          "#0f2a45",
+          "#1c4b7d",
+          "#336ba6",
+          "#5b88b7",
+          "#83a5c9",
+          "#abc2da",
+          "#d0ddeb",
+          "#eef3f8"
+        ]
+      },
+      "pencil-wash": {
+        "role": "primary",
+        "displayName": "Pencil Wash",
+        "canonical": "rgba(61, 127, 208, 0.1)",
+        "dark": "rgba(110, 168, 236, 0.14)",
+        "cssVar": "--pencil-wash"
+      },
+      "red-pencil": {
+        "role": "status",
+        "displayName": "Red Pencil",
+        "canonical": "#c0392b",
+        "dark": "#ff7a6e",
+        "cssVar": "--red",
+        "tonalRamp": [
+          "#571a13",
+          "#9c2e23",
+          "#c54a3d",
+          "#d16e63",
+          "#dc918a",
+          "#e7b5b0",
+          "#f2d5d3",
+          "#faf0ef"
+        ]
+      },
+      "red-wash": {
+        "role": "status",
+        "displayName": "Red Wash",
+        "canonical": "#fcecea",
+        "dark": "rgba(255, 122, 110, 0.12)",
+        "cssVar": "--red-wash"
+      },
+      "ok": {
+        "role": "status",
+        "displayName": "Proofed Green",
+        "canonical": "#2f7d5b",
+        "dark": "#62c79c",
+        "cssVar": "--ok",
+        "tonalRamp": [
+          "#112d21",
+          "#1f513b",
+          "#2c7555",
+          "#519276",
+          "#7bad97",
+          "#a6c7b9",
+          "#cde0d8",
+          "#edf4f1"
+        ]
+      },
+      "ok-wash": {
+        "role": "status",
+        "displayName": "Proofed Green Wash",
+        "canonical": "#e8f5ee",
+        "dark": "rgba(98, 199, 156, 0.12)",
+        "cssVar": "--ok-wash"
+      },
+      "warn": {
+        "role": "status",
+        "displayName": "Query Amber",
+        "canonical": "#9a5a00",
+        "dark": "#f2b45a",
+        "cssVar": "--warn",
+        "tonalRamp": [
+          "#3d2300",
+          "#6d4000",
+          "#9b5c04",
+          "#af7c35",
+          "#c39c67",
+          "#d6bc98",
+          "#e8dac5",
+          "#f7f2ea"
+        ]
+      },
+      "warn-wash": {
+        "role": "status",
+        "displayName": "Query Amber Wash",
+        "canonical": "#fdf2e0",
+        "dark": "rgba(242, 180, 90, 0.12)",
+        "cssVar": "--warn-wash"
+      },
+      "role-planner": {
+        "role": "secondary",
+        "displayName": "Planner Indigo",
+        "canonical": "#3b4cc0",
+        "dark": "#98a2ff",
+        "cssVar": "--role-planner",
+        "tonalRamp": [
+          "#1c245b",
+          "#3241a4",
+          "#505fc7",
+          "#727fd2",
+          "#959edd",
+          "#b7bee8",
+          "#d7daf2",
+          "#f1f2fa"
+        ]
+      },
+      "role-critic": {
+        "role": "secondary",
+        "displayName": "Critic Violet",
+        "canonical": "#7a3fb0",
+        "dark": "#c9a2f2",
+        "cssVar": "--role-critic",
+        "tonalRamp": [
+          "#381d50",
+          "#643491",
+          "#8651b7",
+          "#9e73c5",
+          "#b695d3",
+          "#ceb8e2",
+          "#e3d7ef",
+          "#f5f1f9"
+        ]
+      },
+      "role-writer": {
+        "role": "secondary",
+        "displayName": "Writer Green",
+        "canonical": "#2f7d5b",
+        "dark": "#62c79c",
+        "cssVar": "--role-writer",
+        "tonalRamp": [
+          "#112d21",
+          "#1f513b",
+          "#2c7555",
+          "#519276",
+          "#7bad97",
+          "#a6c7b9",
+          "#cde0d8",
+          "#edf4f1"
+        ]
+      },
+      "role-researcher": {
+        "role": "secondary",
+        "displayName": "Researcher Blue",
+        "canonical": "#2a6fb8",
+        "dark": "#6ea8ec",
+        "cssVar": "--role-researcher",
+        "tonalRamp": [
+          "#102a45",
+          "#1c4b7d",
+          "#296db4",
+          "#528ac5",
+          "#7ca6d3",
+          "#a6c3e1",
+          "#cdddee",
+          "#edf3f9"
+        ]
+      },
+      "role-plotter": {
+        "role": "secondary",
+        "displayName": "Plotter Amber",
+        "canonical": "#b35c0c",
+        "dark": "#f2a64e",
+        "cssVar": "--role-plotter",
+        "tonalRamp": [
+          "#412204",
+          "#763c08",
+          "#aa570b",
+          "#c07735",
+          "#cf9966",
+          "#dfba98",
+          "#edd8c5",
+          "#f9f1ea"
+        ]
+      },
+      "role-fast": {
+        "role": "secondary",
+        "displayName": "Quick-jobs Slate",
+        "canonical": "#5d6a80",
+        "dark": "#a2adc2",
+        "cssVar": "--role-fast",
+        "tonalRamp": [
+          "#22272f",
+          "#3d4654",
+          "#586579",
+          "#788395",
+          "#99a1af",
+          "#bac0c9",
+          "#d8dce1",
+          "#f1f2f4"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Page titles and the paper title on the Run screen."
+      },
+      "galley-line": {
+        "displayName": "Galley line",
+        "purpose": "Numbered stage names in the galley and setup checklist."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Card heads, section titles, run and skill names (15 to 17px)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "All interface text; dense secondary text at 13 and 12.5px."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Field labels; meta at 11.5 to 12px in Ink 3."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Logs, paths, tool details, skill previews."
+      }
+    },
+    "shadows": [
+      {
+        "name": "sheet",
+        "value": "0 1px 2px rgba(27, 39, 64, 0.06), 0 10px 28px -16px rgba(27, 39, 64, 0.22)",
+        "dark": "0 1px 2px rgba(0, 0, 0, 0.3), 0 12px 30px -16px rgba(0, 0, 0, 0.6)",
+        "purpose": "Every card and the selected provider option; the only lift."
+      },
+      {
+        "name": "focus-halo",
+        "value": "0 0 0 3px var(--pencil-wash)",
+        "purpose": "Focused inputs."
+      },
+      {
+        "name": "fresh-ring",
+        "value": "inset 0 0 0 1.5px color-mix(in srgb, var(--pencil) 60%, transparent)",
+        "purpose": "Galley line changed and not yet seen (red variant when failed)."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "All transitions and keyframes except the dot pulse."
+      },
+      {
+        "name": "hover",
+        "value": "150-160ms",
+        "purpose": "Buttons, inputs, chips, nav, pickers."
+      },
+      {
+        "name": "mark-draw",
+        "value": "520ms, 80ms delay",
+        "purpose": "Tick or cross draws itself on a fresh galley line."
+      },
+      {
+        "name": "query-in",
+        "value": "260ms rise from 4px",
+        "purpose": "New Agents at work row."
+      },
+      {
+        "name": "hairline",
+        "value": "400ms width; 1.6s indeterminate sweep",
+        "purpose": "Stage progress."
+      },
+      {
+        "name": "dots",
+        "value": "1.2s ease-in-out, 0.16s stagger",
+        "purpose": "Working pencil dots."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "durations 0.01ms, dots fully opaque",
+        "purpose": "prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "container-md",
+        "value": "900px (main pane container)"
+      },
+      {
+        "name": "container-sm",
+        "value": "640px (main pane container)"
+      },
+      {
+        "name": "window-min",
+        "value": "980x680"
+      }
+    ],
+    "fonts": [
+      {
+        "family": "Source Serif 4",
+        "weights": "500 600",
+        "files": [
+          "src/renderer/src/assets/fonts/source-serif-4-latin.woff2",
+          "src/renderer/src/assets/fonts/source-serif-4-latin-ext.woff2"
+        ]
+      }
+    ],
+    "ruledGround": {
+      "value": "linear-gradient(var(--ruled) 1px, transparent 1px) / 100% 26px, attachment local",
+      "purpose": "Main pane proof stock."
+    }
+  },
+  "components": [
+    {
+      "name": "Button",
+      "kind": "button",
+      "refersTo": "button",
+      "description": "Default sheet button for secondary actions.",
+      "html": "<button class=\"ds-btn\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\"><path d=\"M2.5 4.5a1 1 0 0 1 1-1h3l1.5 1.5h4.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z\"/></svg>Open folder</button>",
+      "css": ".ds-btn{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 15px;border-radius:8px;border:1px solid var(--rule,#d5e1ee);background:var(--sheet,#fff);color:var(--ink,#1b2740);font:600 13.5px \"Segoe UI\",system-ui,sans-serif;cursor:pointer;transition:background 150ms cubic-bezier(.16,1,.3,1),border-color 150ms cubic-bezier(.16,1,.3,1),transform 150ms}.ds-btn:hover{border-color:var(--pencil,#3d7fd0);background:var(--sheet-2,#f7fafd)}.ds-btn:active{transform:translateY(1px)}.ds-btn:focus-visible{outline:2px solid var(--pencil,#3d7fd0);outline-offset:2px}.ds-ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Blue-pencil primary action (New paper, Open PDF, Install).",
+      "html": "<button class=\"ds-btn-primary\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\"><path d=\"M8 3v10M3 8h10\"/></svg>New paper</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 15px;border-radius:8px;border:1px solid var(--pencil,#3d7fd0);background:var(--pencil,#3d7fd0);color:#fff;font:600 13.5px \"Segoe UI\",system-ui,sans-serif;cursor:pointer;transition:filter 150ms}.ds-btn-primary:hover{filter:brightness(1.06)}.ds-btn-primary:active{transform:translateY(1px)}.ds-btn-primary:focus-visible{outline:2px solid var(--pencil,#3d7fd0);outline-offset:2px}.ds-ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round}"
+    },
+    {
+      "name": "Stop Button",
+      "kind": "button",
+      "refersTo": "button-stop",
+      "description": "Isolated red-pencil Stop for a live run.",
+      "html": "<button class=\"ds-btn-stop\"><span class=\"ds-sq\"></span>Stop run</button>",
+      "css": ".ds-btn-stop{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 15px;border-radius:8px;border:1.5px solid var(--red,#c0392b);background:var(--sheet,#fff);color:var(--red,#c0392b);font:600 13.5px \"Segoe UI\",system-ui,sans-serif;cursor:pointer}.ds-btn-stop:hover{background:var(--red-wash,#fcecea)}.ds-btn-stop:active{transform:translateY(1px)}.ds-btn-stop:focus-visible{outline:2px solid var(--pencil,#3d7fd0);outline-offset:2px}.ds-sq{width:9px;height:9px;border-radius:2px;background:currentColor}"
+    },
+    {
+      "name": "Input",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Text field with label above.",
+      "html": "<label class=\"ds-field\"><span class=\"ds-label\">Semantic Scholar key</span><input class=\"ds-input\" placeholder=\"Optional\"></label>",
+      "css": ".ds-field{display:flex;flex-direction:column;gap:6px;font-family:\"Segoe UI\",system-ui,sans-serif}.ds-label{font-size:12.5px;font-weight:600;color:var(--ink-2,#46546e)}.ds-input{height:38px;border:1px solid var(--rule,#d5e1ee);border-radius:8px;background:var(--sheet,#fff);padding:0 12px;color:var(--ink,#1b2740);font:14px \"Segoe UI\",system-ui,sans-serif;transition:border-color 150ms,box-shadow 150ms}.ds-input:hover{border-color:color-mix(in srgb,var(--pencil,#3d7fd0) 45%,var(--rule,#d5e1ee))}.ds-input:focus,.ds-input:focus-visible{outline:none;border-color:var(--pencil,#3d7fd0);box-shadow:0 0 0 3px var(--pencil-wash,rgba(61,127,208,.1))}"
+    },
+    {
+      "name": "Status Badge",
+      "kind": "chip",
+      "refersTo": "badge",
+      "description": "Status pill using wash pairs.",
+      "html": "<span class=\"ds-badge ds-ok\">Ready</span> <span class=\"ds-badge ds-run\">Running</span> <span class=\"ds-badge ds-warn\">Not signed in</span> <span class=\"ds-badge ds-err\">Failed</span>",
+      "css": ".ds-badge{display:inline-flex;align-items:center;height:22px;padding:0 9px;border-radius:11px;font:600 11.5px \"Segoe UI\",system-ui,sans-serif;background:var(--rule-soft,#e9f0f7);color:var(--ink-2,#46546e)}.ds-ok{background:var(--ok-wash,#e8f5ee);color:var(--ok,#2f7d5b)}.ds-run{background:var(--pencil-wash,rgba(61,127,208,.1));color:var(--pencil-ink,#23609f)}.ds-warn{background:var(--warn-wash,#fdf2e0);color:var(--warn,#9a5a00)}.ds-err{background:var(--red-wash,#fcecea);color:var(--red,#c0392b)}"
+    },
+    {
+      "name": "Rail Navigation",
+      "kind": "nav",
+      "refersTo": "nav-item-on",
+      "description": "Ink rail nav items with count pill.",
+      "html": "<nav class=\"ds-rail\"><button class=\"ds-nav\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\"><path d=\"M8 3v10M3 8h10\"/></svg>New paper</button><button class=\"ds-nav ds-on\"><svg class=\"ds-ic\" viewBox=\"0 0 16 16\"><path d=\"M3 4h10M3 8h10M3 12h6\"/></svg>Runs<span class=\"ds-count\">1</span></button></nav>",
+      "css": ".ds-rail{background:var(--rail,#1b2740);padding:14px;width:236px;display:flex;flex-direction:column;gap:2px}.ds-nav{display:flex;align-items:center;gap:11px;width:100%;border:0;background:transparent;color:var(--rail-ink,#c7d3e6);padding:8px 10px;border-radius:8px;font:13.5px \"Segoe UI\",system-ui,sans-serif;cursor:pointer;text-align:left;transition:background 160ms,color 160ms}.ds-nav:hover{background:color-mix(in srgb,var(--rail-2,#2a3b5e) 70%,transparent);color:#fff}.ds-nav:focus-visible{outline:2px solid var(--pencil,#3d7fd0);outline-offset:2px}.ds-on{background:var(--rail-2,#2a3b5e);color:#fff}.ds-count{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:10px;background:var(--pencil,#3d7fd0);color:#fff;font:600 11px/20px \"Segoe UI\",sans-serif;text-align:center}.ds-ic{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}"
+    },
+    {
+      "name": "Galley",
+      "kind": "custom",
+      "refersTo": "galley-line",
+      "description": "Signature: numbered serif stage lines with proof marks in the margin.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-ghead\"><span>Galley · 3 stages</span><span>1 of 3 marked done</span></div><div class=\"ds-gl ds-done\"><span class=\"ds-gno\">1</span><div><div class=\"ds-gname\">Outline</div><div class=\"ds-gdet\">7 sections, 3 figures planned</div></div><div class=\"ds-gm\">2:14<svg viewBox=\"0 0 34 26\"><path d=\"M6 14l6.5 6.5L28 5\" stroke=\"var(--pencil,#3d7fd0)\" stroke-width=\"2.3\"/></svg></div></div><div class=\"ds-gl ds-running\"><span class=\"ds-gno\">2</span><div><div class=\"ds-gname\">Literature</div><div class=\"ds-gdet\">22 of 31 searches</div></div><div class=\"ds-gm\"><span class=\"ds-hair\"><i style=\"width:70%\"></i></span><span class=\"ds-dots\"><i></i><i></i><i></i></span></div></div><div class=\"ds-gl ds-pending\"><span class=\"ds-gno\">3</span><div><div class=\"ds-gname\">Writing</div><div class=\"ds-gdet\">Drafting each section in LaTeX</div></div><div class=\"ds-gm\">waiting</div></div></div>",
+      "css": ".ds-card{background:var(--sheet,#fff);border:1px solid var(--rule,#d5e1ee);border-radius:10px;box-shadow:0 1px 2px rgba(27,39,64,.06),0 10px 28px -16px rgba(27,39,64,.22);font-family:\"Segoe UI\",system-ui,sans-serif;color:var(--ink,#1b2740)}.ds-ghead{display:flex;justify-content:space-between;padding:11px 22px;font-size:12px;color:var(--ink-3,#62708a);border-bottom:1px solid var(--rule,#d5e1ee)}.ds-gl{display:grid;grid-template-columns:46px minmax(0,1fr) auto;align-items:center;min-height:60px;padding:8px 20px 8px 0;border-bottom:1px solid var(--rule-soft,#e9f0f7)}.ds-gl:last-child{border-bottom:0}.ds-gno{font:600 13px \"Source Serif 4\",Cambria,Georgia,serif;color:var(--ink-3,#62708a);text-align:right;padding-right:14px}.ds-gname{font:600 16.5px/1.25 \"Source Serif 4\",Cambria,Georgia,serif}.ds-gdet{font-size:12.5px;color:var(--ink-2,#46546e)}.ds-done .ds-gname{color:var(--ink-2,#46546e)}.ds-pending .ds-gname{color:var(--ink-3,#62708a)}.ds-running{background:linear-gradient(90deg,var(--pencil-wash,rgba(61,127,208,.1)),transparent 75%)}.ds-gm{margin-left:16px;display:flex;align-items:center;gap:12px;color:var(--ink-3,#62708a);font-size:12px;font-variant-numeric:tabular-nums}.ds-gm svg{width:34px;height:26px;fill:none;stroke-linecap:round;stroke-linejoin:round}.ds-hair{width:96px;height:3px;border-radius:2px;background:var(--rule,#d5e1ee);overflow:hidden}.ds-hair i{display:block;height:100%;background:var(--pencil,#3d7fd0)}.ds-dots{display:inline-flex;gap:4px;align-items:center;height:26px}.ds-dots i{width:6px;height:6px;border-radius:50%;background:var(--pencil,#3d7fd0);animation:ds-dot 1.2s ease-in-out infinite}.ds-dots i:nth-child(2){animation-delay:.16s}.ds-dots i:nth-child(3){animation-delay:.32s}@keyframes ds-dot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}@media (prefers-reduced-motion:reduce){.ds-dots i{animation:none;opacity:1}}"
+    },
+    {
+      "name": "Agent Query Row",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "Signature: role-pencil margin query; stroke weight shows model strength.",
+      "html": "<div class=\"ds-q\" style=\"--c:#7a3fb0\"><svg viewBox=\"0 0 20 20\"><circle cx=\"9\" cy=\"9\" r=\"6.2\" stroke-width=\"3\"/><path d=\"M13.5 13.5l4 4\" stroke-width=\"3\"/></svg><div><b>Reviewing figure fig_accuracy, round 1</b><small>critic <span>· strongest model</span></small></div><time>0:41</time></div>",
+      "css": ".ds-q{display:grid;grid-template-columns:22px minmax(0,1fr) auto;gap:10px;padding:10px 16px;align-items:start;font-family:\"Segoe UI\",system-ui,sans-serif;color:var(--ink,#1b2740)}.ds-q svg{width:20px;height:20px;fill:none;stroke:var(--c);stroke-linecap:round;margin-top:1px}.ds-q b{display:block;font-size:13px;font-weight:600;line-height:1.35}.ds-q small{font-size:11.5px;color:var(--c);font-weight:600}.ds-q small span{color:var(--ink-3,#62708a);font-weight:400}.ds-q time{font-size:12px;color:var(--ink-2,#46546e);font-variant-numeric:tabular-nums}"
+    },
+    {
+      "name": "Provider Picker",
+      "kind": "custom",
+      "refersTo": "card",
+      "description": "Two-option radio tray; checked option lifts with a pencil ring.",
+      "html": "<div class=\"ds-prov\" role=\"radiogroup\"><button role=\"radio\" aria-checked=\"true\"><b>Claude</b><small>Your Claude plan, via Claude Code</small></button><button role=\"radio\" aria-checked=\"false\"><b>ChatGPT</b><small>Your ChatGPT plan, via Codex</small></button></div>",
+      "css": ".ds-prov{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--rule,#d5e1ee);border-radius:10px;padding:4px;background:var(--sheet-2,#f7fafd);gap:4px;max-width:520px}.ds-prov button{border:0;border-radius:7px;background:transparent;padding:10px 12px;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:1px;color:var(--ink,#1b2740);transition:background 160ms}.ds-prov b{font:600 16px/1.2 \"Source Serif 4\",Cambria,Georgia,serif}.ds-prov small{font:12px \"Segoe UI\",system-ui,sans-serif;color:var(--ink-3,#62708a)}.ds-prov button:hover{background:var(--pencil-wash,rgba(61,127,208,.1))}.ds-prov button:focus-visible{outline:2px solid var(--pencil,#3d7fd0);outline-offset:2px}.ds-prov button[aria-checked=\"true\"]{background:var(--sheet,#fff);box-shadow:0 0 0 1.5px var(--pencil,#3d7fd0),0 1px 2px rgba(27,39,64,.06),0 10px 28px -16px rgba(27,39,64,.22)}.ds-prov button[aria-checked=\"true\"] small{color:var(--pencil-ink,#23609f)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Proof Desk",
+    "overview": "A paper run is a galley proof under an editor's pencil. Every pipeline stage is a numbered galley line set in a text serif; its state is a proof mark drawn in the right margin: a blue-pencil tick for done, a progress hairline and three pencil dots for working, the word \"waiting\" for pending, a red-pencil cross for failed or stopped, a short dash for skipped. The page itself is proof stock: a pale cool ground ruled with faint non-repro-blue lines every 26px, white sheets laid on it, and a deep printer's-ink navy rail down the left edge.\n\nColour is pencil, not paint. One blue pencil marks, selects and drives primary actions. Each agent role owns its own pencil colour, and the weight of its margin mark shows how strong a model it uses. Red pencil is held back for errors and Stop so that it always means \"look here\". Dark mode is the light table at night: an ink-blue ground, chalk text, the same pencils brightened.\n\nThe system refuses the category default of a grey stepper with a percentage bar, and it refuses decorative chrome: no gradients on surfaces, no glyph icons, no uppercase eyebrow labels.",
+    "keyCharacteristics": [
+      "Ruled proof-stock ground with white sheets (cards) and an ink-navy rail.",
+      "Serif (Source Serif 4, self-hosted) for paper titles, galley lines and card titles; Segoe UI for interface text.",
+      "State is shown by hand-drawn SVG proof marks in the margin, never by colour fills alone.",
+      "One pencil colour per agent role; mark stroke weight encodes model strength.",
+      "Red is reserved for errors and Stop."
+    ],
+    "rules": [
+      {
+        "name": "The Red Pencil Rule",
+        "body": "Red appears only for an error, a failed or stopped stage, a destructive action, or Stop. If something red on screen is not one of those, it is wrong.",
+        "section": "colors"
+      },
+      {
+        "name": "The One Pencil per Role Rule",
+        "body": "Each agent role has exactly one pencil colour, used for its mark and its role label and nothing else; no role colour fills a surface beyond a 10% tint.",
+        "section": "colors"
+      },
+      {
+        "name": "The Serif Is for the Paper Rule",
+        "body": "Serif sets what belongs to the paper and its proof (titles, galley lines, card titles, provider names); interface chrome, buttons, labels and data stay in Segoe UI.",
+        "section": "typography"
+      },
+      {
+        "name": "The One Lift Rule",
+        "body": "There is one shadow; depth beyond it comes from tone (sheet on ground) and rules, never from stacking shadows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** show stage and tool state with the proof marks (tick, dots plus hairline, \"waiting\", cross, dash) in the right margin of a numbered galley line.",
+      "**Do** keep the ruled ground (1px Ruled Line every 26px) on the main pane; it is the world's paper.",
+      "**Do** colour an agent's mark and role label with its role pencil (`--role-*`) and set the mark's stroke weight from ROLE_INFO.",
+      "**Do** use tabular figures for every timer, count and duration.",
+      "**Do** keep Stop isolated at the top-right of the Run screen head, outlined in red, with no other action beside it.",
+      "**Do** define every colour in both the light `:root` and `[data-theme='dark']` blocks."
+    ],
+    "donts": [
+      "**Don't** use red (#c0392b / #ff7a6e) for anything but errors, failed or stopped stages, destructive actions and Stop.",
+      "**Don't** replace the galley with a stepper or a single percentage bar.",
+      "**Don't** add uppercase tracked eyebrows or kicker labels above titles.",
+      "**Don't** use emoji or font glyphs as icons; use the 16px stroke icon family or a proof mark.",
+      "**Don't** load web fonts or CDNs; Source Serif 4 ships as local woff2.",
+      "**Don't** stack shadows or add hard offset shadows; one soft sheet shadow is the only lift."
+    ]
+  }
+}

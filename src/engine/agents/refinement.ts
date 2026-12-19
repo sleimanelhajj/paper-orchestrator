@@ -25,6 +25,7 @@ import {
   metaReviewerSystemPrompt,
   refinementUserPrompt
 } from '../prompts/refinement'
+import { withSkills } from '../skills'
 import { formattingFixPrompt, formattingReviewPrompt } from '../prompts/format'
 
 export interface RefinementDeps {
@@ -110,6 +111,10 @@ export async function runRefinementAgent(ctx: RunContext, deps: RefinementDeps =
   const citations = (await readTextIfExists(paths.citationMapFile)) ?? ''
   const draft = await readTextIfExists(path.join(dir, 'raw_draft_paper.tex'))
   if (draft === null) throw new Error(`Refinement: missing raw_draft_paper.tex in ${dir}`)
+
+  const skills = settings.skills ?? []
+  if (skills.length) log.info(`Applying skills: ${skills.map((s) => s.name).join(', ')}`)
+  const refineSystem = withSkills(contentRefinementSystemPrompt, skills)
 
   const worklogs: Record<string, unknown> = {}
   const formatWorklogs: Record<string, unknown> = {}
@@ -223,7 +228,7 @@ export async function runRefinementAgent(ctx: RunContext, deps: RefinementDeps =
     try {
       const answer = await llm.complete({
         role: 'writer',
-        system: contentRefinementSystemPrompt,
+        system: refineSystem,
         prompt: refinementUserPrompt({
           iteration: round,
           previousLog: Object.keys(worklogs).length ? JSON.stringify(worklogs, null, 4) : 'None',

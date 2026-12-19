@@ -8,6 +8,8 @@ import type { LLMRequest } from '../types'
 export interface CliCall {
   cliPath: string
   model: string
+  /** Codex only: reasoning effort for this call (low | medium | high). */
+  effort?: string
   workDir: string
   signal: AbortSignal
   timeoutMs?: number

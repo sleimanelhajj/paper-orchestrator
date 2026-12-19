@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import type { RunSummary } from '../../../shared/ipc'
 import { useStore } from '../store'
-import { Page } from './ui'
+import { CheckMark, Icon, Page, SkipMark, StrikeMark, WorkingDots } from './ui'
 
-const LABEL: Record<RunSummary['status'], string> = { running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Cancelled' }
+const LABEL: Record<RunSummary['status'], string> = { running: 'Running', done: 'Done', failed: 'Failed', cancelled: 'Stopped' }
 
 export default function RunsScreen(): JSX.Element {
   const { state, dispatch } = useStore()
@@ -14,49 +14,62 @@ export default function RunsScreen(): JSX.Element {
     void window.api.listRuns().then((r) => setRuns([...r].sort((a, b) => b.startedAt - a.startedAt)))
   }, [liveKey])
 
+  const stop = (runId: string): void => {
+    if (!window.confirm('Stop this run? Work done so far stays in the run folder, but the paper will not be finished.')) return
+    dispatch({ t: 'stopping', runId })
+    void window.api.cancelRun(runId)
+  }
+
   return (
-    <Page title="Runs" lead="Every paper you have started, newest first.">
+    <Page
+      title="Runs"
+      lead="Every paper you've started, newest first."
+      actions={<button className="btn primary" onClick={() => dispatch({ t: 'screen', screen: 'new' })}><Icon name="plus" />New paper</button>}
+    >
+      {runs === null && <section className="card card-pad muted">Loading…</section>}
       {runs && runs.length === 0 && (
-        <div className="card empty">
-          <p>No papers yet.</p>
-          <button className="btn primary" onClick={() => dispatch({ t: 'screen', screen: 'new' })}>Start a paper</button>
-        </div>
+        <section className="card empty">
+          <h3>No papers yet</h3>
+          <p>Start one from your idea and experiment notes. Finished papers and their PDFs show up here.</p>
+          <button className="btn primary" onClick={() => dispatch({ t: 'screen', screen: 'new' })}><Icon name="plus" />Start a paper</button>
+        </section>
       )}
-      <ul className="runlist">
-        {(runs ?? []).map((r) => {
-          const live = state.runs[r.runId]
-          const status = live ? (live.done ? (live.done.ok ? 'done' : r.status === 'cancelled' ? 'cancelled' : 'failed') : 'running') : r.status
-          const pdf = r.pdfPath ?? live?.done?.pdfPath
-          return (
-            <li key={r.runId} className="card run-item">
-              <div className="run-info">
-                <h3>{r.title}</h3>
-                <span className="muted">{new Date(r.startedAt).toLocaleString()}</span>
+      {runs && runs.length > 0 && (
+        <section className="card runlist" aria-label="Runs">
+          {runs.map((r) => {
+            const live = state.runs[r.runId]
+            const status: RunSummary['status'] = live ? (live.done ? (live.done.ok ? 'done' : /^Run cancelled/i.test(live.done.error ?? '') ? 'cancelled' : 'failed') : 'running') : r.status
+            const pdf = r.pdfPath ?? live?.done?.pdfPath
+            const open = (): void => dispatch({ t: 'screen', screen: 'run', runId: r.runId })
+            return (
+              <div key={r.runId} className="row">
+                <div style={{ minWidth: 0 }}>
+                  <div className="t" title={r.title}>{r.title}</div>
+                  <div className="d">{new Date(r.startedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</div>
+                </div>
+                <span className={'status ' + status}>
+                  <span className="mk" aria-hidden>
+                    {status === 'running' ? <WorkingDots label="Running" /> : status === 'done' ? <CheckMark /> : status === 'failed' ? <StrikeMark /> : <SkipMark />}
+                  </span>
+                  {LABEL[status]}
+                </span>
+                <div className="acts">
+                  {status === 'running' && <button className="btn sm" onClick={open}>View</button>}
+                  {live && status !== 'running' && <button className="btn sm ghost" onClick={open}>Details</button>}
+                  {pdf && <button className="btn sm primary" onClick={() => window.api.openPath(pdf)}><Icon name="pdf" />Open PDF</button>}
+                  {status === 'running' && (
+                    <button className="btn sm stop" disabled={!!live?.stopping} onClick={() => stop(r.runId)} style={{ marginRight: 8 }}>
+                      <span className="sq" aria-hidden />
+                      {live?.stopping ? 'Stopping…' : 'Stop'}
+                    </button>
+                  )}
+                  <button className="btn sm ghost" onClick={() => window.api.openPath(r.runDir)} aria-label="Open folder" title="Open folder"><Icon name="folder" /></button>
+                </div>
               </div>
-              <span className={'badge ' + status}>{LABEL[status as RunSummary['status']]}</span>
-              <div className="actions">
-                {status === 'running' && <button className="btn primary" onClick={() => dispatch({ t: 'screen', screen: 'run', runId: r.runId })}>View</button>}
-                {status === 'running' && (
-                  <button
-                    className="btn stop"
-                    disabled={!!live?.stopping}
-                    onClick={() => {
-                      if (!window.confirm('Stop this run? Work done so far stays in the run folder, but the paper will not be finished.')) return
-                      dispatch({ t: 'stopping', runId: r.runId })
-                      void window.api.cancelRun(r.runId)
-                    }}
-                  >
-                    {live?.stopping ? 'Stopping…' : 'Stop'}
-                  </button>
-                )}
-                {live && status !== 'running' && <button className="btn" onClick={() => dispatch({ t: 'screen', screen: 'run', runId: r.runId })}>Details</button>}
-                {pdf && <button className="btn" onClick={() => window.api.openPath(pdf)}>Open PDF</button>}
-                <button className="btn ghost" onClick={() => window.api.openPath(r.runDir)}>Open folder</button>
-              </div>
-            </li>
-          )
-        })}
-      </ul>
+            )
+          })}
+        </section>
+      )}
     </Page>
   )
 }

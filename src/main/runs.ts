@@ -12,7 +12,9 @@ import { CancelledError } from '../engine/types'
 import { buildRunPaths, runPipeline } from '../engine/pipeline'
 import { createLLMClient, ProviderAuthError, ProviderLimitError } from '../engine/llm'
 import { detectToolchain, findCli } from '../engine/setup'
+import { loadSkillsForRun } from '../engine/skills'
 import { loadSettings } from './settings'
+import { skillsDir } from './skills'
 import { resolveTemplateDir } from './templates'
 import { friendlyError, markStaleRuns, runFolderName, uniqueName } from './runs-core'
 
@@ -134,6 +136,8 @@ export async function startRun(req: StartRunRequest, wc: WebContents): Promise<s
         pythonPath: settings.pythonPath || undefined,
         toolsDir: toolsDir()
       })
+      const skills = await loadSkillsForRun(skillsDir(), req.skillIds).catch(() => [])
+      if (skills.length) log.info(`Skills for this paper: ${skills.map((s) => s.name).join(', ')}`)
       const ctx: RunContext = {
         llm: createLLMClient({
           provider: req.provider,
@@ -142,7 +146,8 @@ export async function startRun(req: StartRunRequest, wc: WebContents): Promise<s
           workDir: runDir,
           maxParallel: settings.concurrency,
           cliPaths: { claude: req.provider === 'claude' ? cliPath : null, codex: req.provider === 'chatgpt' ? cliPath : null },
-          onCall: (e) => emit({ type: 'llm', runId, label: e.label, role: e.role, model: e.model, phase: e.phase, ms: e.ms })
+          onCall: (e) => emit({ type: 'llm', runId, label: e.label, role: e.role, model: e.model, phase: e.phase, ms: e.ms }),
+          onNotice: (m) => log.warn(m)
         }),
         log,
         signal: ctl.signal,
@@ -155,7 +160,8 @@ export async function startRun(req: StartRunRequest, wc: WebContents): Promise<s
           plottingCriticRounds: settings.plottingCriticRounds,
           concurrency: settings.concurrency,
           semanticScholarApiKey: settings.semanticScholarApiKey || undefined,
-          toolchain
+          toolchain,
+          skills
         }
       }
       pdfPath = await runPipeline(ctx, templateDir)
