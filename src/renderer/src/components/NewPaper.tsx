@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import VenuePicker from './VenuePicker'
+import SkillPicker, { useSkillSelection } from './SkillPicker'
 import SourceControls from './SourceControls'
 import type { ProviderId, SourceOptions } from '../../../shared/ipc'
 import { useStore, setupReady } from '../store'
-import { Field, Icon, Page, PathLine, ProviderPicker, Switch } from './ui'
+import { Field, Page, PathLine, ProviderPicker, Switch } from './ui'
 
 const curMonth = (): string => {
   const d = new Date()
@@ -34,7 +35,7 @@ export default function NewPaper(): JSX.Element {
   const [outDir, setOutDir] = useState('')
   const [plots, setPlots] = useState<boolean | null>(null)
   const [cutoff, setCutoff] = useState(curMonth())
-  const [skillIds, setSkillIds] = useState<string[] | null>(null)
+  const selection = useSkillSelection()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
@@ -43,8 +44,6 @@ export default function NewPaper(): JSX.Element {
   const usePlots = plots ?? settings?.usePlotting ?? true
   const selected = state.templates.find(t => t.id === (template || 'cvpr2025')) ?? state.templates[0]
   const tpl = selected?.id ?? ''
-  // skills default to the ones switched on in Skills; the chips change it for this paper only
-  const chosen = skillIds ?? state.skills.filter((s) => s.enabled).map((s) => s.id)
 
   useEffect(() => {
     if (!provider && settings) setProvider(settings.provider)
@@ -64,9 +63,6 @@ export default function NewPaper(): JSX.Element {
   const chooseOut = async (): Promise<void> => {
     const p = await window.api.pickFolder('Choose where papers are saved')
     if (p) setOutDir(p)
-  }
-  const toggleSkill = (id: string): void => {
-    setSkillIds(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id])
   }
 
   const providerOk = setupReady(state.tools, prov)
@@ -90,7 +86,7 @@ export default function NewPaper(): JSX.Element {
         outputDir: out,
         usePlotting: usePlots,
         researchCutoff: cutoff,
-        skillIds: chosen
+        skillIds: selection.ids
       })
       dispatch({
         t: 'runStarted',
@@ -99,7 +95,7 @@ export default function NewPaper(): JSX.Element {
         meta: {
           template: state.templates.find((t) => t.id === tpl)?.name ?? tpl,
           provider: prov,
-          skills: state.skills.filter((s) => chosen.includes(s.id)).map((s) => s.name),
+          skills: selection.names,
           outputDir: out
         }
       })
@@ -167,25 +163,7 @@ export default function NewPaper(): JSX.Element {
           </Field>
 
           <SourceControls value={sources} onChange={setSources} />
-          <Field
-            label="Skills for this paper"
-            hint={state.skills.length ? 'Applied while sections are written and revised.' : undefined}
-          >
-            {state.skills.length === 0 ? (
-              <p className="hint">
-                No skills yet. <button className="link" onClick={() => dispatch({ t: 'screen', screen: 'skills' })}>Upload one</button>, like a humanizer, to shape the writing style.
-              </p>
-            ) : (
-              <div className="skillrow">
-                {state.skills.map((s) => (
-                  <button key={s.id} type="button" className="chip" aria-pressed={chosen.includes(s.id)} onClick={() => toggleSkill(s.id)} title={s.description || s.name}>
-                    {chosen.includes(s.id) && <Icon name="check" />}
-                    {s.name}
-                  </button>
-                ))}
-              </div>
-            )}
-          </Field>
+          <SkillPicker kind="paper" selection={selection} />
 
           <Field label="Save papers to">
             <PathLine path={out} empty="Set a default in Settings" onPick={() => void chooseOut()} pickLabel="Change…" />

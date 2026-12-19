@@ -18,6 +18,14 @@ Open the **Setup** screen. Each item shows a green check when ready.
 - **LaTeX** is required for full papers. The install button downloads Tectonic. Reviews and help work without it.
 - **Python with matplotlib** (optional): lets the app draw plots from your results.
 
+### Choose writing skills
+
+**Thesis Writing** helps plan the argument and link claims to evidence. **Academic Humanizer** guides the final wording and asks the model to preserve technical details. Both are built in and enabled by default. They work within existing writing calls. Verify facts, formulas, figures and citations yourself.
+
+Open **Skills** to preview the actual instructions, upload a Markdown or text file, a skill folder or a ZIP, and switch each skill on or off. New uploads start enabled. Switches persist across restarts. You can remove uploads. The app sends selected skill text to your AI provider and does not execute scripts from the skill.
+
+On **New paper** or **Literature review**, click a skill name to change it for that form. A check mark means it is selected. This leaves your saved defaults unchanged.
+
 ## 3. Run a literature review
 
 1. In **Review prompt**, write your question, scope and exclusions together. For example, “Which evaluation methods work best for small datasets? Compare studies since 2020 and exclude simulations.”
@@ -26,15 +34,23 @@ Open the **Setup** screen. Each item shows a green check when ready.
 4. Follow the search plan, search results, synthesis and report stages. Keep the app open. **Stop run** preserves files already written.
 5. In **Runs**, select **Open review**. Click a citation number to jump to its reference. A title opens the DOI or arXiv page when available, or a title search. Print from the browser to save a PDF.
 
-The researcher searches Semantic Scholar with OpenAlex as a fallback. Search records need a date and either an abstract or an accessible PDF. The source count is a maximum. Verify claims against primary sources. Use a separately documented protocol for systematic reviews.
+The researcher searches Semantic Scholar and OpenAlex. Search records need a date and either an abstract or an accessible PDF. The source count is a maximum. Verify claims against primary sources. Use a separately documented protocol for systematic reviews.
+
+### Search depth and prompts
+
+The app accepts long review prompts and displays the character count. Your provider still sets a context limit for the combined prompt, source material and responses. To reuse a saved question, clear the prompt and select **Use last prompt**. This loads text from your last completed review. Choose any files, dates and options again.
+
+**Thorough review** is on by default. It searches Semantic Scholar and OpenAlex, uses a separate six-month window ending at your cutoff or the current date, and follows references and citations of up to four selected studies with DOIs. It rechecks the draft against the supplied evidence. This can take more time and more AI calls. Clear it for a shorter search and one synthesis pass. Check `search.json` for the actual queries, coverage and failed searches.
+
+**Require full text for every source** excludes abstracts and partial texts. The agent tries additional relevant studies when available. Check `excluded.json` and `run.log` for gaps. A full-text restriction can reduce coverage and introduce availability bias. It applies to attachments, too. **Only open-access web results** filters discovery based on what the indexes report.
 
 ### Paper sources in either workflow
 
-- Leave **Download and analyze open PDFs** checked to read open copies of selected papers. Turn it off to use web abstracts only. PDF reading can use several additional model calls per paper.
+- Leave **Download and analyze open papers** checked to read open copies of selected papers. The app checks article links, publisher PDF metadata, OpenAlex, Europe PMC and PubMed Central. It can read a repository text file if a PDF is unavailable. Turn it off to use web abstracts only. PDF reading can use several additional model calls per paper.
 - Select **Only open-access web results** to filter web records. An open record can lack a usable PDF. The app uses an available abstract if the PDF cannot be read. It skips web results with neither.
 - Use **Add PDFs** for up to 20 local papers, including papers obtained through your institution that you can share with your AI provider. They count toward the review limit. They are included independently of web dates and access filters. Verify their title, authors and other citation details. Provide searchable copies of scanned or password-protected documents.
-- In **Library**, search for a paper or run title. Choose **Open PDF**. Copies are stored under `papers` in the run folder. The filename uses the title, with Windows-incompatible characters removed and long names shortened to fit the path. Duplicate names get a number. Attached papers use the PDF title or original filename.
-- Check `evidence.txt` for reading notes and coverage next to each citation key. **Full text** means the researcher received extracted text from every page. **Partial text** means some pages had no text or the reader reached its 100-page or 220,000-character limit. **Abstract only** means only the abstract and metadata were used. Each PDF can be up to 25 MB. Verify visual content separately, including figures, scans and image-based tables.
+- In **Library**, search for a paper or run title. Choose **Open PDF** or **Open text**. Copies are stored under `papers` in the run folder. The filename uses the title, with Windows-incompatible characters removed and long names shortened to fit the path. Duplicate names get a number. Attached papers use the PDF title or original filename.
+- Check `evidence.txt` for reading notes and coverage next to each citation key. **Full text** means the researcher received extracted text from every page or the complete repository text. **Partial text** means some pages had no text or the reader reached its 100-page or 220,000-character limit. **Abstract only** means only the abstract and metadata were used. Each PDF can be up to 75 MB. Verify visual content separately, including figures, scans and image-based tables.
 
 ### Folder context
 

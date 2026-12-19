@@ -19,7 +19,7 @@ export default function Library(): JSX.Element {
   }, [refresh, completed])
   const items = entries?.filter(item => (item.title + ' ' + item.run).toLowerCase().includes(query.trim().toLowerCase()))
   return (
-    <Page title="Library" lead="Find downloaded and attached PDFs by title or run. Each copy stays in its run folder."
+    <Page title="Library" lead="Find articles and attached PDFs by title or run. Each copy stays in its run folder."
       actions={<button className="btn" onClick={() => setRefresh(refresh + 1)}>Refresh</button>}>
       {err && <p className="alert" role="alert">{err}</p>}
       {!entries && !err && <p role="status">Finding papers…</p>}
@@ -35,7 +35,7 @@ export default function Library(): JSX.Element {
             <Icon name="file" />
             <div><h3>{item.title}</h3><p>{item.origin === 'local' ? 'Attached' : 'Downloaded'} · {item.label}</p>
               <small title={item.run}>{item.run}</small></div>
-            <button className="btn sm" title={item.file} onClick={() => void window.api.openPath(item.file).catch(() => setErr('Could not open the PDF. Refresh to check for moved files.'))}>Open PDF</button>
+            <button className="btn sm" title={item.file} onClick={() => void window.api.openPath(item.file).catch(() => setErr('Could not open the article. Refresh to check for moved files.'))}>{item.file.endsWith('.txt') ? 'Open text' : 'Open PDF'}</button>
           </div>)}
         </div></>}
     </Page>

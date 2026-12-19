@@ -38,7 +38,7 @@ describe('importSkill', () => {
     const text = await readSkillInstructions(dir, info.id)
     expect(text).toContain('Vary sentence length.')
     expect(text).not.toContain('description:')
-    expect((await listSkills(dir)).map((s) => s.id)).toEqual([info.id])
+    expect((await listSkills(dir)).filter(s => !s.builtIn).map((s) => s.id)).toEqual([info.id])
   })
 
   it('falls back to file name and first paragraph without frontmatter', async () => {
@@ -128,21 +128,45 @@ describe('importSkill', () => {
 })
 
 describe('skill management', () => {
+  it('starts with two bundled skills, remembers switches, and applies the polish last without scripts', async () => {
+    const dir = await fresh('store')
+    const [structure, polish] = await listSkills(dir)
+    expect((await listSkills(dir)).map(s => [s.name, s.builtIn, s.enabled])).toEqual([
+      ['Thesis Writing', true, true], ['Academic Humanizer', true, true]
+    ])
+    expect(await readSkillInstructions(dir, polish.id)).toContain('preserve every number')
+    expect((await loadSkillsForRun(dir)).filter(s => s.outline).map(s => s.name)).toEqual([structure.name])
+    const file = path.join(await fresh('src'), 'a.md')
+    await fs.writeFile(file, HUMANIZER)
+    const user = await importSkill(file, dir)
+    const ids = [polish.id, user.id, structure.id, user.id]
+    expect((await loadSkillsForRun(dir, ids)).map(s => s.name)).toEqual([structure.name, user.name, polish.name])
+    await setSkillEnabled(dir, structure.id, false)
+    await setSkillEnabled(dir, user.id, false)
+    await expect(removeSkill(dir, polish.id)).rejects.toThrow('built-in')
+    expect((await listSkills(dir)).map(s => s.enabled)).toEqual([false, true, false])
+    expect((await loadSkillsForRun(dir)).map(s => s.name)).toEqual([polish.name])
+    await setSkillEnabled(dir, polish.id, false)
+    expect(await loadSkillsForRun(dir)).toEqual([])
+    expect((await loadSkillsForRun(dir, [structure.id]))[0].outline).toBe(true)
+    expect(await loadSkillsForRun(dir)).toEqual([])
+  })
+
   it('enables, disables and removes', async () => {
     const dir = await fresh('store')
     const src = path.join(await fresh('src'), 'a.md')
     await fs.writeFile(src, HUMANIZER)
     const a = await importSkill(src, dir)
     const b = await importSkill(src, dir)
-    expect((await loadSkillsForRun(dir)).length).toBe(2)
+    expect((await loadSkillsForRun(dir)).length).toBe(4)
     await setSkillEnabled(dir, a.id, false)
     expect((await listSkills(dir)).find((s) => s.id === a.id)?.enabled).toBe(false)
-    expect((await loadSkillsForRun(dir)).map((s) => s.name)).toEqual(['AI Humanizer'])
+    expect((await loadSkillsForRun(dir)).map((s) => s.name)).toEqual(['Thesis Writing', 'AI Humanizer', 'Academic Humanizer'])
     expect((await loadSkillsForRun(dir, [a.id])).length).toBe(1) // explicit ids ignore the enabled flag
     expect(await loadSkillsForRun(dir, [])).toEqual([])
     await removeSkill(dir, a.id)
     await expect(fs.stat(path.join(dir, a.id))).rejects.toThrow()
-    expect((await listSkills(dir)).map((s) => s.id)).toEqual([b.id])
+    expect((await listSkills(dir)).filter(s => !s.builtIn).map((s) => s.id)).toEqual([b.id])
   })
 
   it('drops index entries whose folder vanished', async () => {
@@ -151,7 +175,7 @@ describe('skill management', () => {
     await fs.writeFile(src, HUMANIZER)
     const a = await importSkill(src, dir)
     await fs.rm(path.join(dir, a.id), { recursive: true })
-    expect(await listSkills(dir)).toEqual([])
+    expect((await listSkills(dir)).filter(s => !s.builtIn)).toEqual([])
   })
 
   it('caps instructions at 40,000 chars', async () => {

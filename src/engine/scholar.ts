@@ -9,6 +9,9 @@ import { sleep } from './util'
 export interface ScholarPaper {
   source: 's2' | 'openalex' | 'local'
   openAccess?: boolean
+  pmcid?: string
+  openAlexId?: string
+  landingUrls?: string[]
   pdfUrls?: string[]
   title: string
   authors: string[]
@@ -176,6 +179,12 @@ const S2_BASE = 'https://api.semanticscholar.org/graph/v1'
 const S2_FIELDS =
   'title,authors,venue,year,abstract,citationCount,journal,publicationDate,externalIds,citationStyles,isOpenAccess,openAccessPdf'
 
+export function pmcId(value: unknown): string | undefined {
+  if (typeof value !== 'string' && typeof value !== 'number') return undefined
+  const id = String(value).match(/^(?:https?:\/\/(?:www\.ncbi\.nlm\.nih\.gov\/pmc|pmc\.ncbi\.nlm\.nih\.gov)\/articles\/)?(?:PMC)?(\d{1,12})\/?$/i)
+  return id ? 'PMC' + id[1] : undefined
+}
+
 function pdfLinks(urls: unknown[]): string[] {
   return [...new Set(urls.filter((u): u is string => typeof u === 'string' && /^https?:\/\//i.test(u))
     .map(u => u.replace(/^http:/i, 'https:')))].slice(0, 4)
@@ -192,6 +201,7 @@ function fromS2(r: any): ScholarPaper | null {
   const pdfUrls = pdfLinks([arxivUrl, r.openAccessPdf?.url])
   return {
     source: 's2',
+    pmcid: pmcId(r.externalIds?.PubMedCentral),
     openAccess: r.isOpenAccess === true || !!pdfUrls.length,
     pdfUrls,
     title: r.title.trim(),
@@ -245,6 +255,9 @@ function fromOpenAlex(r: any): ScholarPaper | null {
   const pdfUrls = pdfLinks(locations.filter(loc => loc?.is_oa === true).map(loc => loc.pdf_url))
   return {
     source: 'openalex',
+    pmcid: pmcId(r.ids?.pmcid),
+    openAlexId: r.id?.match?.(/(W\d+)$/)?.[1],
+    landingUrls: pdfLinks(locations.filter(loc => loc?.is_oa === true).map(loc => loc.landing_page_url)),
     openAccess: r.open_access?.is_oa === true || locations.some(loc => loc?.is_oa === true),
     pdfUrls,
     title: title.trim(),
@@ -268,11 +281,97 @@ export async function searchOpenAlex(query: string, opts: { limit?: number; sign
   return data.map(fromOpenAlex).filter((p): p is ScholarPaper => p !== null && (!opts.openAccessOnly || !!p.openAccess))
 }
 
-export async function openPdfsByDoi(doi: string, signal: AbortSignal): Promise<string[]> {
-  if (!/^10\.\d{4,9}\/[^\s?#]{1,200}$/i.test(doi)) return []
-  const url = 'https://api.openalex.org/works/https://doi.org/' + doi.split('/').map(encodeURIComponent).join('/')
-  const result = fromOpenAlex(await limitedGetJSON(url, openAlexLimiter, {}, signal, 0))
-  return result?.doi?.toLowerCase() === doi.toLowerCase() ? result.pdfUrls ?? [] : []
+export interface Discovery {
+  // Each result, including a preprint or supplementary record, must match its own DOI.
+  details: Map<string, ScholarPaper>
+  newCitations: ScholarPaper[]
+  references: ScholarPaper[]
+  errors: string[]
+}
+
+function usableDoi(input?: string): string | undefined {
+  const doi = input?.toLowerCase().trim()
+  return doi && /^10\.\d{4,9}\/[-._;()/:a-z0-9+]{1,160}$/.test(doi) ? doi : undefined
+}
+
+async function alexWorks(params: URLSearchParams, signal: AbortSignal): Promise<any[]> {
+  const data = await limitedGetJSON('https://api.openalex.org/works?' + params, openAlexLimiter, {}, signal, 0) as any
+  return Array.isArray(data?.results) ? data.results : []
+}
+
+export async function findAccess(papers: ScholarPaper[], signal: AbortSignal, follow = false): Promise<Discovery> {
+  const details = new Map<string, ScholarPaper>()
+  const errors: string[] = []
+  const dois = [...new Set(papers.map(p => usableDoi(p.doi)).filter((d): d is string => !!d))]
+  const seeds = new Set<string>()
+  const references = new Set<string>()
+  const safe = async (task: string, run: () => Promise<any[]>): Promise<any[]> => {
+    try { return await run() } catch (e) {
+      signal.throwIfAborted()
+      errors.push(task + ' · ' + ((e as Error).message ?? 'unavailable').slice(0, 100))
+      return []
+    }
+  }
+  for (let start = 0; start < dois.length; start += 15) {
+    const batch = dois.slice(start, start + 15)
+    const hits = await safe('OpenAlex records', () => alexWorks(new URLSearchParams({
+      filter: 'doi:' + batch.join('|'), per_page: '50',
+      select: 'doi,title,id,ids,open_access,locations,best_oa_location,referenced_works'
+    }), signal))
+    for (const hit of hits) {
+      const p = fromOpenAlex(hit)
+      const doi = usableDoi(p?.doi)
+      if (!doi || !p || !batch.includes(doi)) continue
+      details.set(doi, p)
+      if (follow && p.openAlexId) {
+        seeds.add(p.openAlexId)
+        if (Array.isArray(hit.referenced_works)) {
+          for (const ref of hit.referenced_works.slice(0, 20)) {
+            const match = String(ref).match(/(W\d+)$/)
+            if (match) references.add(match[1])
+          }
+        }
+      }
+    }
+    // Include OA records missing from OpenAlex. Only the selected public identifiers go to Europe PMC.
+    const missing = batch.filter(doi => !details.get(doi)?.pmcid)
+    if (!missing.length || follow) continue
+    const pmc = await safe('Europe PMC', async () => {
+      const q = new URLSearchParams({ query: missing.map(d => 'DOI:"' + d + '"').join(' OR '), format: 'json', pageSize: '50' })
+      const data = await limitedGetJSON('https://www.ebi.ac.uk/europepmc/webservices/rest/search?' + q, openAlexLimiter, {}, signal, 0) as any
+      return Array.isArray(data?.resultList?.result) ? data.resultList.result : []
+    })
+    for (const hit of pmc) {
+      const doi = usableDoi(hit.doi)
+      const id = pmcId(hit.pmcid)
+      if (!doi || !id || !missing.includes(doi) || hit.isOpenAccess !== 'Y') continue
+      const source = details.get(doi) ?? papers.find(p => usableDoi(p.doi) === doi)
+      if (source) details.set(doi, { ...source, openAccess: true, pmcid: id })
+    }
+  }
+  const expand = async (kind: string, ids: Set<string>): Promise<ScholarPaper[]> => {
+    if (!ids.size) return []
+    const hits = await safe(kind, () => alexWorks(new URLSearchParams({
+      filter: kind + ':' + [...ids].slice(0, 80).join('|'), per_page: '40'
+    }), signal))
+    return hits.map(fromOpenAlex).filter((p): p is ScholarPaper => !!p)
+  }
+  return { details, errors, references: await expand('openalex', references), newCitations: await expand('cites', seeds) }
+}
+
+export function withAccess(paper: ScholarPaper, details?: ScholarPaper): ScholarPaper {
+  if (!details) return paper
+  return { ...paper, openAccess: paper.openAccess || details.openAccess,
+    pmcid: paper.pmcid || details.pmcid,
+    pdfUrls: pdfLinks([...(paper.pdfUrls ?? []), ...(details.pdfUrls ?? [])]),
+    landingUrls: pdfLinks([...(paper.landingUrls ?? []), ...(details.landingUrls ?? [])]) }
+}
+
+export async function recentOpenAlex(query: string, since: string, until: string, signal: AbortSignal, openOnly?: boolean): Promise<ScholarPaper[]> {
+  const rows = await alexWorks(new URLSearchParams({ search: query, per_page: '25',
+    filter: 'from_publication_date:' + since + ',to_publication_date:' + until + (openOnly ? ',is_oa:true' : '')
+  }), signal)
+  return rows.map(fromOpenAlex).filter((p): p is ScholarPaper => !!p)
 }
 /* eslint-enable @typescript-eslint/no-explicit-any */
 

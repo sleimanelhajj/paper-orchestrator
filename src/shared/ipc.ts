@@ -84,6 +84,8 @@ export interface SourceOptions {
 }
 
 export interface ReviewOptions extends SourceOptions {
+  thorough?: boolean
+  fullTextOnly?: boolean
   topic: string
   focus?: string
   contextDir?: string
@@ -94,6 +96,7 @@ export interface ReviewOptions extends SourceOptions {
 
 export interface ReviewRequest extends ReviewOptions {
   kind: 'review'
+  skillIds?: string[]
   provider: ProviderId
   outputDir: string
 }
@@ -118,9 +121,11 @@ export interface PaperRequest extends SourceOptions {
 
 export type StartRunRequest = PaperRequest | ReviewRequest
 
-/** A user-uploaded Claude skill (e.g. an AI-humanizer). Applied to the writing and refinement stages. */
+/** Writing guidance bundled with the app or imported by the user. */
 export interface SkillInfo {
-  id: string // folder name under userData/skills
+  id: string
+  builtIn?: boolean
+  author?: string
   name: string // from SKILL.md frontmatter `name`, else the file/folder name
   description: string // from frontmatter `description`, else first paragraph (may be '')
   enabled: boolean // applied to new papers by default
@@ -172,6 +177,7 @@ export interface PaperApi {
   pickFolder(title: string): Promise<string | null>
   pickPdfs(): Promise<string[]>
   listLibrary(): Promise<LibraryItem[]>
+  lastReviewPrompt(): Promise<string>
   listFiles(dir: string): Promise<string[]>
   startRun(req: StartRunRequest): Promise<string> // returns runId
   cancelRun(runId: string): Promise<void>
@@ -200,6 +206,7 @@ export const IPC = {
   pickFolder: 'dialog:pickFolder',
   pickPdfs: 'dialog:pickPdfs',
   listLibrary: 'library:list',
+  lastReviewPrompt: 'review:lastPrompt',
   listFiles: 'fs:listFiles',
   startRun: 'run:start',
   cancelRun: 'run:cancel',

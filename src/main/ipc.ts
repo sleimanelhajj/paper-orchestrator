@@ -1,5 +1,6 @@
 import { app, dialog, ipcMain, shell, BrowserWindow } from 'electron'
 import { promises as fs } from 'fs'
+import { join } from 'node:path'
 import { IPC, type AppSettings, type SkillImportKind, type ToolCheck } from '../shared/ipc'
 import { checkTools, installTool, signIn, type ToolOverrides } from '../engine/setup'
 import { loadSettings, saveSettings } from './settings'
@@ -33,6 +34,14 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     return r.canceled || !r.filePaths[0] ? null : r.filePaths[0]
   })
   ipcMain.handle(IPC.listLibrary, async () => listLibrary(await listRuns()))
+  ipcMain.handle(IPC.lastReviewPrompt, async () => {
+    const latest = (await listRuns()).find(run => run.kind === 'review' && run.status === 'done')
+    if (!latest) return ''
+    try {
+      const saved = JSON.parse(await fs.readFile(join(latest.runDir, 'search.json'), 'utf8'))
+      return [saved.topic, saved.focus].filter(value => typeof value === 'string' && value.trim()).join('\n\n')
+    } catch { return '' }
+  })
   ipcMain.handle(IPC.pickPdfs, async () => {
     const win = getWindow()
     const opts: Electron.OpenDialogOptions = { title: 'Add papers to analyze', properties: ['openFile', 'multiSelections'],

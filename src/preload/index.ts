@@ -11,6 +11,7 @@ const api: PaperApi = {
   pickFolder: (title) => ipcRenderer.invoke(IPC.pickFolder, title),
   pickPdfs: () => ipcRenderer.invoke(IPC.pickPdfs),
   listLibrary: () => ipcRenderer.invoke(IPC.listLibrary),
+  lastReviewPrompt: () => ipcRenderer.invoke(IPC.lastReviewPrompt),
   listFiles: (dir) => ipcRenderer.invoke(IPC.listFiles, dir),
   startRun: (req) => ipcRenderer.invoke(IPC.startRun, req),
   cancelRun: (runId) => ipcRenderer.invoke(IPC.cancelRun, runId),

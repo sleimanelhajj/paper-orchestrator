@@ -99,8 +99,7 @@ export interface RunSettings {
   concurrency: number
   semanticScholarApiKey?: string
   toolchain: Toolchain
-  /** User skills (e.g. an AI-humanizer) applied to section writing and refinement rewrites. */
-  skills?: { name: string; instructions: string }[]
+  skills?: import('./skills').WritingSkill[]
 }
 
 export interface RunContext {

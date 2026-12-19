@@ -14,6 +14,8 @@ files:
   - '!docs/**'
   - '!examples/**'
 extraResources:
+  - from: resources/skill-notices.txt
+    to: skill-notices.txt
   - from: resources/templates
     to: templates
 win:

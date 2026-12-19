@@ -6,6 +6,7 @@ import type { RunContext } from '../types'
 import { throwIfCancelled } from '../types'
 import { readText, writeJSON } from '../util'
 import { outlineAgentSystemPrompt } from '../prompts/outline'
+import { withSkills } from '../skills'
 
 export async function runOutlineAgent(ctx: RunContext): Promise<void> {
   const { paths, settings, llm, log, signal } = ctx
@@ -29,7 +30,7 @@ export async function runOutlineAgent(ctx: RunContext): Promise<void> {
   log.stage('outline', 'running', 'planning the paper outline')
   const outline = await llm.completeJSON<Record<string, unknown>>({
     role: 'planner',
-    system: outlineAgentSystemPrompt(settings.researchCutoff),
+    system: withSkills(outlineAgentSystemPrompt(settings.researchCutoff), settings.skills?.filter(s => s.outline)),
     prompt,
     label: 'outline'
   })

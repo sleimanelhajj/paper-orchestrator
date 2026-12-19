@@ -27,7 +27,8 @@ export function renderReview(input: ReviewOptions, sections: ReviewSection[], so
   const n = (label: Evidence['label']): number => sources.filter(s => s.evidence.label === label).length
   const note = [used.size + ' cited', sources.length + ' selected', n('Full text') + ' full text', n('Partial text') + ' partial text',
     n('Abstract only') + ' abstract only'].join(' · ') + '. Web search ' + range +
-    (input.openAccessOnly ? ', open access only' : '') + '. Review the original papers before relying on these findings.' +
+    (input.openAccessOnly ? ', open access only' : '') + (input.fullTextOnly ? '. Complete text required' : '') +
+    (input.thorough ? '. Thorough review' : '') + '. Review the original papers before relying on these findings.' +
     (sources.some(s => s.paper.source === 'local') ? ' Attached PDFs are outside web filters. Check their bibliographic details.' : '')
   const longPrompt = input.topic.length > 160 || input.topic.includes('\n')
   const title = longPrompt ? 'Literature review' : input.topic
@@ -35,7 +36,7 @@ export function renderReview(input: ReviewOptions, sections: ReviewSection[], so
   const markdown = ['# ' + md(title), md(note)]
   const html = [`<header><small>Paper Orchestrator &nbsp; / &nbsp; Literature review</small><h1>${escape(title)}</h1><p>${escape(note)}</p></header>`]
   if (scope) {
-    html.push(`<p><b>Scope</b> &nbsp;${escape(scope)}</p>`)
+    html.push(`<details><summary>Review prompt</summary><p>${escape(scope)}</p></details>`)
     markdown.push('**Scope** ' + md(scope))
   }
   for (const s of sections) {
@@ -55,10 +56,11 @@ export function renderReview(input: ReviewOptions, sections: ReviewSection[], so
       const file = evidence.file?.split('/').map(encodeURIComponent).join('/')
       const url = p.source === 'local' && file ? file : sourceLink(p)
       const label = evidenceSummary(evidence)
-      const pdf = file ? ' · <a href="' + escape(file) + '">Open PDF</a>' : ''
+      const open = file?.endsWith('.txt') ? 'Open article text' : 'Open PDF'
+      const pdf = file ? ' · <a href="' + escape(file) + '">' + open + '</a>' : ''
       const byline = [p.authors.slice(0, 5).join(', ') + (p.authors.length > 5 ? ' et al.' : ''), p.venue, p.year || p.publicationDate, p.doi].filter(Boolean).join(' · ')
       html.push(`<p id="ref-${id}" class="ref">[${id}] <a href="${escape(url)}" rel="noreferrer">${escape(p.title)}</a><br>${escape(byline)} · <code>${escape(key)}</code><br><strong>${escape(label)}</strong>${pdf}</p>`)
-      markdown.push(`[${id}] [${md(p.title)}](<${url}>) — ${md(byline)} · ${md(key)} · **${md(label)}**${file ? ' · [Open PDF](<' + file + '>)' : ''}`)
+      markdown.push(`[${id}] [${md(p.title)}](<${url}>) — ${md(byline)} · ${md(key)} · **${md(label)}**${file ? ' · [' + open + '](<' + file + '>)' : ''}`)
     }
   }
   html.push('<h2>Search record</h2>')
@@ -71,6 +73,6 @@ export function renderReview(input: ReviewOptions, sections: ReviewSection[], so
   return {
     markdown: markdown.join('\n\n') + '\n',
     html: `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'"><title>${escape(title)}</title>
-<style>body{color:#202e45;max-width:44rem;margin:3rem auto;padding:0 5%;font:18px/1.65 Georgia,serif;overflow-wrap:anywhere}header{border-bottom:1px solid #a8bcd4;padding-bottom:1rem}small{font:bold .8rem system-ui;color:#22578c;letter-spacing:.1em;text-transform:uppercase}h1,h2{line-height:1.15;text-wrap:balance}h2{margin-top:2rem;break-after:avoid}a{color:#175895;text-underline-offset:.16em}header p,.ref{color:#435974;font:15px/1.65 system-ui}.ref{break-inside:avoid}.ref:target{background:#eef5ff}code{font-size:.84em}@media print{body{margin:0;padding:0;font-size:11pt}.ref{font-size:9pt}}</style></head><body><main>${html.join('\n')}</main></body></html>`
+<style>body{color:#202e45;max-width:44rem;margin:3rem auto;padding:0 5%;font:18px/1.65 Georgia,serif;overflow-wrap:anywhere}header{border-bottom:1px solid #a8bcd4;padding-bottom:1rem}small{font:bold .8rem system-ui;color:#22578c;letter-spacing:.1em;text-transform:uppercase}h1,h2{line-height:1.15;text-wrap:balance}h2{margin-top:2rem;break-after:avoid}a{color:#175895;text-underline-offset:.16em}header p,.ref{color:#435974;font:15px/1.65 system-ui}.ref{break-inside:avoid}details{margin:1rem 0;color:#46546e;font-size:15px}details p{white-space:pre-wrap}summary{cursor:pointer;color:#23609f}.ref:target{background:#eef5ff}code{font-size:.84em}@media print{body{margin:0;padding:0;font-size:11pt}.ref{font-size:9pt}}</style></head><body><main>${html.join('\n')}</main></body></html>`
   }
 }

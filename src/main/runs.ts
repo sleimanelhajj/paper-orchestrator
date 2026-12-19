@@ -185,8 +185,10 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
         onCall: (e) => emit({ type: 'llm', runId, label: e.label, role: e.role, model: e.model, phase: e.phase, ms: e.ms }),
         onNotice: (m) => log.warn(m)
       })
+      const skills = await loadSkillsForRun(skillsDir(), req.skillIds)
+      if (skills.length) log.info(`Writing skills: ${skills.map(s => s.name).join(', ')}`)
       if (req.kind === 'review') {
-        summary.reviewPath = await runReview(req, { llm, log, signal: ctl.signal, runDir, apiKey: settings.semanticScholarApiKey || undefined })
+        summary.reviewPath = await runReview(req, { llm, log, skills, signal: ctl.signal, runDir, apiKey: settings.semanticScholarApiKey || undefined })
         summary.status = 'done'
         return
       }
@@ -208,8 +210,6 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
         toolsDir: toolsDir(),
         engine
       })
-      const skills = await loadSkillsForRun(skillsDir(), req.skillIds).catch(() => [])
-      if (skills.length) log.info(`Skills for this paper: ${skills.map((s) => s.name).join(', ')}`)
       const ctx: RunContext = {
         llm,
         log,

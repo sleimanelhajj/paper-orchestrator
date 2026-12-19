@@ -5,9 +5,10 @@ import { lookup } from 'node:dns/promises'
 import { get } from 'node:https'
 import type { IncomingMessage } from 'node:http'
 import ipaddr from 'ipaddr.js'
+import { Parser } from 'htmlparser2'
 import { throwIfCancelled } from './types'
 
-export const MAX_PDF = 25 * 1024 * 1024
+export const MAX_PDF = 75 * 1024 * 1024
 export interface PdfText {
   pages: string[]
   title: string
@@ -29,47 +30,74 @@ export function pdfUrl(raw: string): URL {
   return url
 }
 
-async function request(url: URL, signal: AbortSignal): Promise<IncomingMessage> {
+async function request(url: URL, signal: AbortSignal, accept: string): Promise<IncomingMessage> {
   // Resolve once and pin the checked public address. Repeat for every redirect.
   const addresses = await lookup(url.hostname, { all: true })
   const target = addresses.find(a => a.family === 4) ?? addresses[0]
   if (!target || addresses.some(a => !publicAddress(a.address))) throw new Error('Non-public destination')
   signal.throwIfAborted()
   return new Promise((resolve, reject) => {
-    get(url, {
+    const req = get(url, {
       signal, agent: false, family: target.family,
       lookup: (_host, _opts, done) => done(null, target.address, target.family),
-      headers: { Accept: 'application/pdf', 'User-Agent': 'PaperOrchestrator/0.5 (scholarly PDF reader)' }
+      headers: { Accept: accept, 'Accept-Encoding': 'identity', 'User-Agent': 'PaperOrchestrator/0.5.1 (scholarly article reader)' }
     }, resolve).once('error', reject)
+    req.setTimeout(40000, () => req.destroy(new Error('Timed out')))
   })
 }
 
 export function checkPdf(data: Buffer): Buffer {
-  if (data.length > MAX_PDF) throw new Error('PDF exceeds 25 MB')
+  if (data.length > MAX_PDF) throw new Error('PDF exceeds 75 MB')
   if (!data.subarray(0, 1024).includes('%PDF-')) throw new Error('No PDF data')
   return data
 }
 
-export async function downloadPdf(raw: string, signal: AbortSignal): Promise<Buffer> {
-  const timeout = AbortSignal.any([signal, AbortSignal.timeout(30000)])
+/** Follow scholarly links only. Never run publisher scripts or forward credentials. */
+export function advertisedPdf(html: string, base: string, doi?: string): string | undefined {
+  let href = ''
+  let articleDoi = ''
+  const parser = new Parser({
+    onopentag(name, attrs) {
+      if (name === 'meta') {
+        const key = attrs.name?.toLowerCase()
+        if (key === 'citation_pdf_url' && attrs.content) href = attrs.content
+        if (key === 'citation_doi') articleDoi = attrs.content?.trim().replace(/^https?:\/\/doi.org\//i, '') ?? ''
+      }
+      if (!href && name === 'link' && attrs.type?.toLowerCase() === 'application/pdf' &&
+        attrs.rel?.toLowerCase().split(/\s+/).includes('alternate')) href = attrs.href
+    }
+  })
+  parser.end(html.split(/<\/head\s*>/i, 1)[0])
+  if (doi && articleDoi && doi.toLowerCase() !== articleDoi.toLowerCase()) throw new Error('Publisher DOI mismatch')
+  if (!href) return undefined
+  return pdfUrl(new URL(href.trim(), base).href).href
+}
+
+export async function publicFile(raw: string, signal: AbortSignal, accept: string, limit: number, timeoutMs = 20000): Promise<{ data: Buffer; url: URL }> {
+  const timeout = AbortSignal.any([signal, AbortSignal.timeout(timeoutMs)])
   let url = pdfUrl(raw)
-  for (let hop = 0; hop <= 4; hop++) {
-    const res = await request(url, timeout)
+  for (let hop = 0; hop <= 6; hop++) {
+    const res = await request(url, timeout, accept)
     try {
       if ([301, 302, 303, 307, 308].includes(res.statusCode ?? 0) && res.headers.location) {
-        url = pdfUrl(new URL(res.headers.location, url).href)
+        const next = new URL(res.headers.location, url)
+        if (next.protocol === 'http:') next.protocol = 'https:'
+        url = pdfUrl(next.href)
         continue
       }
-      if (res.statusCode !== 200 || Number(res.headers['content-length']) > MAX_PDF || /text\/html/i.test(res.headers['content-type'] ?? ''))
-        throw new Error('No accessible PDF within 25 MB')
+      if (res.statusCode !== 200) throw new Error('HTTP ' + res.statusCode)
+      const html = /text\/html/i.test(res.headers['content-type'] ?? '')
+      const cap = html ? Math.min(limit, 2500000) : limit
+      const tooLarge = limit === MAX_PDF && !html ? 'PDF exceeds 75 MB' : 'Response too large'
+      if (Number(res.headers['content-length']) > cap) throw new Error(tooLarge)
       const parts: Buffer[] = []
       let len = 0
       for await (const part of res) {
         len += part.length
-        if (len > MAX_PDF) throw new Error('PDF exceeds 25 MB')
+        if (len > cap) throw new Error(tooLarge)
         parts.push(part)
       }
-      return checkPdf(Buffer.concat(parts))
+      return { data: Buffer.concat(parts), url }
     } finally {
       res.destroy()
     }
@@ -77,9 +105,26 @@ export async function downloadPdf(raw: string, signal: AbortSignal): Promise<Buf
   throw new Error('Too many redirects')
 }
 
+export async function downloadPdf(raw: string, signal: AbortSignal, doi?: string): Promise<Buffer> {
+  let link = raw
+  for (let page = 0; page < 2; page++) {
+    const fetch = (): ReturnType<typeof publicFile> => publicFile(link, signal, 'application/pdf,text/html;q=0.9,*/*;q=0.5', MAX_PDF, 300000)
+    const result = await fetch().catch(e => {
+      signal.throwIfAborted()
+      if (!['ECONNRESET', 'EPIPE', 'ETIMEDOUT', 'EAI_AGAIN'].includes(e.code) && !/^HTTP 50[234]$/.test(e.message)) throw e
+      return fetch()
+    })
+    if (result.data.subarray(0, 1024).includes('%PDF-')) return checkPdf(result.data)
+    const next = advertisedPdf(result.data.toString('utf8', 0, 750000), result.url.href, doi)
+    if (!next || next === link || next === result.url.href) break
+    link = next
+  }
+  throw new Error('Landing page without a readable PDF')
+}
+
 export async function readLocalPdf(file: string, signal: AbortSignal): Promise<Buffer> {
   const stat = await fs.lstat(file)
-  if (!stat.isFile() || !/\.pdf$/i.test(file) || stat.size > MAX_PDF) throw new Error('Choose a PDF file up to 25 MB')
+  if (!stat.isFile() || !/\.pdf$/i.test(file) || stat.size > MAX_PDF) throw new Error('Choose a PDF file up to 75 MB')
   return checkPdf(await fs.readFile(file, { signal }))
 }
 
@@ -92,7 +137,7 @@ export function extractPdf(data: Buffer, signal: AbortSignal): Promise<PdfText> 
     })
     let ended = false
     const stop = (): void => finish(null)
-    const timer = setTimeout(stop, 35000)
+    const timer = setTimeout(stop, 60000)
     function finish(result: PdfText | null): void {
       if (ended) return
       ended = true

@@ -20,17 +20,19 @@ Paper Orchestrator is a Windows desktop app built on [PaperOrchestra](https://gi
 
 **Welcome** explains both workflows. The **Help Center** includes searchable offline guides and optional AI answers through your selected provider. See the [user guide](docs/USER_GUIDE.md).
 
+Two built-in writing skills are enabled by default. [Thesis Writing](https://github.com/santifs/thesis-writing-skill) guides structure and [Academic Humanizer](https://github.com/AIScientists-Dev/academic-humanizer) guides final wording. These are compact adaptations for the existing AI calls. Use **Skills** to change defaults or import your own. See [skill notices](resources/skill-notices.txt).
+
 ## Standalone literature review
 
-Enter your question, priorities and exclusions in one prompt. Optionally paste or browse to a context folder. Choose dates and a maximum of 10, 20 or 40 sources. Only the researcher runs. It searches Semantic Scholar with OpenAlex as a fallback and assembles a narrative review with linked citations. You can run it without a materials folder, Python or LaTeX.
+Enter your question, priorities and exclusions in one prompt. Optionally paste or browse to a context folder. Choose dates and a maximum of 10, 20 or 40 sources. Only the researcher runs. **Thorough review** searches Semantic Scholar and OpenAlex, checks the last six months within the date range, follows references and citations when available and checks the draft against its evidence. Clear the option for a quicker review. Prompts have no app-imposed character limit. Provider context limits still apply. You can run it without a materials folder, Python or LaTeX.
 
 Open `review.html` in a browser to read or print the review. Edit `review.md`, import `references.bib`, or inspect the selected sources and search record in `sources.json` and `search.json`. Check the original papers before relying on a claim. Search coverage is selective.
 
 ## Papers and evidence
 
-**Download and analyze open PDFs** is on by default for both workflows. The researcher tries available open copies of the selected papers and uses abstracts when full text is unavailable. Restrict web discovery with **Only open-access web results**. A record marked open may lack a readable PDF. **Add PDFs** includes your own papers independently of web filters. Attach only material you can share with your AI provider.
+**Download and analyze open papers** is on by default for both workflows. The researcher checks indexed links, publisher metadata and public repositories for selected articles. Reviews can **Require full text for every source**. Otherwise, papers without accessible full text can still contribute abstracts. Restrict web discovery with **Only open-access web results**. A record marked open may lack a readable PDF. **Add PDFs** includes your own papers independently of web filters. Attach only material you can share with your AI provider.
 
-Find title-named copies in **Library** or the run’s `papers` folder. Each source has a **Full text**, **Partial text** or **Abstract only** label in `evidence.txt`. Full text means extracted text from every page was sent for analysis. The reader handles PDFs up to 25 MB and processes up to 100 pages or 220,000 characters per article. Figures and scans may require manual reading. PDF analysis uses additional model calls.
+Find title-named copies in **Library** or the run’s `papers` folder. Each source has a **Full text**, **Partial text** or **Abstract only** label in `evidence.txt`. Full text means extracted text from every page or the complete repository text was sent for analysis. The reader handles PDFs up to 75 MB and processes up to 100 pages or 220,000 characters per article. Figures and scans may require manual reading. PDF analysis uses additional model calls.
 
 Use **Ask AI** at the bottom right for help on any screen. It sends the screen name, the built-in guides, your question and recent help messages to your selected provider. Research files stay out of help requests.
 

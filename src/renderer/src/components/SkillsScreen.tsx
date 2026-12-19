@@ -37,7 +37,7 @@ export default function SkillsScreen(): JSX.Element {
       if (added) {
         set(await window.api.listSkills())
         setSelected(added.id)
-        setNote(`Added “${added.name}”. It is on for new papers.`)
+        setNote(`Added “${added.name}”. It is on for new papers and reviews.`)
       }
     } catch (e) {
       setErr(cleanErr(e))
@@ -45,7 +45,19 @@ export default function SkillsScreen(): JSX.Element {
       setBusy(false)
     }
   }
-  const toggle = async (s: SkillInfo, on: boolean): Promise<void> => set(await window.api.setSkillEnabled(s.id, on))
+  const toggle = async (s: SkillInfo, on: boolean): Promise<void> => {
+    if (busy) return
+    setBusy(true)
+    setErr('')
+    setNote('')
+    try {
+      set(await window.api.setSkillEnabled(s.id, on))
+    } catch (e) {
+      setErr(cleanErr(e))
+    } finally {
+      setBusy(false)
+    }
+  }
   const remove = async (s: SkillInfo): Promise<void> => {
     if (!window.confirm(`Remove the skill “${s.name}”? Its copy inside the app is deleted; your original file is not touched.`)) return
     set(await window.api.removeSkill(s.id))
@@ -55,7 +67,7 @@ export default function SkillsScreen(): JSX.Element {
   return (
     <Page
       title="Skills"
-      lead="Upload Claude skills, like an AI humanizer, to shape how your papers are written. Switched-on skills apply while sections are written and revised."
+      lead="Set the defaults for papers and literature reviews. Change any selection for a single run when you start it."
       actions={
         <>
           <button className="btn" disabled={busy} onClick={() => void upload('folder')}><Icon name="folder" />Upload folder…</button>
@@ -66,19 +78,8 @@ export default function SkillsScreen(): JSX.Element {
       {err && <p className="alert" style={{ marginBottom: 16 }}>{err}</p>}
       {note && <p className="notice" style={{ marginBottom: 16 }}>{note}</p>}
 
-      {skills.length === 0 ? (
-        <section className="card empty">
-          <h3>No skills yet</h3>
-          <p>
-            A skill is a set of writing instructions, usually a <code>SKILL.md</code> file. Upload a <code>SKILL.md</code>, any <code>.md</code> or <code>.txt</code>, a skill folder, or a <code>.zip</code> of one.
-          </p>
-          <div style={{ display: 'flex', gap: 10, justifyContent: 'center' }}>
-            <button className="btn primary" disabled={busy} onClick={() => void upload('file')}><Icon name="upload" />Upload file…</button>
-            <button className="btn" disabled={busy} onClick={() => void upload('folder')}><Icon name="folder" />Upload folder…</button>
-          </div>
-        </section>
-      ) : (
-        <div className="sk-grid">
+      {!skills.length && <p role="alert" className="alert">Could not load skill settings. Check access to your skills folder and restart the app.</p>}
+      <div className="sk-grid">
           <section className="card" aria-label="Your skills">
             <div className="card-head">
               <h3>Your skills</h3>
@@ -92,24 +93,24 @@ export default function SkillsScreen(): JSX.Element {
                 role="button"
                 tabIndex={0}
                 aria-pressed={current?.id === s.id}
-                onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setSelected(s.id))}
+                onKeyDown={(e) => e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setSelected(s.id))}
               >
                 <span onClick={(e) => e.stopPropagation()} style={{ paddingTop: 2 }}>
-                  <Switch checked={s.enabled} onChange={(v) => void toggle(s, v)} label={`Use ${s.name} for new papers`} hideLabel />
+                  <Switch checked={s.enabled} onChange={(v) => void toggle(s, v)} label={`Use ${s.name} for new papers and reviews`} hideLabel />
                 </span>
                 <div style={{ minWidth: 0 }}>
                   <h4>{s.name}</h4>
                   {s.description && <p>{s.description}</p>}
                   <div className="meta num">
-                    {s.files.length} {s.files.length === 1 ? 'file' : 'files'} · {Math.round(s.chars / 100) / 10}k characters{s.truncated ? ' · trimmed to fit' : ''}
+                    {s.builtIn ? `Built in · ${s.author}` : `Uploaded · ${s.files.length} ${s.files.length === 1 ? 'file' : 'files'}`} · {Math.round(s.chars / 100) / 10}k characters{s.truncated ? ' · trimmed to fit' : ''}
                   </div>
                 </div>
-                <button className="btn ghost sm" onClick={(e) => (e.stopPropagation(), void remove(s))} aria-label={`Remove ${s.name}`}><Icon name="trash" /></button>
+                {!s.builtIn && <button disabled={busy} className="btn ghost sm" onClick={(e) => (e.stopPropagation(), void remove(s))} aria-label={`Remove ${s.name}`}><Icon name="trash" /></button>}
               </div>
             ))}
             <div className="sk-how">
-              <span>Skills change the wording and style only. They can't change your LaTeX, citations or numbers.</span>
-              <span>Scripts inside a skill are never run; only its text is used.</span>
+              <span>Thesis Writing guides the outline and argument. Academic Humanizer edits the wording last. Check citations, formulas and figures before submitting.</span>
+              <span>Upload a Markdown or text file, a skill folder or a ZIP. The app reads text and never runs skill scripts.</span>
             </div>
           </section>
 
@@ -118,10 +119,9 @@ export default function SkillsScreen(): JSX.Element {
               <h3>{current ? current.name : 'Preview'}</h3>
               <span>What the writer sees</span>
             </div>
-            <pre>{preview || 'Loading…'}</pre>
+            <pre>{preview || (current ? 'Loading…' : 'No skill selected')}</pre>
           </section>
-        </div>
-      )}
+      </div>
     </Page>
   )
 }

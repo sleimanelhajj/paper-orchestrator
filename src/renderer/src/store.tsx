@@ -244,7 +244,7 @@ export function StoreProvider({ children }: { children: ReactNode }): JSX.Elemen
     started.current = true
     const off = window.api.onRunEvent((e) => dispatch({ t: 'event', e }))
     void (async () => {
-      const [settings, templates, skills] = await Promise.all([window.api.getSettings(), window.api.listTemplates(), window.api.listSkills()])
+      const [settings, templates, skills] = await Promise.all([window.api.getSettings(), window.api.listTemplates(), window.api.listSkills().catch(() => [])])
       dispatch({ t: 'settings', settings })
       dispatch({ t: 'templates', templates })
       dispatch({ t: 'skills', skills })

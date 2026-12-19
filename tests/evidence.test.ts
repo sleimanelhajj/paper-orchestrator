@@ -205,7 +205,7 @@ describe('folder context and guidance', () => {
     const history = Array.from({ length: 5 }, (_, i) => ({ question: 'q' + i, answer: 'a' + i }))
     const request = helpRequest('Next?', 'Library', history)
     expect(JSON.parse(request.prompt)).toEqual({ screen: 'Library', question: 'Next?', recent: history.slice(2) })
-    expect(request.system).toContain('Download and analyze open PDFs')
+    expect(request.system).toContain('Download and analyze open papers')
   })
 
   it('filters open metadata before fallback and sends no Scholar API key to OpenAlex', async () => {
@@ -226,5 +226,129 @@ describe('folder context and guidance', () => {
     const result = await searchPapers('book', { openAccessOnly: true, apiKey: 'x' })
     expect(result.papers).toMatchObject([{ title: 'Open', pdfUrls: ['https://example.org/open.pdf'] }])
     expect(result.papers).toHaveLength(1)
+  })
+})
+
+describe('review length and access recovery', () => {
+  it('sends the complete long prompt through screening, article analysis, synthesis and revision', async () => {
+    const topic = 'Compare the findings.\n'.repeat(800) + 'Final unique instruction 🗒'
+    const recent = vi.fn(async () => [{ ...web, doi: '10.1000/seed' }])
+    const follow = vi.fn(async () => ({
+      details: new Map(), references: [{ ...web, title: 'Earlier', doi: '10.1000/back' }],
+      newCitations: [{ ...web, title: 'Later', doi: '10.1000/forward' }], errors: []
+    }))
+    await runReview({ topic, thorough: true, maxSources: 10, researchCutoff: '2025-03', downloadPdfs: true },
+      { ...ctx, skills: [{ name: 'Sample', instructions: 'Polish the prose' }],
+        search: async () => ({ papers: [{ ...web, doi: '10.1000/seed' }] }), recent, follow })
+    expect(recent).toHaveBeenCalledWith('libraries', '2024-10-01', '2025-03-31', ctx.signal, false)
+    expect(follow).toHaveBeenCalledTimes(1)
+    const search = JSON.parse(await fs.readFile(join(dir, 'search.json'), 'utf8'))
+    expect(search.topic).toBe(topic)
+    expect(search.records.map((r: ScholarPaper) => r.title)).toEqual(['Readable Paper', 'Earlier', 'Later'])
+    expect(calls.filter(req => req.label === 'literature: filter results')).toHaveLength(2)
+    expect(calls.at(-1)?.label).toBe('Check source coverage and revise')
+    expect(calls.filter(c => c.system?.includes('Polish the prose')).map(c => c.label))
+      .toEqual(['Synthesize the literature', 'Check source coverage and revise'])
+    for (const call of calls) {
+      const data = JSON.parse(call.prompt)
+      expect(data.topic ?? data.question).toBe(topic)
+    }
+  })
+
+  it('overlaps independent searches but preserves query priority when results arrive out of order', async () => {
+    let active = 0
+    let peak = 0
+    const queries = ['first', 'second', 'third', 'fourth']
+    const llm = { ...ctx.llm, completeJSON: async <T>(req: LLMRequest) => {
+      if (req.label === 'literature: plan queries') return { queries } as T
+      return ctx.llm.completeJSON<T>(req)
+    } }
+    await runReview({ topic: 'Topic', maxSources: 20, researchCutoff: '2025-03' }, {
+      ...ctx, llm, search: async query => {
+        peak = Math.max(peak, ++active)
+        await new Promise(resolve => setTimeout(resolve, query === 'first' ? 15 : 1))
+        active--
+        return { papers: [{ ...web, title: query, doi: undefined }] }
+      }
+    })
+    expect(peak).toBe(3)
+    const search = JSON.parse(await fs.readFile(join(dir, 'search.json'), 'utf8'))
+    expect(search.records.map((p: ScholarPaper) => p.title)).toEqual(queries)
+  })
+
+  it('never substitutes an abstract when full text is required and tries ranked alternates', async () => {
+    const results = Array.from({ length: 11 }, (_, i) =>
+      ({ ...web, title: 'Source ' + i, pdfUrls: i === 10 ? web.pdfUrls : [], openAccess: i === 10 }))
+    const llm = { ...ctx.llm, completeJSON: async <T>(req: LLMRequest) => {
+      if (req.label === 'literature: filter results') return { selected: results.map((_, i) => i + 1) } as T
+      return ctx.llm.completeJSON<T>(req)
+    } }
+    await runReview({ topic: 'Example', fullTextOnly: true, maxSources: 10, researchCutoff: '2025-04', downloadPdfs: true },
+      { ...ctx, llm, search: async () => ({ papers: results }) })
+    expect(JSON.parse(await fs.readFile(join(dir, 'excluded.json'), 'utf8'))).toHaveLength(10)
+    const selected = JSON.parse(await fs.readFile(join(dir, 'sources.json'), 'utf8'))
+    expect(selected).toHaveLength(1)
+    expect(selected[0].paper.title).toBe('Source 10')
+    expect(selected[0].evidence.label).toBe('Full text')
+  })
+
+  it('reports an explicit error when a strict review has no usable full text', async () => {
+    await expect(runReview({ topic: 'Example', fullTextOnly: true, maxSources: 10, researchCutoff: '2025-04', downloadPdfs: true },
+      { ...ctx, search: async () => ({ papers: [{ ...web, pdfUrls: [] }] }) })).rejects.toThrow('No complete text')
+    expect(calls.some(req => req.label === 'Synthesize the literature')).toBe(false)
+  })
+
+  it('resolves advertised PDF links in relative or reversed-order HTML without accepting a mismatched DOI', async () => {
+    const { advertisedPdf, MAX_PDF } = await import('../src/engine/pdf')
+    const base = 'https://example.org/doi/a'
+    const html = '<html><head><meta content="10.5555/test" name="citation_doi"><meta content="../paper.pdf?a=1&amp;b=2" name="citation_pdf_url"></head></html>'
+    expect(advertisedPdf(html, base, '10.5555/test')).toBe('https://example.org/paper.pdf?a=1&b=2')
+    expect(() => advertisedPdf(html, base, '10.5555/mismatch')).toThrow(/mismatch/)
+    expect(() => advertisedPdf('<meta name="citation_pdf_url" content="file:///private.pdf">', base)).toThrow()
+    expect(advertisedPdf('<script>let s = "citation_pdf_url"</script><link type="application/pdf" href="/alternate" rel="alternate">', base)).toBe('https://example.org/alternate')
+    expect(advertisedPdf('<html>Login</html>', base)).toBeUndefined()
+    expect(MAX_PDF).toBeGreaterThan(37595758)
+  })
+
+  it('looks up the latest public PMC version and checks both the license flag and DOI', async () => {
+    const { pmcCopy } = await import('../src/engine/repositories')
+    const record = { ...web, pmcid: 'PMC1234', doi: '10.1111/x' }
+    const metadata = { pmcid: 'PMC1234', version: 3, doi: '10.1111/X', is_pmc_openaccess: true,
+      pdf_url: 's3://pmc-oa-opendata/PMC1234.3/PMC1234.3.pdf?md5=test',
+      text_url: 's3://pmc-oa-opendata/PMC1234.3/PMC1234.3.txt' }
+    const get = vi.fn(async (url: string) => ({ url: new URL(url), data: Buffer.from(url.includes('?list-type') ?
+      '<Prefix>PMC1234.1/</Prefix><Prefix>PMC1234.3/</Prefix>' : JSON.stringify(metadata)) }))
+    expect(await pmcCopy(record, ctx.signal, get)).toMatchObject({
+      pdf: 'https://pmc-oa-opendata.s3.amazonaws.com/PMC1234.3/PMC1234.3.pdf',
+      text: 'https://pmc-oa-opendata.s3.amazonaws.com/PMC1234.3/PMC1234.3.txt'
+    })
+    await expect(pmcCopy({ ...record, doi: '10.1111/wrong' }, ctx.signal, get)).rejects.toThrow('No matching')
+    metadata.is_pmc_openaccess = false
+    await expect(pmcCopy(record, ctx.signal, get)).rejects.toThrow('No matching')
+  })
+
+  it('matches alternate copies to exact identifiers, including Europe PMC when OpenAlex has no record', async () => {
+    const { findAccess, pmcId } = await import('../src/engine/scholar')
+    expect(pmcId('https://www.ncbi.nlm.nih.gov/pmc/articles/1234')).toBe('PMC1234')
+    expect(pmcId('PMC1234/../')).toBeUndefined()
+    vi.stubGlobal('fetch', vi.fn(async (input: string) => {
+      if (input.includes('openalex.org')) return Response.json({ results: [
+        { title: 'Open', doi: 'https://doi.org/10.1234/first', ids: { pmcid: 'PMC1000' }, open_access: { is_oa: true } },
+        { title: 'Other', doi: 'https://doi.org/10.1234/mismatch', ids: { pmcid: 'PMC0000' } }
+      ] })
+      return Response.json({ resultList: { result: [{ doi: '10.1234/SECOND', isOpenAccess: 'Y', pmcid: 'PMC2000' }] } })
+    }))
+    const info = await findAccess([{ ...web, doi: '10.1234/first' }, { ...web, doi: '10.1234/second' }], ctx.signal)
+    expect([...info.details.values()].map(p => p.pmcid)).toEqual(['PMC1000', 'PMC2000'])
+  })
+
+  it('records unsuccessful links and tries other locations before falling back', async () => {
+    const download = vi.fn(async (url: string) => {
+      if (url.includes('first')) throw new Error('HTTP 403')
+      return pdf()
+    })
+    const studies = await studyPapers([], [{ ...web, pdfUrls: ['https://first.example/1', 'https://second.example/2'] }],
+      true, { ...ctx, download })
+    expect(studies[0].evidence.attempts).toEqual(['first.example · HTTP 403', 'second.example · PDF saved'])
   })
 })

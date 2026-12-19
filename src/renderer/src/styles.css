@@ -446,6 +446,10 @@ textarea.input { height: auto; min-height: 86px; padding: 10px 12px; font: inher
 }
 
 /* Source controls and saved articles */
+.prompt-length { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+.prompt-length .link { font-size: 12.5px; }
+.review-depth .option-line { font-weight: 600; }
+.review-depth + .sources { border-bottom: 0; padding-bottom: 0; }
 .folder-input, .attach-row, .attached, .option-line { display: flex; align-items: center; gap: 9px; min-width: 0; }
 .folder-input .input { min-width: 60px; }
 .option-line { align-items: flex-start; font-weight: 500; font-size: 13.5px; cursor: pointer; }

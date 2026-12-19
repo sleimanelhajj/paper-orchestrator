@@ -22,10 +22,10 @@ export default function SourceControls({ value, onChange, limit = 20 }: {
       <h3>Paper sources</h3>
       <label className="option-line">
         <input type="checkbox" checked={!!value.downloadPdfs} onChange={e => onChange({ ...value, downloadPdfs: e.target.checked })} />
-        Download and analyze open PDFs
+        Download and analyze open papers
       </label>
       <p className="hint">{value.downloadPdfs
-        ? 'Saves copies in Library. Uses abstracts if a PDF is unavailable. Reading PDFs uses more of your AI plan.'
+        ? 'Saves open PDFs or repository text in Library. Reading articles uses additional AI calls.'
         : 'Web searches use abstracts only. Attached PDFs are still analyzed.'}</p>
       <label className="option-line">
         <input type="checkbox" checked={!!value.openAccessOnly} onChange={e => onChange({ ...value, openAccessOnly: e.target.checked })} />
@@ -33,7 +33,7 @@ export default function SourceControls({ value, onChange, limit = 20 }: {
       </label>
       <div className="attach-row">
         <button className="btn sm" type="button" onClick={() => void add()} disabled={files.length >= max}><Icon name="plus" />Add PDFs</button>
-        <span className="hint">{files.length ? files.length + ' attached' : 'Optional · up to 25 MB each'}</span>
+        <span className="hint">{files.length ? files.length + ' attached' : 'Optional · up to 75 MB each'}</span>
       </div>
       {files.map(file => <div key={file} className="attached">
         <Icon name="file" /><span title={file}>{file.split(/[\\/]/).pop()}</span>

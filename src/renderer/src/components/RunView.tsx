@@ -269,12 +269,12 @@ export default function RunView(): JSX.Element {
               <dl className="facts">
                 <dt>{review ? 'Scope' : 'Template'}</dt><dd>{run.meta.template}</dd>
                 <dt>Provider</dt><dd>{run.meta.provider === 'chatgpt' ? 'ChatGPT' : 'Claude'}</dd>
-                {!review && <><dt>Skills</dt>
+                <dt>Skills</dt>
                 <dd>
                   {run.meta.skills.length ? (
-                    <span className="skillrow">{run.meta.skills.map((n) => <span key={n} className="chip static" aria-pressed="true">{n}</span>)}</span>
+                    <span className="skillrow">{run.meta.skills.map((n, i) => <span key={i} className="chip static" aria-pressed="true">{n}</span>)}</span>
                   ) : 'None'}
-                </dd></>}
+                </dd>
                 <dt>Saves to</dt><dd>{run.meta.outputDir}</dd>
               </dl>
             </section>
