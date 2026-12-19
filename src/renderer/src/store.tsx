@@ -41,6 +41,8 @@ export interface StageState {
 }
 
 export interface RunState {
+  paused?: boolean
+  metrics?: import('../../shared/research').Metrics
   runId: string
   title: string
   startedAt: number
@@ -56,6 +58,7 @@ export interface RunState {
 }
 
 export interface RunMeta {
+  projectId?: string
   kind?: 'paper' | 'review'
   template: string
   provider: 'claude' | 'chatgpt'
@@ -63,7 +66,7 @@ export interface RunMeta {
   outputDir: string
 }
 
-export type Screen = 'home' | 'review' | 'help' | 'new' | 'runs' | 'library' | 'setup' | 'settings' | 'run' | 'skills'
+export type Screen = 'dashboard' | 'matrix' | 'gaps' | 'verify' | 'chat' | 'home' | 'review' | 'help' | 'new' | 'runs' | 'library' | 'setup' | 'settings' | 'run' | 'skills'
 
 export interface AppState {
   screen: Screen
@@ -143,7 +146,9 @@ function reduce(s: AppState, a: Action): AppState {
       }
       const prev = s.runs[e.runId] ?? newRunState(e.runId)
       let run: RunState = prev
-      if (e.type === 'stage') {
+      if (e.type === 'progress') {
+        run = { ...prev, metrics: e.metrics, paused: e.paused }
+      } else if (e.type === 'stage') {
         const old = prev.stages[e.stage]
         const now = Date.now()
         const changed = old?.status !== e.status
@@ -209,7 +214,7 @@ export function setupReady(tools: ToolCheck[] | null, provider?: string): boolea
 
 export function StoreProvider({ children }: { children: ReactNode }): JSX.Element {
   const [state, dispatch] = useReducer(reduce, {
-    screen: 'home',
+    screen: 'dashboard',
     currentRunId: null,
     runs: {},
     setupLog: [],

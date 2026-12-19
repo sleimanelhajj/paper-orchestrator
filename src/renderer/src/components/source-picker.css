@@ -1,0 +1,39 @@
+.source-picker {
+  width: min(640px, 90vw); max-height: 85vh; border: 1px solid var(--rule); border-radius: 15px;
+  background: var(--sheet); color: var(--ink); padding: 0; box-shadow: 0 18px 60px #07162933;
+}
+.source-picker[open] { display: flex; flex-direction: column; }
+.source-picker::backdrop { background: #06182c66; }
+.source-picker header, .source-picker footer { display: flex; gap: 10px; align-items: center; padding: 17px 22px; }
+.source-picker header { justify-content: space-between; }
+.source-picker header h2 { font-size: 18px; }
+.source-picker header p, .source-picker footer span { color: var(--ink-2); font-size: 13px; overflow-wrap: anywhere; }
+.source-find { margin: 0 22px 15px; position: relative; display: flex; align-items: center; }
+.source-find svg { color: var(--ink-2); position: absolute; left: 12px; pointer-events: none; }
+.source-find .input { padding-left: 36px; }
+.source-options { overflow: auto; min-height: 86px; max-height: 50vh; border-block: 1px solid var(--rule); }
+.source-options label { display: flex; align-items: flex-start; padding: 12px 22px; gap: 12px; font-size: 13.5px; cursor: pointer; }
+.source-options label + label { border-top: 1px solid var(--rule-soft); }
+.source-options label:hover, .source-options label:has(:checked) { background: var(--pencil-wash); }
+.source-options label:has(:disabled) { cursor: default; color: var(--ink-2); background: var(--sheet-2); }
+.source-options input { width: 16px; height: 16px; flex: none; margin: 3px 0 0; accent-color: var(--pencil-ink); cursor: inherit; }
+.source-options span { min-width: 0; }
+.source-options b { display: block; font-weight: 600; overflow-wrap: anywhere; }
+.source-options small { display: block; color: var(--ink-2); font-size: 12px; margin-top: 4px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.source-options > p, .source-options > .btn { margin: 16px 22px; }
+.source-picker footer { padding-block: 14px; }
+.source-picker footer span { margin-right: auto; }
+.index-button { display:flex; align-items:center; gap:10px; width:100%; padding:11px 12px; text-align:left; border:1px solid var(--rule); border-radius:9px; background:var(--sheet-2); color:var(--pencil-ink); cursor:pointer; margin:10px 0 12px; }
+.index-button:hover { background:var(--pencil-wash); border-color:var(--pencil); }
+.index-button span { flex:1; font-size:13px; color:var(--ink); font-weight:600; }
+.index-button small { display:block; font-weight:400; color:var(--ink-2); font-size:12px; margin-top:2px; }
+.index-options { overflow:auto; padding:12px 22px 16px; border-block:1px solid var(--rule); }
+.index-options fieldset { border:0; margin:15px 0 0; padding:0; }
+.index-options legend { padding:0; font-size:13px; font-weight:650; color:var(--ink); margin-bottom:5px; }
+.index-options fieldset>div { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:4px 8px; }
+.index-options label { display:flex; gap:8px; align-items:center; padding:6px 8px; font-size:13px; border-radius:6px; background:var(--sheet-2); cursor:pointer; }
+.index-options label:has(:checked) { background:var(--pencil-wash); }
+.index-options input { width:15px; height:15px; accent-color:var(--pencil); cursor:inherit; }
+.index-shortcuts { display:flex; gap:16px; font-size:13px; }
+.index-options p { font-size:12px; color:var(--ink-2); margin-top:12px; }
+@media (max-width:650px) { .index-options fieldset>div { grid-template-columns:repeat(2,minmax(0,1fr)); } }

@@ -2,8 +2,10 @@ import { promises as fs } from 'node:fs'
 import { basename, isAbsolute, join } from 'node:path'
 import { createHash } from 'node:crypto'
 import type { LibraryItem, RunSummary, SourceOptions } from '../shared/ipc'
+import { selectedIndexes } from '../shared/indexes'
 import { downloadPdf, extractPdf, readLocalPdf, type PdfText } from './pdf'
 import { findAccess, withAccess, type ScholarPaper } from './scholar'
+import { plosPdf, preprintCopy, readPreprint } from './preprint'
 import { pmcCopy, articleText, type OpenCopy } from './repositories'
 import { throwIfCancelled, type LLMClient, type Logger } from './types'
 import { mapLimit, writeJSON, writeText } from './util'
@@ -22,6 +24,7 @@ export interface Study {
   evidence: Evidence
 }
 export interface EvidenceContext {
+  cache?: import('./research-cache').ResearchCache
   runDir: string
   signal: AbortSignal
   log: Logger
@@ -41,7 +44,7 @@ export function checkSources(opts: SourceOptions): SourceOptions {
   if (!Array.isArray(localPdfs) || localPdfs.length > 20 || localPdfs.some(f =>
     typeof f !== 'string' || !isAbsolute(f) || !/\.pdf$/i.test(f))) throw new Error('Choose up to 20 PDF files.')
   if (typeof downloadPdfs !== 'boolean' || typeof openAccessOnly !== 'boolean') throw new Error('Check the source options.')
-  return { localPdfs: [...new Set(localPdfs)], downloadPdfs, openAccessOnly }
+  return { localPdfs: [...new Set(localPdfs)], downloadPdfs, openAccessOnly, indexes: selectedIndexes(opts.indexes) }
 }
 
 export function pdfFileTitle(title: string): string {
@@ -83,17 +86,19 @@ export async function importPdfs(files: string[], ctx: EvidenceContext): Promise
     throwIfCancelled(ctx.signal)
     ctx.log.info('Reading attached paper ' + basename(file))
     try {
+      await ctx.log.checkpoint?.()
       const data = await readLocalPdf(file, ctx.signal)
       const digest = createHash('sha256').update(data).digest('hex')
       if (seen.has(digest)) continue
       seen.add(digest)
-      const text = await extractPdf(data, ctx.signal)
+      const text = ctx.cache ? await ctx.cache.extract(data, ctx.signal) : await extractPdf(data, ctx.signal)
+      const known = ctx.cache?.attached(file, digest)
       const title = text.title && !/^(?:untitled|Microsoft Word)/i.test(text.title) ? text.title : basename(file).slice(0, -4)
-      const paper: ScholarPaper = {
+      const paper: ScholarPaper = known ? { ...known, source: 'local' } : {
         source: 'local', title, authors: text.author ? [text.author] : [], venue: 'User-provided PDF',
         year: null, citationCount: 0, abstract: ''
       }
-      docs.push({ paper, text, file: await savePdf(ctx.runDir, data, title) })
+      docs.push({ paper, text, file: await savePdf(ctx.runDir, data, paper.title) })
     } catch (e) {
       throwIfCancelled(ctx.signal)
       throw new Error('Could not read ' + basename(file) + '. ' + (e as Error).message)
@@ -162,10 +167,22 @@ export async function retrieve(paper: ScholarPaper, ctx: Pick<EvidenceContext,'r
     try { repository = await pmcCopy(paper, signal) }
     catch (e) { throwIfCancelled(signal); attempts.push('PubMed Central · ' + failure(e)) }
   }
+  let preprint: Awaited<ReturnType<typeof preprintCopy>>
+  if (!ctx.download) {
+    try { preprint = await preprintCopy(paper, signal) }
+    catch (e) { throwIfCancelled(signal); attempts.push('Preprint lookup · ' + failure(e)) }
+  }
+  const saveText = async (body: string, name: string): Promise<Retrieval> => {
+    throwIfCancelled(signal)
+    const file = await saveArticle(ctx.runDir, Buffer.from(body), paper.title, '.txt')
+    const text = { pages: [body.slice(0, 220000)], title: paper.title, author: '', total: 1, clipped: body.length > 220000 }
+    attempts.push(name + ' · Article text saved')
+    return { document: { paper, text, file }, attempts }
+  }
   const direct = (paper.pdfUrls ?? []).filter(link => !/^https:\/\/(?:dx\.)?doi\.org\//i.test(link))
   const doi = paper.doi && paper.openAccess ? 'https://doi.org/' + paper.doi : undefined
   // Use the official cloud article service instead of the interactive PMC website.
-  for (const url of [repository.pdf, ...direct, ...(paper.pdfUrls ?? []), ...(paper.landingUrls ?? []), doi]) {
+  for (const url of [preprint?.pdf, plosPdf(paper.doi), repository.pdf, ...direct, ...(paper.pdfUrls ?? []), ...(paper.landingUrls ?? []), doi]) {
     throwIfCancelled(signal)
     if (!url || tried.has(url) || tried.size >= 7 || /^https:\/\/(?:pmc|www)\.ncbi\.nlm\.nih\.gov\//i.test(url)) continue
     tried.add(url)
@@ -174,11 +191,19 @@ export async function retrieve(paper: ScholarPaper, ctx: Pick<EvidenceContext,'r
     let host = 'Source'
     try {
       host = new URL(url).hostname
-      data = await download(url, signal, paper.doi)
+      // Prefer a versioned PDF, then use verified article XML before retrying landing pages.
+      const transfer = preprint?.pdf === url ? AbortSignal.any([signal, AbortSignal.timeout(45000)]) : signal
+      data = await download(url, transfer, paper.doi)
       text = await extractPdf(data, signal)
     } catch (e) {
       throwIfCancelled(signal)
       attempts.push(host + ' · ' + failure(e))
+      if (preprint?.pdf === url && paper.doi) {
+        let body = ''
+        try { body = await readPreprint(preprint.xml, paper.doi, signal) }
+        catch (e) { throwIfCancelled(signal); attempts.push(preprint.archive + ' text · ' + failure(e)) }
+        if (body) return saveText(body, preprint.archive)
+      }
       continue
     }
     throwIfCancelled(signal)
@@ -190,12 +215,7 @@ export async function retrieve(paper: ScholarPaper, ctx: Pick<EvidenceContext,'r
     let body = ''
     try { body = await articleText(repository.text, signal) }
     catch (e) { throwIfCancelled(signal); attempts.push('PMC text · ' + failure(e)) }
-    if (body) {
-      const file = await saveArticle(ctx.runDir, Buffer.from(body), paper.title, '.txt')
-      const text = { pages: [body.slice(0, 220000)], title: paper.title, author: '', total: 1, clipped: body.length > 220000 }
-      attempts.push('PubMed Central · Article text saved')
-      return { document: { paper, text, file }, attempts }
-    }
+    if (body) return saveText(body, 'PubMed Central')
   }
   if (!attempts.length) attempts.push('No open link indexed')
   return { attempts }
@@ -213,18 +233,29 @@ export async function studyPapers(local: Document[], online: ScholarPaper[], dow
   const count = local.length + online.length
   let done = 0
   if (download && online.length) log.stage(stage, 'running', 'Checking open repositories for ' + online.length + ' sources')
+  await log.checkpoint?.()
   const enriched = download && !ctx.download ? await resolveCopies(online, signal, log) : online
   const items = [...local.map(doc => ({ doc, paper: doc.paper })), ...enriched.map(paper => ({ doc: undefined, paper }))]
   const studies = await mapLimit(items, 3, async ({ doc, paper }): Promise<Study> => {
     throwIfCancelled(signal)
     if (doc || download) log.stage(stage, 'running', 'Reading sources · ' + done + '/' + count)
-    const { document, attempts } = doc ? { document: doc, attempts: ['Attached PDF'] } : download ?
-      await retrieve(paper, ctx) : { document: undefined, attempts: ['PDF downloads off'] }
+    await log.checkpoint?.()
+    const stored = !doc && download ? await ctx.cache?.existing(paper, signal) : undefined
+    const { document, attempts } = doc ? { document: doc, attempts: ['Attached PDF'] } : stored ?
+      { document: { paper, file: await savePdf(ctx.runDir, stored.data, paper.title), text: stored.text }, attempts: ['Reused project PDF'] } :
+      download ? await retrieve(paper, ctx) : { document: undefined, attempts: ['PDF downloads off'] }
+    if (document && !doc && !stored) log.count?.('downloaded')
+    await log.checkpoint?.()
     throwIfCancelled(signal)
     for (const attempt of attempts) log.info(paper.title.slice(0, 65) + ' · ' + attempt)
-    const evidence: Evidence = document ? await analyze(document, ctx) : {
-      label: 'Abstract only', reason: attempts.slice(0, 3).join(' / ')
-    }
+    let evidence: Evidence
+    if (document) {
+      const read = () => analyze(document, ctx)
+      const result = ctx.cache ? await ctx.cache.notes(document, ctx.question, read) : { evidence: await read(), reused: false }
+      evidence = result.evidence
+      log.count?.(result.reused ? 'reused' : 'analyzed')
+      if (result.reused) log.info('Reused reading notes · ' + paper.title.slice(0, 100))
+    } else evidence = { label: 'Abstract only', reason: attempts.slice(0, 3).join(' / ') }
     evidence.attempts = attempts
     done++
     if (document || paper.abstract.trim()) log.info(evidence.label + ' · ' + paper.title.slice(0, 140))
@@ -232,6 +263,7 @@ export async function studyPapers(local: Document[], online: ScholarPaper[], dow
   })
   throwIfCancelled(signal)
   const usable = studies.filter(s => s.evidence.file || s.paper.abstract.trim())
+  if (usable.length !== studies.length) log.count?.('excluded', studies.length - usable.length)
   if (usable.length !== studies.length) log.warn('Skipped ' + (studies.length - usable.length) + ' sources with no readable PDF or abstract.')
   return usable
 }
@@ -251,7 +283,7 @@ export function shortNotes(e: Evidence, limit = 2800): string | undefined {
 
 export async function saveEvidence(dir: string, studies: Study[], keys: string[]): Promise<void> {
   const entries = studies.map(({ paper, evidence }, i) => ({
-    title: paper.title, key: keys[i], origin: paper.source === 'local' ? 'local' : 'web', ...evidence
+    paper, title: paper.title, key: keys[i], origin: paper.source === 'local' ? 'local' : 'web', ...evidence
   }))
   const lines = entries.map(item => { // One entry per selected source
     const head = item.key + ' · ' + item.title + '\n' + evidenceSummary(item)

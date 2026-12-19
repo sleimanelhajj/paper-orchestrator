@@ -69,7 +69,12 @@ describe('standalone narrative review', () => {
     expect(await read('references.bib')).toContain(sources[0].key)
     expect(JSON.parse(await read('search.json')).records).toHaveLength(2)
     expect(await read('search.json')).not.toContain(ctx.apiKey)
-    expect(await fs.readdir(dir)).toHaveLength(7)
+    expect((await fs.readdir(dir)).sort()).toEqual([
+      'claims.json', 'evidence.json', 'evidence.txt', 'references.bib', 'review.html', 'review.md', 'search.json', 'sources.json'
+    ])
+    expect(JSON.parse(await read('claims.json'))).toEqual([
+      { heading: 'Findings', paragraphs: [{ text: 'A <b>structured</b> comparison', sources: [1] }] }
+    ])
     expect(await read('evidence.txt')).toContain('Abstract only')
     expect(ctx.log.stage).toHaveBeenCalledWith('finalize', 'done', expect.any(String))
   })

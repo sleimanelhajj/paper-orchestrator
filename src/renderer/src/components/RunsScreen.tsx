@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { RunSummary } from '../../../shared/ipc'
+import { DEFAULT_PROJECT } from '../../../shared/research'
+import { useResearch } from '../research'
 import { useStore } from '../store'
 import { CheckMark, Icon, Page, SkipMark, StrikeMark, WorkingDots } from './ui'
 
@@ -7,12 +9,13 @@ const LABEL: Record<RunSummary['status'], string> = { running: 'Running', done: 
 
 export default function RunsScreen(): JSX.Element {
   const { state, dispatch } = useStore()
+  const { project } = useResearch()
   const [runs, setRuns] = useState<RunSummary[] | null>(null)
   const liveKey = Object.values(state.runs).map((r) => r.runId + (r.done ? 'd' : 'r')).join(',')
 
   useEffect(() => {
-    void window.api.listRuns().then((r) => setRuns([...r].sort((a, b) => b.startedAt - a.startedAt)))
-  }, [liveKey])
+    void window.api.listRuns().then((r) => setRuns(r.filter(item => (item.projectId ?? DEFAULT_PROJECT) === project.id).sort((a, b) => b.startedAt - a.startedAt)))
+  }, [liveKey, project.id])
 
   const stop = (runId: string): void => {
     if (!window.confirm('Stop this run? Completed files will stay in the run folder.')) return
@@ -23,7 +26,7 @@ export default function RunsScreen(): JSX.Element {
   return (
     <Page
       title="Runs"
-      lead="Papers and literature reviews, newest first."
+      lead={'Papers and literature reviews in ' + project.name + ', newest first.'}
       actions={<button className="btn primary" onClick={() => dispatch({ t: 'screen', screen: 'new' })}><Icon name="plus" />New paper</button>}
     >
       {runs === null && <section className="card card-pad muted">Loading…</section>}

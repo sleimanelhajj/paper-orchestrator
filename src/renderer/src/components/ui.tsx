@@ -1,4 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { PROVIDERS, available, providerStatus } from '../../../shared/providers'
+import { useStore } from '../store'
 import type { ProviderId, Role } from '../../../shared/ipc'
 
 /* ---------- page scaffolding ---------- */
@@ -39,16 +41,14 @@ export function Switch({ checked, onChange, label, hideLabel }: { checked: boole
 }
 
 export function ProviderPicker({ value, onChange }: { value: ProviderId; onChange: (v: ProviderId) => void }): JSX.Element {
-  const opts: { v: ProviderId; label: string; sub: string }[] = [
-    { v: 'claude', label: 'Claude', sub: 'Your Claude plan, via Claude Code' },
-    { v: 'chatgpt', label: 'ChatGPT', sub: 'Your ChatGPT plan, via Codex' }
-  ]
+  const { state: { tools } } = useStore()
   return (
     <div className="provider" role="radiogroup" aria-label="Write with">
-      {opts.map((o) => (
-        <button key={o.v} type="button" role="radio" aria-checked={value === o.v} onClick={() => onChange(o.v)}>
-          <b>{o.label}</b>
-          <small>{o.sub}</small>
+      {PROVIDERS.map(({ id, name }) => (
+        <button key={id} type="button" role="radio" aria-checked={value === id && available(tools, id)}
+          disabled={!available(tools, id)} onClick={() => onChange(id)}>
+          <b>{name}</b>
+          <small>{providerStatus(tools, id)}</small>
         </button>
       ))}
     </div>
@@ -244,9 +244,9 @@ export function ThemeSwitch(): JSX.Element {
   return (
     <div className="theme" role="radiogroup" aria-label="Theme">
       {opts.map((o) => (
-        <button key={o.v} type="button" role="radio" aria-checked={pref === o.v} onClick={() => setPref(o.v)} title={o.v === 'system' ? 'Follow Windows' : o.label}>
+        <button key={o.v} type="button" role="radio" aria-label={o.label} aria-checked={pref === o.v} onClick={() => setPref(o.v)} title={o.v === 'system' ? 'Follow Windows' : o.label}>
           <Icon name={o.icon} />
-          {o.label}
+          <span>{o.label}</span>
         </button>
       ))}
     </div>

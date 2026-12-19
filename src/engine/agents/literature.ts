@@ -3,10 +3,10 @@
  * (HybridLiteratureAgent, Copyright 2026 Google LLC, Apache-2.0).
  *
  * Upstream: Gemini + Google Search proposes candidate titles, each is then looked up on Semantic Scholar.
- * Here: the model plans keyword queries, REAL results come from Semantic Scholar (OpenAlex fallback),
- * and the model only selects among results that exist. Citations can therefore never be invented.
+ * The model plans keyword queries and selects among records returned by the chosen indexes.
  */
 import path from 'path'
+import { interleave, keywordQuery, searchIndex, targets } from '../indexes'
 import { withSkills } from '../skills'
 import { importPdfs, saveEvidence, shortNotes, studyPapers, type EvidenceContext } from '../evidence'
 import type { RunContext } from '../types'
@@ -16,7 +16,7 @@ import {
   buildBibtex,
   generateCitationKey,
   normalizeTitle,
-  searchPapers,
+  withAccess,
   uniqueKeys,
   type ScholarPaper
 } from '../scholar'
@@ -156,13 +156,25 @@ function describeCandidates(cands: ScholarPaper[]): string {
 }
 
 function dedupe(papers: ScholarPaper[]): ScholarPaper[] {
-  const seen = new Set<string>()
+  const seen = new Map<string, ScholarPaper>()
   const out: ScholarPaper[] = []
   for (const p of papers) {
-    const k = normalizeTitle(p.title)
-    if (!k || seen.has(k)) continue
-    seen.add(k)
-    out.push(p)
+    const title = normalizeTitle(p.title)
+    const doi = p.doi?.trim().toLowerCase()
+    if (!title) continue
+    const existing = (doi && seen.get(doi)) || seen.get(title)
+    if (existing) {
+      if (doi && existing.doi && existing.doi.toLowerCase() !== doi) continue
+      Object.assign(existing, withAccess(existing, p))
+      existing.doi ||= p.doi
+      if (existing.abstract.length < p.abstract.length) existing.abstract = p.abstract
+      if (doi) seen.set(doi, existing)
+      continue
+    }
+    const copy = { ...p }
+    seen.set(title, copy)
+    if (doi) seen.set(doi, copy)
+    out.push(copy)
   }
   return out
 }
@@ -196,12 +208,26 @@ export function sanitizeCitations(latex: string, validKeys: Set<string>): { late
   return { latex: out, removed }
 }
 
-async function runTask(ctx: RunContext, task: SearchTask, problem: string, cutoff: string): Promise<{ selected: Selected[]; error?: string }> {
+async function runTask(ctx: RunContext, task: SearchTask, problem: string, cutoff: string,
+  track: (papers: ScholarPaper[]) => void, nextTerm: () => number): Promise<{ selected: Selected[]; error?: string }> {
   const { llm, settings, signal } = ctx
-  const search = (query: string, limit: number) =>
-    searchPapers(query, { limit, apiKey: settings.semanticScholarApiKey, cutoff, signal,
-      openAccessOnly: settings.sources?.openAccessOnly, quickFallback: !settings.semanticScholarApiKey })
-  const eligible = (p: ScholarPaper): boolean => !!p.abstract.trim() || (!!settings.sources?.downloadPdfs && !!p.pdfUrls?.length)
+  const search = async (query: string, limit: number) => {
+    await ctx.log.checkpoint?.()
+    throwIfCancelled(signal)
+    if (!keywordQuery(query)) return { papers: [], error: 'Skipped unsuitable search terms.' }
+    const ids = targets(settings.sources?.indexes, nextTerm(), false)
+    const batches = await mapLimit(ids, 7, async id => {
+      await ctx.log.checkpoint?.()
+      const result = await searchIndex(id, query, { limit, cutoff, signal, openAccessOnly: settings.sources?.openAccessOnly },
+        settings.semanticScholarApiKey)
+      ctx.log.count?.('searches')
+      ctx.log.info(result.name + ' · ' + query + ' · ' + (result.error || result.papers.length + ' results'))
+      return result
+    })
+    const papers = dedupe(interleave(batches.map(r => r.papers))).filter(eligible)
+    return { papers: papers.slice(0, Math.max(limit, ids.length)), error: papers.length ? undefined : batches.find(b => b.error)?.error }
+  }
+  const eligible = (p: ScholarPaper): boolean => !!p.abstract.trim() || (!!settings.sources?.downloadPdfs && !!(p.pdfUrls?.length || p.pmcid || p.openAccess || p.landingUrls?.length))
   let error: string | undefined
 
   if (task.searchType === 'targeted') {
@@ -226,6 +252,7 @@ async function runTask(ctx: RunContext, task: SearchTask, problem: string, cutof
       }
     }
     if (!cands.length) return { selected: [], error }
+    track(cands)
     const sel = await llm
       .completeJSON<Json>({
         role: 'researcher',
@@ -260,6 +287,7 @@ async function runTask(ctx: RunContext, task: SearchTask, problem: string, cutof
     .filter(eligible)
     .slice(0, 40)
   if (!cands.length) return { selected: [], error }
+  track(cands)
   throwIfCancelled(signal)
   let selected: Selected[] = await llm
     .completeJSON<Json>({
@@ -313,11 +341,19 @@ export async function runLiteratureAgent(ctx: RunContext): Promise<void> {
     return true
   })
 
+  let term = 0
+  const screened = new Set<string>()
+  const track = (papers: ScholarPaper[]): void => {
+    const before = screened.size
+    for (const paper of papers) screened.add(normalizeTitle(paper.title))
+    log.count?.('screened', screened.size - before)
+  }
   const results = await mapLimit(unique, Math.max(1, settings.concurrency), async (task) => {
+    await log.checkpoint?.()
     throwIfCancelled(signal)
     let r: { selected: Selected[]; error?: string }
     try {
-      r = await runTask(ctx, task, problem, cutoff)
+      r = await runTask(ctx, task, problem, cutoff, track, () => term++)
     } catch (e) {
       throwIfCancelled(signal)
       r = { selected: [], error: (e as Error).message }
@@ -344,8 +380,8 @@ export async function runLiteratureAgent(ctx: RunContext): Promise<void> {
   const byTitle = new Map<string, PaperData>()
   for (const [i, { paper }] of local.entries()) {
     const record: PaperData = {
-      citation_key: 'AttachedPDF' + (i + 1), title: paper.title, authors: paper.authors, year: null, venue: paper.venue,
-      abstract: '', citation_count: 0, found_in_section: 'Introduction', reason: 'User-provided reference. Cite only if relevant.',
+      citation_key: 'AttachedPDF' + (i + 1), title: paper.title, authors: paper.authors, year: paper.year, venue: paper.venue,
+      abstract: paper.abstract, citation_count: 0, found_in_section: 'Introduction', reason: 'User-provided reference. Cite only if relevant.',
       source: paper, sections: new Set(['Introduction'])
     }
     registry.set('local:' + i, record)
@@ -366,7 +402,7 @@ export async function runLiteratureAgent(ctx: RunContext): Promise<void> {
         citation_key: generateCitationKey(paper.authors, paper.year, paper.title),
         title: paper.title,
         authors: paper.authors,
-        venue: paper.venue || 'arXiv',
+        venue: paper.venue,
         year: paper.year,
         abstract,
         citation_count: paper.citationCount,
@@ -382,6 +418,7 @@ export async function runLiteratureAgent(ctx: RunContext): Promise<void> {
     }
   }
   const candidates = [...registry.values()]
+  log.count?.('excluded', screened.size - (candidates.length - local.length))
   const bySource = new Map(candidates.slice(local.length).map(item => [item.title, item]))
   const studies = await studyPapers(local, candidates.slice(local.length).map(p => p.source), !!settings.sources?.downloadPdfs, reader)
   const papers = studies.map(({ paper }, i) => i < local.length ? candidates[i] : bySource.get(paper.title)!)

@@ -1,4 +1,7 @@
-import { useEffect, useState } from 'react'
+import { available, chooseProvider } from '../../../shared/providers'
+import { useState } from 'react'
+import { useProjectField } from '../project-draft'
+import { useResearch } from '../research'
 import VenuePicker from './VenuePicker'
 import SkillPicker, { useSkillSelection } from './SkillPicker'
 import SourceControls from './SourceControls'
@@ -22,32 +25,29 @@ function pick(files: string[], keys: string[], exts: string[], exclude?: string)
 
 export default function NewPaper(): JSX.Element {
   const { state, dispatch } = useStore()
+  const { project } = useResearch()
   const settings = state.settings
-  const [title, setTitle] = useState('')
-  const [dir, setDir] = useState('')
-  const [files, setFiles] = useState<string[]>([])
-  const [generate, setGenerate] = useState(false)
-  const [sources, setSources] = useState<SourceOptions>({ downloadPdfs: true })
-  const [idea, setIdea] = useState('')
-  const [log, setLog] = useState('')
-  const [template, setTemplate] = useState('')
-  const [provider, setProvider] = useState<ProviderId | ''>('')
-  const [outDir, setOutDir] = useState('')
-  const [plots, setPlots] = useState<boolean | null>(null)
-  const [cutoff, setCutoff] = useState(curMonth())
+  const [title, setTitle] = useProjectField('paper.title', '')
+  const [dir, setDir] = useProjectField('paper.dir', '')
+  const [files, setFiles] = useProjectField<string[]>('paper.files', [])
+  const [generate, setGenerate] = useProjectField('paper.generate', false)
+  const [sources, setSources] = useProjectField<SourceOptions>('paper.sources', { downloadPdfs: true })
+  const [idea, setIdea] = useProjectField('paper.idea', '')
+  const [log, setLog] = useProjectField('paper.log', '')
+  const [template, setTemplate] = useProjectField('paper.template', '')
+  const [provider, setProvider] = useProjectField<ProviderId | ''>('paper.provider', '')
+  const [outDir, setOutDir] = useProjectField('paper.outDir', '')
+  const [plots, setPlots] = useProjectField<boolean | null>('paper.plots', null)
+  const [cutoff, setCutoff] = useProjectField('paper.cutoff', curMonth())
   const selection = useSkillSelection()
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
 
-  const prov: ProviderId = provider || settings?.provider || 'claude'
+  const prov = chooseProvider(state.tools, provider || settings?.provider)
   const out = outDir || settings?.outputDir || ''
   const usePlots = plots ?? settings?.usePlotting ?? true
   const selected = state.templates.find(t => t.id === (template || 'cvpr2025')) ?? state.templates[0]
   const tpl = selected?.id ?? ''
-
-  useEffect(() => {
-    if (!provider && settings) setProvider(settings.provider)
-  }, [settings, provider])
 
   const chooseFolder = async (): Promise<void> => {
     const p = await window.api.pickFolder('Choose the folder with your research materials')
@@ -68,13 +68,15 @@ export default function NewPaper(): JSX.Element {
   const providerOk = setupReady(state.tools, prov)
   const missing = [!title.trim() && 'a title', !dir && 'a materials folder', dir && !generate && !idea && 'an idea file', dir && !generate && !log && 'an experimental log'].filter(Boolean) as string[]
   const active = Object.values(state.runs).some(run => !run.done)
-  const canStart = !active && missing.length === 0 && !!tpl && !!out && /^\d{4}-\d{2}$/.test(cutoff) && !busy
+  const canStart = available(state.tools, prov) && !active && missing.length === 0 && !!tpl && !!out && /^\d{4}-\d{2}$/.test(cutoff) && !busy
 
   const start = async (): Promise<void> => {
+    if (!canStart) return
     setBusy(true)
     setErr('')
     try {
       const runId = await window.api.startRun({
+        projectId: project.id,
         title: title.trim(),
         materialsDir: dir,
         generateMaterials: generate,
@@ -93,6 +95,7 @@ export default function NewPaper(): JSX.Element {
         runId,
         title: title.trim(),
         meta: {
+          projectId: project.id,
           template: state.templates.find((t) => t.id === tpl)?.name ?? tpl,
           provider: prov,
           skills: selection.names,

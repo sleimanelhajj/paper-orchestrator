@@ -19,6 +19,7 @@ export interface LLMCallEvent {
 }
 
 export interface CreateLLMOptions {
+  checkpoint?(): Promise<void>
   provider: ProviderId
   models: RoleModels
   signal: AbortSignal
@@ -60,6 +61,7 @@ export function createLLMClient(opts: CreateLLMOptions): LLMClient {
   const cliName = opts.provider === 'claude' ? 'claude' : 'codex'
 
   async function once(req: LLMRequest, model: string): Promise<string> {
+    await opts.checkpoint?.()
     const cliPath = opts.cliPaths?.[cliName] || cliName
     const effort = opts.provider === 'chatgpt' ? CODEX_EFFORT[req.role] : undefined
     const call: CliCall = { cliPath, model, effort, workDir: opts.workDir, signal: opts.signal, timeoutMs: retryConfig.timeoutMs }
@@ -91,6 +93,7 @@ export function createLLMClient(opts: CreateLLMOptions): LLMClient {
         if (opts.signal.aborted) throw new Error('aborted')
         try {
           const out = await once(req, model)
+          await opts.checkpoint?.()
           ended = true
           opts.onCall?.({ label, role: req.role, model: model || 'default', phase: 'end', ms: Date.now() - t0 })
           return out

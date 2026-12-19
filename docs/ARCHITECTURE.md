@@ -15,6 +15,8 @@ The user switches provider per run (and sets a default in Settings).
 
 ## Writing skills
 
+The [user guide](USER_GUIDE.md) describes how to select and preview instructions.
+
 The engine combines two built-in text adaptations with imported skills, preserving the saved switches in `skills.json`. Only Thesis Writing enters the outline prompt. During manuscript writing, revision and standalone review synthesis, uploaded guidance sits between the structure and prose skills. No separate AI calls are required. Lookup, source screening and evidence extraction do not receive writing skills.
 
 ## Multi-agent model routing
@@ -86,6 +88,7 @@ source independently:
 - `engine/context.ts` selects bounded excerpts and records a manifest. `draftMaterials` writes only the two generated inputs in the new run.
 - `engine/scholar.ts` retains open-access metadata from [Semantic Scholar](https://api.semanticscholar.org/api-docs/graph) and [OpenAlex](https://help.openalex.org/data/works/open-access/). `engine/pdf.ts` checks HTTPS destinations and redirect addresses and caps response sizes. The PDF worker uses [unpdf](https://github.com/unjs/unpdf) to extract text in a short-lived worker thread.
 - `engine/evidence.ts` groups pages into bounded requests to the researcher, stores copies by title and writes the per-run evidence index. The review renderer and full-paper writer receive evidence notes. The Library view rebuilds its list from the indexes of known runs.
+- `shared/indexes.ts` defines the source picker and validates selections for both workflows. `engine/indexes` sends keyword queries to the selected services. It rotates specialist requests, keeps credentials restricted to Semantic Scholar, and records provenance on merged papers. The three preprint options use Europe PMC publisher filters. `engine/preprint.ts` resolves [bioRxiv and medRxiv metadata](https://api.biorxiv.org/) and checks deposited identifiers before using article XML.
 - `engine/agents/discovery.ts` interleaves search batches and deduplicates results. Thorough mode uses [OpenAlex date filters and citation queries](https://help.openalex.org/how-to/api-recipes/). `engine/repositories.ts` checks the article identifier and availability of the latest version in the [PMC Cloud Service](https://pmc.ncbi.nlm.nih.gov/tools/pmcaws/). Only open or author manuscript copies qualify. It can return text if a PDF is unavailable.
 - The floating help assistant shares the offline guide with the Help Center. It passes the screen name and a limited conversation history to the quick model, independently of research jobs.
 

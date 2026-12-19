@@ -1,6 +1,6 @@
-# Paper Orchestrator: User Guide
+# Paper Orchestrator user guide
 
-**Welcome** opens at launch. Use **Literature review** when you have a question. Choose **New paper** when you have research notes and results. You can visit **Help Center** during setup without losing your form entries in this session.
+Start on **Dashboard**. Choose **Literature review** to explore a question, **Library** to work with saved papers or **New paper** to write from your own results. Collapse the sidebar to make room for your work. Expand it to see the section labels.
 
 ## 1. Install
 
@@ -12,11 +12,37 @@
 
 Open the **Setup** screen. Each item shows a green check when ready.
 
-- **Claude**: needs the Claude Code tool signed in to your Claude account. Follow the on-screen steps if it shows "missing" or "not signed in".
-- **ChatGPT**: needs the Codex tool signed in with "Sign in with ChatGPT".
+- For **Claude**, sign in to Claude Code with your Claude account.
+- For **ChatGPT**, sign in to Codex using **Sign in with ChatGPT**.
 - You only need **one** of these. Set up both if you want to switch.
 - **LaTeX** is required for full papers. The install button downloads Tectonic. Reviews and help work without it.
-- **Python with matplotlib** (optional): lets the app draw plots from your results.
+- Install **Python with matplotlib** if you want the app to draw plots from your results.
+
+### Organize your project
+
+Select the project name in the top bar. Choose **New project** to start another collection or use the pencil button to edit **Project notes**. Keep your question, scope and key decisions together. Your provider receives these notes when you ask about papers or run an evidence analysis. Keep private material out of them.
+
+Each project keeps its own draft inputs until the app closes. Press **Ctrl+K** to find a tool or paper within your project. Use **Ctrl+Backslash** to collapse or expand the sidebar.
+
+1. In **Library**, choose **Import PDFs** to add up to 40 readable PDFs at a time. Papers from completed runs also appear here. The library keeps local copies of available articles separately from the original output folders.
+2. Search the grid by title, author, DOI or run. Use the access filters, sort control and stars to narrow the results. At the bottom, switch pages or choose 6, 12 or 24 papers per page.
+3. Click a title to inspect its abstract and available reading notes. In **Needs full text**, use **Retry download** for a web record or **Attach PDF** to supply a copy you can share. Confirm that the title and DOI match. A recovered article does not change an existing review. Run a new review to use it.
+4. Select papers and choose **Add to project** to make them available in another project. The original project keeps its copies. In **Literature review** or **New paper**, use **From library** to attach saved PDFs. The reader can reuse extracted text and saved analysis for the same question, document and researcher model.
+
+### Work with evidence
+
+Select up to 40 papers in **Library** and choose the action that fits your question. You can change the selection inside each tool.
+
+| Goal | Steps |
+|---|---|
+| Ask a question | Choose **Ask papers**, enter a question and press **Ask papers**. Keep the same selection to continue a discussion. |
+| Compare papers | Choose **Compare**, optionally narrow the focus, then select **Build matrix**. Use **Copy table** to paste the methods, datasets, findings, limitations and evidence into a spreadsheet. |
+| Explore research gaps | Choose **Find gaps**, set an optional focus and press **Find gaps**. Check proposed gaps against a wider literature search before claiming novelty. |
+| Inspect a citation | Open **Citation check** from the sidebar. Choose a review and click a claim to load its cited papers. Alternatively, enter your own claim and select papers. Choose **Inspect passages offline** to read locally ranked excerpts. Use **Check claim** for an AI assessment. |
+
+**Inspect passages offline** finds passages by shared terms. Page labels refer to positions in the PDF. Abstracts and unpaginated text are labeled separately. Check the original paper to decide whether the evidence supports the argument. An exact quotation confirms the wording only.
+
+AI analysis uses selected excerpts and may miss material on other pages. Your provider receives the question, selected excerpts and project notes. Chat can also include the last two exchanges for the same selection. Use **History** in each tool to reopen saved results. Use **Stop** to cancel an active analysis.
 
 ### Choose writing skills
 
@@ -34,17 +60,32 @@ On **New paper** or **Literature review**, click a skill name to change it for t
 4. Follow the search plan, search results, synthesis and report stages. Keep the app open. **Stop run** preserves files already written.
 5. In **Runs**, select **Open review**. Click a citation number to jump to its reference. A title opens the DOI or arXiv page when available, or a title search. Print from the browser to save a PDF.
 
-The researcher searches Semantic Scholar and OpenAlex. Search records need a date and either an abstract or an accessible PDF. The source count is a maximum. Verify claims against primary sources. Use a separately documented protocol for systematic reviews.
+Open **Paper sources → Search sources** to choose where to search. Web records need a date and either an abstract or a link to usable article text. The source count is a maximum. Verify claims against primary sources. Use a separately documented protocol for systematic reviews.
 
 ### Search depth and prompts
 
 The app accepts long review prompts and displays the character count. Your provider still sets a context limit for the combined prompt, source material and responses. To reuse a saved question, clear the prompt and select **Use last prompt**. This loads text from your last completed review. Choose any files, dates and options again.
 
-**Thorough review** is on by default. It searches Semantic Scholar and OpenAlex, uses a separate six-month window ending at your cutoff or the current date, and follows references and citations of up to four selected studies with DOIs. It rechecks the draft against the supplied evidence. This can take more time and more AI calls. Clear it for a shorter search and one synthesis pass. Check `search.json` for the actual queries, coverage and failed searches.
+**Deep research** adds up to four follow-up searches for missing terms, comparisons or opposing evidence. It includes **Thorough review** and uses more of your plan. Leave room for web results in the source limit. When attachments fill the limit, the review uses the attached papers alone.
+
+**Thorough review** is on by default. It searches more terms. When OpenAlex is selected, it checks a separate six-month window ending at your cutoff or the current date and follows references and citations of up to four selected studies with DOIs. It rechecks the draft against the supplied evidence. This can take more time and more AI calls. Clear it for a shorter search and one synthesis pass. Check `search.json` for the actual queries, coverage and failed searches.
 
 **Require full text for every source** excludes abstracts and partial texts. The agent tries additional relevant studies when available. Check `excluded.json` and `run.log` for gaps. A full-text restriction can reduce coverage and introduce availability bias. It applies to attachments, too. **Only open-access web results** filters discovery based on what the indexes report.
 
 ### Paper sources in either workflow
+
+Open **Search sources** in the **Paper sources** panel. Choose **Clear selection**, check the sources you want, then press **Apply**. All 20 options start enabled. The first broad query goes to every chosen source. Additional queries rotate across specialist services. Each service can return different results, time out or limit requests. The review report shows the search history. Check it for gaps.
+
+| Coverage | Search options |
+| --- | --- |
+| Multidisciplinary | Semantic Scholar, OpenAlex, Crossref, DataCite, OpenAIRE and DOAJ |
+| Preprints and repositories | arXiv, HAL, OpenReview, bioRxiv, medRxiv and other preprints |
+| Health and education | PubMed, Europe PMC, PLOS and ERIC |
+| Computing, physics and engineering | dblp, INSPIRE HEP, OSTI.GOV and NASA NTRS |
+
+The bioRxiv, medRxiv and other preprint options are separate searches within Europe PMC. Other preprints can include Research Square and PsyArXiv. A free preprint may lack an open-access flag. Check its version and peer review status before citing. A record in several indexes can appear in more than one search. The app combines matching records before screening.
+
+Search choices control keyword queries. When downloads are enabled the app can also look up public identifiers through OpenAlex, Europe PMC, PubMed Central, publishers and preprint servers. For a matching bioRxiv or medRxiv record it tries the versioned PDF, then checks the DOI in the public article XML before saving text. Unpaginated article text has no PDF page numbers.
 
 - Leave **Download and analyze open papers** checked to read open copies of selected papers. The app checks article links, publisher PDF metadata, OpenAlex, Europe PMC and PubMed Central. It can read a repository text file if a PDF is unavailable. Turn it off to use web abstracts only. PDF reading can use several additional model calls per paper.
 - Select **Only open-access web results** to filter web records. An open record can lack a usable PDF. The app uses an available abstract if the PDF cannot be read. It skips web results with neither.
@@ -63,6 +104,11 @@ Use **Context folder** for background. To make a PDF a citable source, use **Add
 | `references.bib` | Import selected references |
 | `sources.json` | Match source numbers to citation keys and records |
 | `search.json` | Inspect queries, filters and the screened candidates |
+| `claims.json` | Inspect review paragraphs and their source numbers |
+
+### Track, pause or stop a run
+
+Use **Runs** to reopen the active paper or review. Check progress and open the log for details. **Pause** holds upcoming work at a checkpoint. Operations already underway can finish. Leave the app open and choose **Resume** to continue. **Stop run** ends the run and preserves files already written. Closing the app interrupts the run.
 
 ## 4. Write a full paper
 
@@ -72,9 +118,9 @@ Select a research folder and check **Let the agent draft my idea and experimenta
 
 For manual control, leave the checkbox off and create a folder containing these files.
 
-- `idea.md`: what problem you address, your hypothesis, your method, your contributions.
-- `experimental_log.md`: your setup, result tables with real numbers, ablations, and observations.
-- `figures/` (optional): figures you already have.
+- In `idea.md`, describe the problem, hypothesis, method and proposed contributions.
+- In `experimental_log.md`, include your setup, real measurements, ablations and observations.
+- Put any existing figures in `figures/`.
 
 The more concrete your numbers and method details, the better the paper. Use `examples/sample-materials` as a template.
 
@@ -90,7 +136,9 @@ A run can take a while and makes many model calls, which count against your plan
 
 ## 5. Choosing models
 
-In **Settings** you can change which model handles each role (planner, critic, writer, researcher, plotter, fast). Defaults for Claude: opus for planning and critique, sonnet for writing, research and plotting, haiku for small tasks. Cheaper models save plan usage; stronger ones usually give better papers.
+ChatGPT is the default on new installs and when upgrading from 0.5. If only one account is connected, the app selects it and disables unavailable options. Open **Setup** to sign in and recheck. You can save another default in **Settings** or switch providers before submitting a request. An active request stays with the provider you chose.
+
+In **Settings**, choose a model for each role. The Claude defaults use Opus for planning and critique, Sonnet for writing, research and plotting, and Haiku for small tasks. The paper analysis tools use the Researcher model.
 
 ## 6. Get help
 
@@ -98,10 +146,10 @@ Open **Help Center** to search the offline guides. For step-by-step assistance o
 
 ### Troubleshooting
 
-- **"Usage limit reached"**: your plan's limit was hit. Wait for it to reset, or switch provider.
-- **Not signed in**: sign in to the Claude Code or Codex tool again, then re-check Setup.
-- **No PDF produced**: make sure LaTeX shows as installed; open the run log for the compile error.
-- **Updates**: the app checks GitHub Releases and offers new versions automatically.
+- If you reach a **usage limit**, wait for it to reset or switch provider.
+- If you see **Not signed in**, sign in to Claude Code or Codex again, then recheck Setup.
+- If a paper produces **no PDF**, check the LaTeX installation and inspect the run log for compilation errors.
+- Stable releases check GitHub Releases for updates.
 
 ## 7. Important
 

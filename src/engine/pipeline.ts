@@ -92,12 +92,14 @@ export async function runPipeline(ctx: RunContext, templateDir: string): Promise
     }
   }
   log.stage('setup', 'done')
+  await log.checkpoint?.()
   throwIfCancelled(signal)
 
   // ---- 1. outline ------------------------------------------------------------
   log.stage('outline', 'running')
   await runOutlineAgent(ctx)
   log.stage('outline', 'done')
+  await log.checkpoint?.()
   throwIfCancelled(signal)
 
   // ---- 2. literature ‖ plotting ------------------------------------------
@@ -112,6 +114,7 @@ export async function runPipeline(ctx: RunContext, templateDir: string): Promise
         })
       : Promise.resolve([] as PlotResult[])
   ])
+  await log.checkpoint?.()
   throwIfCancelled(signal)
 
   // figures/info.json: generated plots, or the user's own figures (no captions)
@@ -141,6 +144,7 @@ export async function runPipeline(ctx: RunContext, templateDir: string): Promise
   log.stage('writing', 'running')
   await runSectionWritingAgent(ctx)
   log.stage('writing', 'done')
+  await log.checkpoint?.()
   throwIfCancelled(signal)
 
   // ---- 4. refinement ---------------------------------------------------------
@@ -149,6 +153,8 @@ export async function runPipeline(ctx: RunContext, templateDir: string): Promise
   await fs.cp(paths.latexDir, paths.refinementDir, { recursive: true })
   const pdf = await runRefinementAgent(ctx)
   log.stage('refinement', 'done')
+  await log.checkpoint?.()
+  throwIfCancelled(signal)
 
   // ---- finalize ------------------------------------------------------------
   log.stage('finalize', 'running')

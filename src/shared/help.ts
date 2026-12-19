@@ -2,8 +2,48 @@ import type { LLMRequest } from '../engine/types'
 
 export const GUIDES = [
   {
+    group: 'Workspace', title: 'How do I start a project or switch between projects?',
+    body: 'Select the project name in the top bar, then New project or an existing project. Choose the pencil button to edit the project name or notes. Your AI provider receives the notes when you ask about papers or run an evidence analysis. Each project keeps its own draft inputs until the app closes. Press Ctrl+K to find tools and papers. Press Ctrl+Backslash to collapse or expand the sidebar.',
+    screen: 'dashboard', link: 'Open Dashboard'
+  },
+  {
+    group: 'Workspace', title: 'How do I organize and reuse library papers?',
+    body: 'Open Library and select Import PDFs to save up to 40 readable files at once. Search the grid by title, author, DOI or run. Filter by full-text access or stars, sort the results and use the page numbers below the grid. Select one or more papers and choose Add to project to make them available there too. In a review or new paper, use From library to attach saved PDFs. The app can reuse extracted text and matching reading notes. Changing the question or researcher model can require a new analysis.',
+    screen: 'library', link: 'Open Library'
+  },
+  {
+    group: 'Workspace', title: 'How do I recover a missing paper?',
+    body: 'In Library, select Needs full text. Open the paper title to inspect the record. Choose Retry download for a web paper or Attach PDF for a copy you have permission to use. Verify the title and DOI before attaching. The saved review still reflects the original evidence. Start a new review to incorporate recovered material.',
+    screen: 'library', link: 'Find missing papers'
+  },
+  {
+    group: 'Research', title: 'How do I ask questions about my papers?',
+    body: 'Select up to 40 papers in Library and choose Ask papers. Enter a question and press Ask papers. The provider receives selected excerpts, your question, project notes and up to two recent turns for the same selection in that project. Keep the selection unchanged for follow-ups. Open source quotes to check the interpretation. Use History to reopen a saved analysis. Ask AI in the corner is for using the app.',
+    screen: 'chat', link: 'Ask papers'
+  },
+  {
+    group: 'Research', title: 'How do I compare studies in a table?',
+    body: 'Select papers in Library and choose Compare. In Evidence matrix, adjust the selection and optionally enter a comparison focus. Choose Build matrix. Review the methods, datasets, findings, limitations and quoted passages. Use Copy table to paste the comparison into a spreadsheet. Missing evidence in an excerpt can still be present elsewhere in the paper.',
+    screen: 'matrix', link: 'Open Evidence matrix'
+  },
+  {
+    group: 'Research', title: 'How can I find research gaps?',
+    body: 'Select papers in Library and choose Find gaps. Add an optional research focus and press Find gaps. Review suggested questions and conflicting findings against the quoted evidence. The result covers selected excerpts only. Check the wider literature before claiming novelty.',
+    screen: 'gaps', link: 'Open Gap finder'
+  },
+  {
+    group: 'Research', title: 'How can I check the evidence for a citation?',
+    body: 'Open Citation check. Select a review and click a claim to load its cited papers. You can also enter a claim and choose Papers yourself. Inspect passages offline ranks text by shared terms. Choose a paper to read matching passages, including PDF page numbers when available. Check claim sends excerpts to your AI provider for an assessment. Quote matching confirms the words occur in the source. Check the surrounding text and decide whether it supports the claim.',
+    screen: 'verify', link: 'Open Citation check'
+  },
+  {
+    group: 'Results', title: 'Can I pause a run and resume it later?',
+    body: 'Open the active run from Runs. Choose Pause to hold upcoming work at a checkpoint. Current operations can finish. Keep the app open and choose Resume to continue. Stop run ends the run and leaves completed files in the folder. Closing the app interrupts the run.',
+    screen: 'runs', link: 'Open Runs'
+  },
+  {
     group: 'Start here', title: 'What do I need to install?',
-    body: 'Open Setup and connect Claude Code or Codex. Choose Claude or ChatGPT to match the account you signed in with. A literature review and Ask AI need just one connected provider. For full papers, install LaTeX from Setup. Python with matplotlib is optional for drawing charts. Recheck after installing or signing in.',
+    body: 'ChatGPT is the default. Open Setup to connect Codex or Claude Code. Unavailable options are disabled. The app selects the only connected account if just one is ready. Use Settings to save another default. A literature review and Ask AI need just one connected provider. For full papers, install LaTeX from Setup. Python with matplotlib is optional for drawing charts. Recheck after installing or signing in.',
     screen: 'setup', link: 'Open Setup'
   },
   {
@@ -13,7 +53,7 @@ export const GUIDES = [
   },
   {
     group: 'Sources', title: 'How can I get a deeper review or use only complete texts?',
-    body: 'Thorough review is on by default. It searches Semantic Scholar and OpenAlex, checks a six-month window ending at the cutoff and looks for references and citations of up to four selected studies with DOIs. It checks the draft against the retrieved evidence in a second pass. Turn it off for a shorter review. To exclude abstracts and partial texts, turn on Download and analyze open papers and Require full text for every source. Only open-access web results filters the search by reported access. It cannot guarantee retrieval. Check run.log and excluded.json for gaps. A source limit is a maximum. Selected papers can appear under Additional reading without being cited.',
+    body: 'Thorough review is on by default. It searches both indexes, checks recent work, follows references and citations where available and checks the draft against retrieved evidence. Turn it off for a shorter review. Deep research adds up to four follow-up searches to explore gaps and uses more of your plan. Leave space in the source limit for web searches. To exclude abstracts and partial texts, turn on Download and analyze open papers and Require full text for every source. Only open-access web results filters by reported access. Check run.log and excluded.json for gaps. Selected papers may appear under Additional reading without being cited.',
     screen: 'review', link: 'Open Literature review'
   },
   {
@@ -38,7 +78,7 @@ export const GUIDES = [
   },
   {
     group: 'Results', title: 'Where are my PDFs and how much was read?',
-    body: 'Open Library and search by paper or run title. Click Open PDF or Open text. Files are named after their titles inside the papers subfolder of each run. Full text means every page had extracted text or the complete repository text was read. Partial text indicates a page or character limit or missing text. Abstract only means no article body was analyzed. Figures and image-only tables are not interpreted. Check evidence.txt for per-source notes in the run folder. Use Add PDFs to reuse a saved paper.',
+    body: 'Open Library and search by paper or run title. Click Open PDF or Open text. Library keeps a local copy of saved files separately from the run folder. Full text means every page had extracted text or the complete repository text was available. Partial text indicates a page or character limit or missing text. Abstract only means the article body was unavailable. Figures and image-only tables need separate inspection. Check evidence.txt for per-source notes in the run folder.',
     screen: 'library', link: 'Open Library'
   },
   {
@@ -57,8 +97,13 @@ export const GUIDES = [
     screen: 'skills', link: 'Manage skills'
   },
   {
+    group: 'Sources', title: 'Where can I search for papers and preprints?',
+    body: 'In Literature review or New paper, open Search sources under Paper sources. Use Clear selection to pick individual sources and press Apply. All options start enabled. Search bioRxiv, medRxiv or other preprints via Europe PMC. Other options include Semantic Scholar, OpenAlex, Crossref, DataCite, OpenAIRE, DOAJ, arXiv, HAL, OpenReview, dblp, PubMed, Europe PMC, PLOS, ERIC, OSTI.GOV, INSPIRE HEP and NASA NTRS. After selection, downloads may use public identifiers to check open copies elsewhere. If a bioRxiv or medRxiv PDF fails, the app can read matching public article text. Some free preprints lack an open-access flag. Check the version and peer review status before citing.',
+    screen: 'review', link: 'Open Literature review'
+  },
+  {
     group: 'Sources', title: 'How are papers selected and cited?',
-    body: 'The researcher plans searches and queries both indexes in Thorough review. Short reviews use Semantic Scholar with OpenAlex as a fallback. Standalone reviews screen dated web records with abstracts or PDF links, remove duplicates and tie numbered references to retrieved records. The result is a narrative review of a limited sample. Read the full sources to check the interpretation. A database record alone cannot verify a claim.',
+    body: 'Open Paper sources, then Search sources to choose databases. The first broad search covers all selected sources. Later queries rotate across specialist indexes. Thorough review adds search terms and an evidence audit. OpenAlex enables citation follow-up. Standalone reviews screen dated web records with abstracts or PDF links, remove duplicates and tie numbered references to retrieved records. The result is a narrative review of a limited sample. Read the full sources to check the interpretation. A database record alone cannot verify a claim.',
     screen: 'review', link: 'Open Literature review'
   },
   {

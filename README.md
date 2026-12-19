@@ -16,6 +16,14 @@ Run the installer, get a desktop shortcut, and updates arrive automatically.
 
 ## What it does
 
+### Research workspace in 0.6
+
+On the first launch after upgrading, the library indexes your earlier runs. Your original run folders stay in place. Allow disk space for local copies of the papers.
+
+The dashboard shows the current project's library and activity. Use the project menu to switch or edit projects and the plus button to create one. Collapse the sidebar with **Ctrl + backslash**. Press **Ctrl + K** to find papers or tools. The library supports 6, 12 or 24 papers per page, filters, imports and recovery of missing copies.
+
+Select papers to chat, compare evidence or explore gaps. **Citation check** can show a review's cited passages offline. AI assessments require a connected provider. Check the quotations and the surrounding text before relying on an interpretation. See the [user guide](docs/USER_GUIDE.md).
+
 Paper Orchestrator is a Windows desktop app built on [PaperOrchestra](https://github.com/google-research/paper-orchestra) (Google's multi-agent paper-writing pipeline). You can supply an idea file and experimental log or ask the planner to draft both from your research folder. A team of AI agents drafts an outline, searches the literature, makes plots, writes each section, refines the draft with reviewer-style feedback, and compiles a PDF.
 
 **Welcome** explains both workflows. The **Help Center** includes searchable offline guides and optional AI answers through your selected provider. See the [user guide](docs/USER_GUIDE.md).
@@ -24,7 +32,7 @@ Two built-in writing skills are enabled by default. [Thesis Writing](https://git
 
 ## Standalone literature review
 
-Enter your question, priorities and exclusions in one prompt. Optionally paste or browse to a context folder. Choose dates and a maximum of 10, 20 or 40 sources. Only the researcher runs. **Thorough review** searches Semantic Scholar and OpenAlex, checks the last six months within the date range, follows references and citations when available and checks the draft against its evidence. Clear the option for a quicker review. Prompts have no app-imposed character limit. Provider context limits still apply. You can run it without a materials folder, Python or LaTeX.
+Enter your question, priorities and exclusions in one prompt. Optionally paste or browse to a context folder. Choose dates and a maximum of 10, 20 or 40 sources. Only the researcher runs. **Search sources** offers 20 options across 17 search services, including separate Europe PMC filters for bioRxiv, medRxiv and other preprints. All start enabled. **Thorough review** uses additional searches and checks the draft against its evidence. Include OpenAlex to check the last six months and follow references and citations. Clear the option for a quicker review. Prompts have no app-imposed character limit. Provider context limits still apply. You can run it without a materials folder, Python or LaTeX.
 
 Open `review.html` in a browser to read or print the review. Edit `review.md`, import `references.bib`, or inspect the selected sources and search record in `sources.json` and `search.json`. Check the original papers before relying on a claim. Search coverage is selective.
 

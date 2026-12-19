@@ -2,6 +2,13 @@ import { contextBridge, ipcRenderer } from 'electron'
 import { IPC, type PaperApi, type RunEvent } from '../shared/ipc'
 
 const api: PaperApi = {
+  workspace: () => ipcRenderer.invoke(IPC.workspace),
+  updateResearch: action => ipcRenderer.invoke(IPC.updateResearch, action),
+  research: query => ipcRenderer.invoke(IPC.research, query),
+  passages: (id, claim) => ipcRenderer.invoke(IPC.passages, id, claim),
+  cancelRecovery: () => ipcRenderer.invoke(IPC.cancelRecovery),
+  cancelResearch: () => ipcRenderer.invoke(IPC.cancelResearch),
+  pauseRun: (id, paused) => ipcRenderer.invoke(IPC.pauseRun, id, paused),
   getSettings: () => ipcRenderer.invoke(IPC.getSettings),
   saveSettings: (s) => ipcRenderer.invoke(IPC.saveSettings, s),
   checkTools: () => ipcRenderer.invoke(IPC.checkTools),
@@ -11,7 +18,7 @@ const api: PaperApi = {
   pickFolder: (title) => ipcRenderer.invoke(IPC.pickFolder, title),
   pickPdfs: () => ipcRenderer.invoke(IPC.pickPdfs),
   listLibrary: () => ipcRenderer.invoke(IPC.listLibrary),
-  lastReviewPrompt: () => ipcRenderer.invoke(IPC.lastReviewPrompt),
+  lastReviewPrompt: projectId => ipcRenderer.invoke(IPC.lastReviewPrompt, projectId),
   listFiles: (dir) => ipcRenderer.invoke(IPC.listFiles, dir),
   startRun: (req) => ipcRenderer.invoke(IPC.startRun, req),
   cancelRun: (runId) => ipcRenderer.invoke(IPC.cancelRun, runId),

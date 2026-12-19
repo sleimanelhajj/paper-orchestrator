@@ -4,6 +4,7 @@ import { checkSources, importPdfs, saveEvidence, shortNotes, studyPapers, type E
 import { join } from 'path'
 import type { ReviewOptions } from '../../shared/ipc'
 import { throwIfCancelled } from '../types'
+import { keywordQuery } from '../indexes'
 import { discover, type SearchContext } from './discovery'
 import { buildBibtex, generateCitationKey, uniqueKeys } from '../scholar'
 import { writeJSON, writeText } from '../util'
@@ -22,7 +23,9 @@ export function validateReview(input: ReviewOptions): ReviewOptions {
   if ((sources.localPdfs?.length ?? 0) > maxSources) throw new Error('Raise the maximum sources or attach fewer PDFs.')
   if (input.contextDir != null && typeof input.contextDir !== 'string') throw new Error('Choose a context folder.')
   if (input.fullTextOnly && !sources.downloadPdfs) throw new Error('Turn on full-text downloads or clear the full-text requirement.')
-  return { ...sources, thorough: input.thorough === true, fullTextOnly: input.fullTextOnly === true, topic: input.topic.trim(), focus: input.focus?.trim() ?? '', contextDir: input.contextDir?.trim(), researchCutoff, fromYear, maxSources }
+  return { ...sources, deep: input.deep === true, thorough: input.thorough === true || input.deep === true,
+    fullTextOnly: input.fullTextOnly === true, topic: input.topic.trim(), focus: input.focus?.trim() ?? '',
+    contextDir: input.contextDir?.trim(), researchCutoff, fromYear, maxSources }
 }
 
 interface ReviewContext extends SearchContext {
@@ -73,7 +76,7 @@ export async function runReview(input: ReviewOptions, ctx: ReviewContext): Promi
   })
   throwIfCancelled(signal)
   const seenQueries = new Set<string>()
-  const queries = (Array.isArray(plan?.queries) ? plan.queries : []).map(clean).filter(q => {
+  const queries = (Array.isArray(plan?.queries) ? plan.queries : []).map(clean).map(keywordQuery).filter(q => {
     if (!q || q.length > 220 || seenQueries.has(q.toLowerCase())) return false
     seenQueries.add(q.toLowerCase())
     return true
@@ -82,20 +85,25 @@ export async function runReview(input: ReviewOptions, ctx: ReviewContext): Promi
   log.stage('setup', 'done', `${queries.length} ${queries.length === 1 ? 'search' : 'searches'} planned`)
 
   const { picked, searches } = await discover(options, queries, local.map(d => d.paper), context, ctx)
+  await log.checkpoint?.()
   log.stage('writing', 'running', 'Checking source access')
   const studies = await studyPapers(local, picked.slice(0, slots), !!options.downloadPdfs, reader)
   if (options.fullTextOnly) {
-    for (let i = slots; i < picked.length;) {
+    let i = slots
+    while (i < picked.length) {
       const need = maxSources - studies.filter(s => s.evidence.label === 'Full text').length
       if (need <= 0) break
+      await log.checkpoint?.()
       throwIfCancelled(signal)
       const batch = picked.slice(i, i + need)
       log.info('Trying additional relevant papers for complete text.')
       studies.push(...await studyPapers([], batch, true, reader))
       i += batch.length
     }
+    if (i < picked.length) log.count?.('excluded', picked.length - i)
     const skipped = studies.filter(s => s.evidence.label !== 'Full text')
     if (skipped.length) {
+      log.count?.('excluded', skipped.length)
       log.warn('Full text required. Excluded ' + skipped.length + ' incomplete sources. See excluded.json.')
       await writeJSON(join(runDir, 'excluded.json'), skipped)
       for (let i = studies.length - 1; i >= 0; i--) if (studies[i].evidence.label !== 'Full text') studies.splice(i, 1)
@@ -140,7 +148,10 @@ export async function runReview(input: ReviewOptions, ctx: ReviewContext): Promi
     sections = revised
   }
   log.stage('writing', 'done', `${sections.length} ${sections.length === 1 ? 'section' : 'sections'}`)
+  await log.checkpoint?.()
+  throwIfCancelled(signal)
   log.stage('finalize', 'running', 'Preparing the report and references')
+  await writeJSON(join(runDir, 'claims.json'), sections)
   const { html, markdown } = renderReview(options, sections, sources, searches)
   await writeText(join(runDir, 'review.md'), markdown)
   throwIfCancelled(signal)

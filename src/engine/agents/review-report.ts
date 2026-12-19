@@ -1,3 +1,4 @@
+import { INDEX_NAMES } from '../../shared/indexes'
 import type { ReviewOptions } from '../../shared/ipc'
 import { evidenceSummary, type Evidence } from '../evidence'
 import type { ScholarPaper } from '../scholar'
@@ -18,6 +19,9 @@ function md(s: string): string {
 function sourceLink(p: ScholarPaper): string {
   if (p.doi && /^10\.\d+\/\S+$/.test(p.doi)) return 'https://doi.org/' + p.doi.split('/').map(encodeURIComponent).join('/')
   if (p.arxivId) return 'https://arxiv.org/abs/' + encodeURIComponent(p.arxivId)
+  if (p.pmid && /^\d+$/.test(p.pmid)) return 'https://pubmed.ncbi.nlm.nih.gov/' + p.pmid + '/'
+  if (p.ericId && /^E[JD]\d+$/.test(p.ericId)) return 'https://eric.ed.gov/?id=' + p.ericId
+  if (p.pmcid && /^PMC\d+$/.test(p.pmcid)) return 'https://pmc.ncbi.nlm.nih.gov/articles/' + p.pmcid + '/'
   return 'https://www.semanticscholar.org/search?q=' + encodeURIComponent(p.title)
 }
 
@@ -58,7 +62,8 @@ export function renderReview(input: ReviewOptions, sections: ReviewSection[], so
       const label = evidenceSummary(evidence)
       const open = file?.endsWith('.txt') ? 'Open article text' : 'Open PDF'
       const pdf = file ? ' · <a href="' + escape(file) + '">' + open + '</a>' : ''
-      const byline = [p.authors.slice(0, 5).join(', ') + (p.authors.length > 5 ? ' et al.' : ''), p.venue, p.year || p.publicationDate, p.doi].filter(Boolean).join(' · ')
+      const found = p.foundIn?.map(id => INDEX_NAMES[id]).filter(Boolean).join(', ')
+      const byline = [p.authors.slice(0, 5).join(', ') + (p.authors.length > 5 ? ' et al.' : ''), p.venue, p.year || p.publicationDate, p.doi, found && 'Found in ' + found].filter(Boolean).join(' · ')
       html.push(`<p id="ref-${id}" class="ref">[${id}] <a href="${escape(url)}" rel="noreferrer">${escape(p.title)}</a><br>${escape(byline)} · <code>${escape(key)}</code><br><strong>${escape(label)}</strong>${pdf}</p>`)
       markdown.push(`[${id}] [${md(p.title)}](<${url}>) — ${md(byline)} · ${md(key)} · **${md(label)}**${file ? ' · [' + open + '](<' + file + '>)' : ''}`)
     }

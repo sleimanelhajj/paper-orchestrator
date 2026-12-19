@@ -173,7 +173,9 @@ select.input { padding-right: 8px; }
 .provider button { border: 0; border-radius: 7px; background: transparent; padding: 10px 12px; cursor: pointer; text-align: left; display: flex; flex-direction: column; gap: 1px; transition: background 160ms var(--ease); }
 .provider button b { font: 600 16px/1.2 var(--serif); }
 .provider button small { font-size: 12px; color: var(--ink-3); }
-.provider button:hover { background: var(--pencil-wash); }
+.provider button:disabled { color: var(--ink-3); cursor: not-allowed; opacity: .75; }
+.roles input:disabled { background: var(--sheet-2); color: var(--ink-3); cursor: not-allowed; }
+.provider button:hover:not(:disabled) { background: var(--pencil-wash); }
 .provider button[aria-checked='true'] { background: var(--sheet); box-shadow: 0 0 0 1.5px var(--pencil), var(--shadow); }
 .provider button[aria-checked='true'] small { color: var(--pencil-ink); }
 
@@ -354,7 +356,6 @@ select.input { padding-right: 8px; }
 /* Welcome and workflow selection */
 .rail { overflow-y: auto; }
 .rail nav { padding-bottom: 12px; }
-.rail nav button:nth-child(6) { margin-top: 16px; }
 .page-head > div:first-child, .field, .grid2 > *, .np > * { min-width: 0; }
 .page-head h1, .alert { overflow-wrap: anywhere; }
 .grid2 { grid-template-columns: repeat(2,minmax(0,1fr)); }

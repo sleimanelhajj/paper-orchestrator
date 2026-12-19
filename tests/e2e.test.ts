@@ -297,6 +297,7 @@ describe('end-to-end pipeline (real agents, scripted LLM)', () => {
         signal: new AbortController().signal,
         paths,
         settings: {
+          sources: { indexes: ['s2', 'openalex'] },
           provider: 'claude',
           researchCutoff: '2026-12',
           usePlotting: true,

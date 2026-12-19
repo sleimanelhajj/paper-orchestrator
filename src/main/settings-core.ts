@@ -3,7 +3,7 @@ import { DEFAULT_MODELS, type AppSettings } from '../shared/ipc'
 
 export function defaultSettings(documentsDir: string): AppSettings {
   return {
-    provider: 'claude',
+    provider: 'chatgpt',
     models: JSON.parse(JSON.stringify(DEFAULT_MODELS)),
     outputDir: documentsDir.replace(/[\\/]+$/, '') + '/Paper Orchestrator',
     semanticScholarApiKey: '',
@@ -40,12 +40,20 @@ function allBlank(m: unknown): boolean {
   return isObj(m) && Object.keys(m).length > 0 && Object.values(m).every((v) => typeof v !== 'string' || v.trim() === '')
 }
 
+/** Older settings files stored Claude even when no provider had been chosen.
+ * Give upgraded installs the new default until a user saves a preference in 0.6. */
+export function settingsFromDisk(raw: unknown, defaults: AppSettings): AppSettings {
+  const s = validateSettings(raw, defaults)
+  if (!isObj(raw) || raw.providerChosen !== true) s.provider = defaults.provider
+  return s
+}
+
 /** Coerces arbitrary stored/submitted data into a valid AppSettings. */
 export function validateSettings(raw: unknown, defaults: AppSettings): AppSettings {
   const s = deepMerge(defaults, raw)
   const str = (v: unknown, d: string): string => (typeof v === 'string' ? v : d)
   return {
-    provider: s.provider === 'chatgpt' ? 'chatgpt' : 'claude',
+    provider: s.provider === 'claude' ? 'claude' : 'chatgpt',
     models: {
       claude: { ...defaults.models.claude, ...s.models?.claude },
       // v0.1.x saved every ChatGPT role blank ("Codex default"); treat that as unset so the new defaults apply

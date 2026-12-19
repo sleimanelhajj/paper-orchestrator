@@ -1,4 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { Pause, Play } from 'lucide-react'
+import type { Counter } from '../../../shared/research'
+import './runtime.css'
 import { REVIEW_STAGES, STAGES, useStore, newRunState, type StageState } from '../store'
 import { CheckMark, Icon, Page, QueryMark, SkipMark, StrikeMark, WorkingDots, clock, fmtDuration, roleColor, useNow } from './ui'
 
@@ -42,6 +45,7 @@ export function plainLabel(label: string): string {
     [/^plot (\S+): critic (\d+)$/, 'Reviewing figure $1, round $2'],
     [/^plot (\S+): caption$/, 'Captioning $1'],
     [/^literature: plan queries$/, 'Planning literature searches'],
+    [/^literature: follow-up queries$/, 'Finding gaps in the first search'],
     [/^literature: filter results$/, 'Choosing papers from search results'],
     [/^literature: pick paper$/, 'Picking a paper to cite'],
     [/^literature: write intro & related work$/, 'Writing the introduction and related work'],
@@ -60,7 +64,12 @@ export function plainLabel(label: string): string {
   return label.charAt(0).toUpperCase() + label.slice(1)
 }
 
-function Margin({ st, now }: { st: StageState; now: number }): JSX.Element {
+const metrics: [Counter, string][] = [
+  ['searches', 'Searches'], ['screened', 'Screened'], ['downloaded', 'Downloaded'],
+  ['analyzed', 'Analyzed'], ['reused', 'Reused'], ['excluded', 'Excluded']
+]
+
+function Margin({ st, now, paused }: { st: StageState; now: number; paused: boolean }): JSX.Element {
   switch (st.status) {
     case 'done':
       return (
@@ -70,6 +79,7 @@ function Margin({ st, now }: { st: StageState; now: number }): JSX.Element {
         </div>
       )
     case 'running': {
+      if (paused) return <div className="gmark"><span>paused</span><Pause size={15} aria-hidden /></div>
       const f = fraction(st.detail)
       return (
         <div className="gmark">
@@ -92,8 +102,10 @@ export default function RunView(): JSX.Element {
   const { state, dispatch } = useStore()
   const run = state.currentRunId ? state.runs[state.currentRunId] ?? newRunState(state.currentRunId) : null
   const [showLog, setShowLog] = useState(false)
+  const [pauseError, setPauseError] = useState('')
   const logRef = useRef<HTMLDivElement>(null)
   const active = !!run && !run.done
+  const paused = active && !!run?.paused && !run.stopping
   const now = useNow(true, 1000)
   const visibleSince = useVisibleSince()
   const seenUpTo = run ? state.seen[run.runId] ?? 0 : 0
@@ -145,6 +157,8 @@ export default function RunView(): JSX.Element {
   const lead = active ? (
     run.stopping ? (
       <span>Stopping… waiting for the current model calls to end.</span>
+    ) : paused ? (
+      <span role="status"><b>Paused.</b> Current operations can finish. Keep the app open to resume this run.</span>
     ) : (
       <>
         <span>
@@ -172,13 +186,28 @@ export default function RunView(): JSX.Element {
       lead={lead}
       actions={
         active && (
-          <button className="btn stop" disabled={run.stopping} onClick={() => void stop()}>
-            <span className="sq" aria-hidden />
-            {run.stopping ? 'Stopping…' : 'Stop run'}
-          </button>
+          <>
+            <button className={paused ? 'btn primary' : 'btn'} disabled={run.stopping} onClick={() => {
+              setPauseError('')
+              void window.api.pauseRun(run.runId, !paused).catch(() => setPauseError('Could not change the run state. Try again.'))
+            }}>
+              {paused ? <Play size={15} aria-hidden /> : <Pause size={15} aria-hidden />}
+              {paused ? 'Resume' : 'Pause'}
+            </button>
+            <button className="btn stop" disabled={run.stopping} onClick={() => void stop()}>
+              <span className="sq" aria-hidden />
+              {run.stopping ? 'Stopping…' : 'Stop run'}
+            </button>
+          </>
         )
       }
     >
+      {active && pauseError && <p className="alert" role="alert">{pauseError}</p>}
+      <dl className="card research-counters" aria-label="Research activity">
+        {metrics.map(([key, label]) => (
+          <div key={key}><dt>{label}</dt><dd>{(run.metrics?.[key] ?? 0).toLocaleString()}</dd></div>
+        ))}
+      </dl>
       {run.done && (
         <section className={'card result ' + (run.done.ok ? 'ok' : 'bad')}>
           <span className="mk">{run.done.ok ? <CheckMark /> : <StrikeMark />}</span>
@@ -216,8 +245,8 @@ export default function RunView(): JSX.Element {
       <div className="run-grid">
         <section className="card" aria-label="Progress">
           <div className="galley-head">
-            <span>Galley · {stages.length} stages</span>
-            <span className="num">{doneCount} of {stages.length} marked done</span>
+            <span>Workflow</span>
+            <span className="num">{doneCount} of {stages.length} stages complete</span>
           </div>
           <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
             {stages.map((s, i) => {
@@ -229,7 +258,7 @@ export default function RunView(): JSX.Element {
                     <div className="gname">{s.label}</div>
                     <div className="gdetail" title={st.detail || s.blurb}>{st.detail || s.blurb}</div>
                   </div>
-                  <Margin st={st} now={now} />
+                  <Margin st={st} now={now} paused={paused} />
                 </li>
               )
             })}
@@ -240,11 +269,11 @@ export default function RunView(): JSX.Element {
           <section className="card" aria-label="Agents at work">
             <div className="card-head">
               <h3>Agents at work</h3>
-              <span className="num">{run.agents.length > 0 ? `${run.agents.length} now` : active ? 'between steps' : 'none'}</span>
+              <span className="num">{paused ? 'paused' : run.agents.length > 0 ? `${run.agents.length} now` : active ? 'between steps' : 'none'}</span>
             </div>
             {run.agents.length === 0 ? (
               <p className="queries muted" style={{ padding: '14px 18px', fontSize: 13 }}>
-                {active ? 'No model is working this second. The next step starts shortly.' : 'No agents running.'}
+                {paused ? 'Waiting for you to resume.' : active ? 'Between model calls.' : 'No agents running.'}
               </p>
             ) : (
               <div className="queries">

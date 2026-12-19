@@ -8,7 +8,10 @@ import { listLibrary } from '../engine/evidence'
 import { askHelp, cancelHelp } from './help'
 import { listTemplates } from './templates'
 import { importSkillMain, listSkillsMain, readSkillMain, removeSkillMain, setSkillEnabledMain } from './skills'
-import { cancelRun, listRuns, startRun, toolsDir } from './runs'
+import { getWorkspace, updateResearch, cancelRecovery } from './research'
+import { cancelResearch, research, passages } from './insights'
+import { DEFAULT_PROJECT } from '../shared/research'
+import { pauseRun, cancelRun, listRuns, startRun, toolsDir } from './runs'
 
 async function overrides(): Promise<ToolOverrides> {
   const s = await loadSettings()
@@ -34,8 +37,15 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
     return r.canceled || !r.filePaths[0] ? null : r.filePaths[0]
   })
   ipcMain.handle(IPC.listLibrary, async () => listLibrary(await listRuns()))
-  ipcMain.handle(IPC.lastReviewPrompt, async () => {
-    const latest = (await listRuns()).find(run => run.kind === 'review' && run.status === 'done')
+  ipcMain.handle(IPC.workspace, () => getWorkspace())
+  ipcMain.handle(IPC.updateResearch, (_e, action) => updateResearch(action))
+  ipcMain.handle(IPC.research, (_e, query) => research(query))
+  ipcMain.handle(IPC.passages, (_e, id, claim) => passages(id, claim))
+  ipcMain.handle(IPC.cancelResearch, () => cancelResearch())
+  ipcMain.handle(IPC.cancelRecovery, () => cancelRecovery())
+  ipcMain.handle(IPC.pauseRun, (_e, id, paused) => pauseRun(id, paused))
+  ipcMain.handle(IPC.lastReviewPrompt, async (_e, projectId = DEFAULT_PROJECT) => {
+    const latest = (await listRuns()).find(run => run.kind === 'review' && run.status === 'done' && (run.projectId ?? DEFAULT_PROJECT) === projectId)
     if (!latest) return ''
     try {
       const saved = JSON.parse(await fs.readFile(join(latest.runDir, 'search.json'), 'utf8'))

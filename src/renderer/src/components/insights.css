@@ -1,0 +1,80 @@
+/* Research tools share the same paper selector and quote viewer. */
+.ri, .ri-output, .ri-editor, .ri-selection { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.ri-columns { display: grid; grid-template-columns: minmax(255px, 32%) minmax(0, 1fr); gap: 18px; }
+.ri h3, .ri h4 { margin: 0; font: 600 15px/1.45 var(--sans); color: var(--ink); }
+.ri h3, .ri-heading, .ri-bulk, .ri-send, .ri-status, .ri-tabs, .ri-result header, .ri-result footer, .ri-proof summary, .ri-quote .link { display: flex; align-items: center; gap: 9px; }
+.ri svg, .ri-history svg { flex-shrink: 0; }
+.ri h3 svg, .ri-result footer svg, .ri-empty svg:first-child { color: var(--pencil-ink); }
+.ri-status svg { animation: ri-spin 1.2s linear infinite; }
+@keyframes ri-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .ri-status svg { animation: none; } }
+.ri-empty h3 { margin: 12px 0 8px; }
+.ri-heading, .ri-bulk, .ri-send, .ri-result header { justify-content: space-between; }
+.ri button:disabled { cursor: default; opacity: .58; }
+.ri-heading span, .ri-list small, .ri-send p, .ri-result header span, .ri-result footer, .ri-status, .ri-source-name { font: 400 12px/1.5 var(--sans); color: var(--ink-2); }
+.ri-selection { padding: 17px 16px 0; gap: 12px; }
+.ri-search, .ri-history { position: relative; min-width: 0; }
+.ri-search svg, .ri-history svg { position: absolute; top: 50%; left: 11px; color: var(--ink-2); pointer-events: none; transform: translateY(-50%); }
+.ri-search .input { padding-left: 33px; }
+.ri-history select { width: 150px; padding: 7px 10px 7px 31px; color: var(--ink); background: var(--sheet); border: 1px solid var(--rule); border-radius: 8px; cursor: pointer; font: 500 13px var(--sans); }
+.ri-bulk .link { font-size: 12px; text-decoration: none; }
+.ri-tabs { gap: 3px; padding: 3px; border-radius: 9px; background: var(--ground); border: 1px solid var(--rule-soft); }
+.ri-tabs button { flex: 1; background: none; color: var(--ink-2); border: 0; padding: 6px 1px; cursor: pointer; font: 500 12px var(--sans); border-radius: 6px; }
+.ri-tabs button[aria-pressed=true] { background: var(--sheet); color: var(--pencil-ink); box-shadow: var(--shadow); }
+.ri-list { max-height: clamp(205px, 32vh, 350px); overflow: auto; margin: 0 -16px; border-top: 1px solid var(--rule-soft); border-radius: 0 0 var(--radius) var(--radius); }
+.ri-list label, .ri-list button { display: flex; align-items: start; text-align: left; gap: 10px; width: 100%; padding: 11px 16px; border: 0; border-bottom: 1px solid var(--rule-soft); background: none; cursor: pointer; }
+.ri-list input { flex-shrink: 0; margin: 3px 0 0; width: 15px; height: 15px; accent-color: var(--pencil); }
+.ri-list button { flex-direction: column; gap: 0; }
+.ri-list label:hover, .ri-list button:hover { background: var(--sheet-2); }
+.ri-list button[aria-pressed=true] { background: var(--pencil-wash); }
+.ri-list button:focus-visible { outline-offset: -3px; }
+.ri-list span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; color: var(--ink); font: 500 13px/1.45 var(--sans); }
+.ri-list small { display: block; margin-top: 4px; }
+.ri-list p { padding: 15px; }
+.ri-editor { padding: 22px; align-self: start; }
+.ri-editor textarea.input { resize: vertical; min-height: 104px; line-height: 1.5; padding: 12px; font: 14px/1.6 var(--sans); }
+.ri-suggestions { display: flex; flex-wrap: wrap; gap: 7px; }
+.ri-suggestions button { border-radius: 18px; padding: 6px 10px; border: 1px solid var(--rule); text-align: left; background: var(--sheet-2); color: var(--pencil-ink); font-size: 12px; cursor: pointer; }
+.ri-suggestions button:hover { background: var(--pencil-wash); border-color: var(--pencil); }
+.ri-send { margin-top: auto; padding-top: 15px; border-top: 1px solid var(--rule-soft); gap: 16px; }
+.ri-send strong { font-size: 13px; }
+.ri-send p { margin-top: 3px; max-width: 62ch; }
+.ri-output { scroll-margin-top: 18px; overflow-wrap: anywhere; }
+.ri-result header { padding: 16px 20px; border-bottom: 1px solid var(--rule); align-items: flex-start; background: var(--sheet-2); border-radius: var(--radius) var(--radius) 0 0; }
+.ri-result header h3 { margin-top: 5px; white-space: pre-wrap; }
+.ri-result article { padding: 17px 20px; }
+.ri-result article + article { border-top: 1px solid var(--rule-soft); }
+.ri-result article p { margin-top: 6px; line-height: 1.65; }
+.ri-result footer { background: var(--sheet-2); padding: 11px 20px; border-top: 1px solid var(--rule-soft); border-radius: 0 0 var(--radius) var(--radius); }
+.ri-result footer svg { color: var(--ok); }
+.ri-local { padding: 19px 20px; }
+.ri-local .hint { margin: 4px 0 12px; max-width: none; }
+.ri-local select { margin-bottom: 8px; }
+.ri-proof { margin-top: 12px; }
+.ri-proof summary, .ri-earlier summary, .ri-missing summary { cursor: pointer; color: var(--pencil-ink); font: 600 12.5px var(--sans); }
+.ri-earlier > summary { margin-bottom: 12px; }
+.ri-earlier .ri-result { margin: 16px 0; }
+.ri-missing { padding: 14px 20px; }
+.ri-missing p { margin-top: 7px; font-size: 13px; }
+.ri-quote { margin-top: 10px; border-left: 3px solid var(--pencil); background: var(--sheet-2); border-radius: 0 8px 8px 0; padding: 12px 15px; font-size: 13px; color: var(--ink-2); font-weight: 400; }
+.ri-quote strong { margin-right: 6px; color: var(--pencil-ink); }
+.ri-quote blockquote { margin: 8px 0 0; color: var(--ink); white-space: pre-wrap; line-height: 1.65; }
+.ri-quote .link { margin-top: 9px; gap: 3px; font-size: 12px; }
+.ri-table-scroll { overflow: auto; }
+.ri table { table-layout: fixed; min-width: 810px; width: 100%; border-collapse: collapse; font: 13px/1.55 var(--sans); }
+.ri td, .ri th { text-align: left; padding: 15px 14px; vertical-align: top; border-right: 1px solid var(--rule-soft); border-bottom: 1px solid var(--rule-soft); }
+.ri thead th { font-size: 12px; color: var(--ink-2); }
+.ri thead th:first-child { width: 23%; }
+.ri thead th:nth-child(4) { width: 24%; }
+.ri tbody th { font-weight: 600; }
+.ri tbody tr:nth-child(even) { background: var(--sheet-2); }
+.ri td:last-child, .ri th:last-child { border-right: none; }
+@container (max-width: 830px) {
+  .ri-columns { gap: 12px; grid-template-columns: 245px minmax(0,1fr); }
+  .ri-editor { padding: 17px; }
+  .ri-send { flex-wrap: wrap; }
+}
+@container (max-width: 635px) {
+  .ri-columns { grid-template-columns: 1fr; }
+  .ri-list { max-height: 180px; }
+}

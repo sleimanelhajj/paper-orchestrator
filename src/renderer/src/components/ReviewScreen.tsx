@@ -1,28 +1,34 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../store'
+import { useProjectField } from '../project-draft'
+import { useResearch } from '../research'
+import './runtime.css'
 import { Field, Icon, Page, PathLine, ProviderPicker } from './ui'
 import SkillPicker, { useSkillSelection } from './SkillPicker'
 import SourceControls from './SourceControls'
+import { available, chooseProvider } from '../../../shared/providers'
 import type { ProviderId, ReviewOptions, SourceOptions } from '../../../shared/ipc'
 
 export default function ReviewScreen(): JSX.Element {
   const { state, dispatch } = useStore()
+  const { project } = useResearch()
   const selection = useSkillSelection()
-  const [topic, setTopic] = useState('')
+  const [topic, setTopic] = useProjectField('review.topic', '')
   const [previous, setPrevious] = useState('')
-  const [thorough, setThorough] = useState(true)
-  const [fullTextOnly, setFullTextOnly] = useState(false)
-  const [contextDir, setContextDir] = useState('')
-  const [sources, setSources] = useState<SourceOptions>({ downloadPdfs: true })
-  const [start, setStart] = useState('')
-  const [cutoff, setCutoff] = useState(() => {
+  const [thorough, setThorough] = useProjectField('review.thorough', true)
+  const [deep, setDeep] = useProjectField('review.deep', false)
+  const [fullTextOnly, setFullTextOnly] = useProjectField('review.fullTextOnly', false)
+  const [contextDir, setContextDir] = useProjectField('review.contextDir', '')
+  const [sources, setSources] = useProjectField<SourceOptions>('review.sources', { downloadPdfs: true })
+  const [start, setStart] = useProjectField('review.start', '')
+  const [cutoff, setCutoff] = useProjectField('review.cutoff', () => {
     const d = new Date()
     return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0')
   })
-  const [size, setSize] = useState<ReviewOptions['maxSources']>(20)
-  const [provider, setProvider] = useState<ProviderId>()
-  const choice = provider ?? state.settings?.provider ?? 'claude'
-  const [dir, setDir] = useState('')
+  const [size, setSize] = useProjectField<ReviewOptions['maxSources']>('review.size', 20)
+  const [provider, setProvider] = useProjectField<ProviderId | undefined>('review.provider', undefined)
+  const choice = chooseProvider(state.tools, provider ?? state.settings?.provider)
+  const [dir, setDir] = useProjectField('review.dir', '')
   const outputDir = dir || state.settings?.outputDir || ''
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -30,21 +36,24 @@ export default function ReviewScreen(): JSX.Element {
   useEffect(() => {
     if (state.screen !== 'review' || active) return
     let live = true
-    void window.api.lastReviewPrompt().then(q => { if (live) setPrevious(q) }).catch(() => {})
+    setPrevious('')
+    void window.api.lastReviewPrompt(project.id).then(q => { if (live) setPrevious(q) }).catch(() => {})
     return () => { live = false }
-  }, [state.screen, active])
-  const connected = state.tools?.some(t => t.id === (choice === 'claude' ? 'claude' : 'codex') && t.state === 'ok')
+  }, [state.screen, active, project.id])
+  const connected = available(state.tools, choice)
   const invalidDate = !/^\d{4}-\d{2}$/.test(cutoff) || (!!start && (!/^[1-9]\d{3}$/.test(start) || +start > +cutoff.slice(0, 4)))
-  const valid = (sources.localPdfs?.length ?? 0) <= size && !!topic.trim() && !invalidDate && !!outputDir && !busy && !active
+  const localOnly = (sources.localPdfs?.length ?? 0) >= size
+  const valid = connected && (sources.localPdfs?.length ?? 0) <= size && !!topic.trim() && !invalidDate && !!outputDir && !busy && !active
   const submit = async (): Promise<void> => {
     if (!valid) return
     setBusy(true)
     setError('')
     try {
-      const runId = await window.api.startRun({ kind: 'review', skillIds: selection.ids, topic: topic.trim(), contextDir: contextDir.trim().replace(/^"|"$/g, ''), ...sources, thorough, fullTextOnly: !!sources.downloadPdfs && fullTextOnly, researchCutoff: cutoff,
+      const runId = await window.api.startRun({ kind: 'review', skillIds: selection.ids, topic: topic.trim(), contextDir: contextDir.trim().replace(/^"|"$/g, ''), ...sources,
+        projectId: project.id, thorough, deep: deep && !localOnly, fullTextOnly: !!sources.downloadPdfs && fullTextOnly, researchCutoff: cutoff,
         fromYear: start ? Number(start) : undefined, maxSources: size, provider: choice, outputDir })
-      dispatch({ t: 'runStarted', runId, title: topic.trim().replace(/\s+/g, ' ').slice(0, 140), meta: { kind: 'review', provider: choice,
-        template: 'Up to ' + size + ' sources · ' + (start ? start + ' to ' : 'through ') + cutoff, skills: selection.names, outputDir } })
+      dispatch({ t: 'runStarted', runId, title: topic.trim().replace(/\s+/g, ' ').slice(0, 140), meta: { kind: 'review', provider: choice, projectId: project.id,
+        template: (deep && !localOnly ? 'Deep research' : thorough ? 'Thorough' : 'Quick') + ' · Up to ' + size + ' sources · ' + (start ? start + ' to ' : 'through ') + cutoff, skills: selection.names, outputDir } })
     } catch (e) {
       setError(e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(e))
     } finally {
@@ -59,6 +68,7 @@ export default function ReviewScreen(): JSX.Element {
             <textarea className="input" id="rq" rows={6} aria-describedby="prompt-length" placeholder="What would you like to investigate? Include your question, what to focus on and anything to exclude." value={topic} onChange={e => setTopic(e.target.value)} />
             <div className="prompt-length">
               <span id="prompt-length" className="hint">{topic.length.toLocaleString()} characters{topic.length > 3500 ? ' · Provider context limits apply' : ''}</span>
+              {project.memory && !topic.includes(project.memory) && <button className="link" onClick={() => setTopic(t => [t, project.memory].filter(Boolean).join('\n\n'))}>Add project notes</button>}
               {!topic && previous && <button className="link" onClick={() => setTopic(previous)}>Use last prompt</button>}
             </div>
           </Field>
@@ -89,8 +99,16 @@ export default function ReviewScreen(): JSX.Element {
             {state.tools && !connected && <p className="hint">Connect your provider in <button className="link" onClick={() => dispatch({ t: 'screen', screen: 'setup' })}>Setup</button>.</p>}
           </Field>
           <div className="review-depth">
-            <label className="option-line"><input type="checkbox" checked={thorough} onChange={e => setThorough(e.target.checked)} />Thorough review</label>
-            <p className="hint option-detail">{thorough ? 'Search both indexes, check recent work, follow references and citations, and audit the draft. Uses more of your plan.' : 'Run a shorter search and a single synthesis pass.'}</p>
+            <label className="option-line"><input type="checkbox" checked={thorough} onChange={e => {
+              setThorough(e.target.checked)
+              if (!e.target.checked) setDeep(false)
+            }} />Thorough review</label>
+            <p className="hint option-detail">{localOnly ? 'Use only the attached sources. Thorough review adds an evidence check.' : thorough ? 'Search more terms and audit the draft. Include OpenAlex to check recent work and follow citations.' : 'Run a shorter search and a single synthesis pass.'}</p>
+            <label className="option-line"><input type="checkbox" checked={deep && !localOnly} disabled={localOnly} onChange={e => {
+              setDeep(e.target.checked)
+              if (e.target.checked) setThorough(true)
+            }} />Deep research</label>
+            <p className="hint option-detail">{localOnly ? 'Raise the source limit to include web searches.' : 'Adds up to four follow-up queries for gaps in the first search. Includes Thorough review and uses more of your plan.'}</p>
           </div>
           <SourceControls value={sources} onChange={setSources} limit={size} />
           {sources.downloadPdfs && <div>
@@ -108,7 +126,7 @@ export default function ReviewScreen(): JSX.Element {
       {error && <p className="alert" role="alert">{error}</p>}
       <div className="np-foot">
         <button className="btn primary big" disabled={!valid} onClick={() => void submit()}><Icon name="review" />{busy ? 'Starting…' : 'Start review'}</button>
-        <span className="muted">{active ? 'A run is already in progress.' : 'Uses your ' + (choice === 'claude' ? 'Claude' : 'ChatGPT') + ' plan. You can stop at any time.'}</span>
+        <span className="muted">{active ? 'A run is already in progress.' : !connected ? (state.tools ? 'Connect an AI provider in Setup.' : 'Checking connection…') : 'Uses your ' + (choice === 'claude' ? 'Claude' : 'ChatGPT') + ' plan. You can stop at any time.'}</span>
       </div>
     </Page>
   )

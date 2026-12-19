@@ -78,12 +78,15 @@ export interface TemplateInfo {
 }
 
 export interface SourceOptions {
+  indexes?: string[]
+  projectId?: string
   downloadPdfs?: boolean
   openAccessOnly?: boolean
   localPdfs?: string[]
 }
 
 export interface ReviewOptions extends SourceOptions {
+  deep?: boolean
   thorough?: boolean
   fullTextOnly?: boolean
   topic: string
@@ -141,12 +144,15 @@ export interface SkillInfo {
 export type SkillImportKind = 'file' | 'folder'
 
 export type RunEvent =
+  | { type: 'progress'; runId: string; metrics: import('./research').Metrics; paused: boolean }
   | { type: 'stage'; runId: string; stage: StageId; status: StageStatus; detail?: string }
   | { type: 'log'; runId: string; level: 'info' | 'warn' | 'error'; message: string; time: number }
   | { type: 'llm'; runId: string; label: string; role: Role; model: string; phase: 'start' | 'end'; ms?: number }
   | { type: 'done'; runId: string; ok: boolean; pdfPath?: string; reviewPath?: string; runDir: string; error?: string }
 
 export interface RunSummary {
+  projectId?: string
+  metrics?: import('./research').Metrics
   kind?: 'review' | 'paper'
   reviewPath?: string
   runId: string
@@ -166,6 +172,13 @@ export interface LibraryItem {
 }
 
 export interface PaperApi {
+  workspace(): Promise<import('./research').Workspace>
+  updateResearch(action: import('./research').ResearchAction): Promise<import('./research').Workspace>
+  research(query: import('./research').ResearchQuery): Promise<import('./research').ResearchResult>
+  passages(id: string, claim: string): Promise<import('./research').Passage[]>
+  cancelRecovery(): Promise<void>
+  cancelResearch(): Promise<void>
+  pauseRun(id: string, paused: boolean): Promise<void>
   getSettings(): Promise<AppSettings>
   saveSettings(s: AppSettings): Promise<AppSettings>
   checkTools(): Promise<ToolCheck[]>
@@ -177,7 +190,7 @@ export interface PaperApi {
   pickFolder(title: string): Promise<string | null>
   pickPdfs(): Promise<string[]>
   listLibrary(): Promise<LibraryItem[]>
-  lastReviewPrompt(): Promise<string>
+  lastReviewPrompt(projectId?: string): Promise<string>
   listFiles(dir: string): Promise<string[]>
   startRun(req: StartRunRequest): Promise<string> // returns runId
   cancelRun(runId: string): Promise<void>
@@ -197,6 +210,13 @@ export interface PaperApi {
 }
 
 export const IPC = {
+  workspace: 'research:list',
+  updateResearch: 'research:edit',
+  research: 'research:ask',
+  passages: 'research:passages',
+  cancelRecovery: 'research:cancel-recovery',
+  cancelResearch: 'research:cancel',
+  pauseRun: 'run:pause',
   getSettings: 'settings:get',
   saveSettings: 'settings:save',
   checkTools: 'tools:check',

@@ -11,6 +11,9 @@ import { randomUUID } from 'crypto'
 import { IPC, type RunEvent, type RunSummary, type StartRunRequest } from '../shared/ipc'
 import type { Logger, RunContext } from '../engine/types'
 import { CancelledError } from '../engine/types'
+import { RunProgress } from '../engine/run-progress'
+import { DEFAULT_PROJECT } from '../shared/research'
+import { cacheForRun } from './research'
 import { runReview, validateReview } from '../engine/agents/review'
 import { buildRunPaths, runPipeline } from '../engine/pipeline'
 import { createLLMClient, ProviderAuthError, ProviderLimitError } from '../engine/llm'
@@ -27,7 +30,7 @@ type Emit = (e: RunEvent) => void
 
 let history: RunSummary[] = []
 let loaded = false
-let active: { runId: string; ctl: AbortController } | null = null
+let active: { runId: string; ctl: AbortController; progress: RunProgress } | null = null
 
 const historyFile = (): string => join(app.getPath('userData'), 'runs.json')
 export const toolsDir = (): string => join(app.getPath('userData'), 'tools')
@@ -57,6 +60,10 @@ export async function listRuns(): Promise<RunSummary[]> {
 
 export function cancelRun(runId: string): void {
   if (active && active.runId === runId) active.ctl.abort()
+}
+
+export function pauseRun(runId: string, paused: boolean): void {
+  if (active?.runId === runId && typeof paused === 'boolean') active.progress.setPaused(paused)
 }
 
 async function copyMaterials(src: string, dest: string, warn: (m: string) => void): Promise<void> {
@@ -144,11 +151,13 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
   const runDir = join(outputDir, uniqueName(runFolderName(title, new Date()), (n) => existsSync(join(outputDir, n))))
   await fs.mkdir(runDir, { recursive: true })
 
-  const summary: RunSummary = { runId, title, kind: req.kind ?? 'paper', runDir, startedAt: Date.now(), status: 'running' }
+  const projectId = req.projectId ?? DEFAULT_PROJECT
+  const ctl = new AbortController()
+  const progress = new RunProgress(ctl.signal, (metrics, paused) => emit({ type: 'progress', runId, metrics, paused }))
+  const summary: RunSummary = { runId, title, kind: req.kind ?? 'paper', runDir, startedAt: Date.now(), status: 'running', projectId, metrics: progress.metrics }
   history.push(summary)
   await saveHistory()
-  const ctl = new AbortController()
-  active = { runId, ctl }
+  active = { runId, ctl, progress }
 
   const logFile = join(runDir, 'run.log')
   const write = (level: 'info' | 'warn' | 'error', message: string): void => {
@@ -161,6 +170,8 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
     emit({ type: 'log', runId, level, message, time })
   }
   const log: Logger = {
+    checkpoint: progress.checkpoint,
+    count: progress.count,
     info: (m) => write('info', m),
     warn: (m) => write('warn', m),
     error: (m) => write('error', m),
@@ -176,6 +187,7 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
     let error: string | undefined
     try {
       const llm = createLLMClient({
+        checkpoint: progress.checkpoint,
         provider: req.provider,
         models: settings.models[req.provider],
         signal: ctl.signal,
@@ -185,10 +197,12 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
         onCall: (e) => emit({ type: 'llm', runId, label: e.label, role: e.role, model: e.model, phase: e.phase, ms: e.ms }),
         onNotice: (m) => log.warn(m)
       })
+      const cache = await cacheForRun(projectId, req.provider, settings.models[req.provider].researcher)
       const skills = await loadSkillsForRun(skillsDir(), req.skillIds)
+      await progress.checkpoint()
       if (skills.length) log.info(`Writing skills: ${skills.map(s => s.name).join(', ')}`)
       if (req.kind === 'review') {
-        summary.reviewPath = await runReview(req, { llm, log, skills, signal: ctl.signal, runDir, apiKey: settings.semanticScholarApiKey || undefined })
+        summary.reviewPath = await runReview(req, { llm, log, cache, skills, signal: ctl.signal, runDir, apiKey: settings.semanticScholarApiKey || undefined })
         summary.status = 'done'
         return
       }
@@ -211,6 +225,7 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
         engine
       })
       const ctx: RunContext = {
+        cache,
         llm,
         log,
         signal: ctl.signal,
@@ -231,6 +246,7 @@ async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string
       }
       const source = typeof templateDir === 'string' ? templateDir :
         await writeDraft(templateDir, join(runDir, 'venue'), builtInTemplatesDir())
+      await progress.checkpoint()
       pdfPath = await runPipeline(ctx, source)
       summary.status = 'done'
       summary.pdfPath = pdfPath

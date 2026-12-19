@@ -1,0 +1,22 @@
+.review-depth .option-detail + .option-line { margin-top: 12px; }
+.research-counters {
+  margin: 0 0 20px;
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  padding: 14px 0;
+  font-variant-numeric: tabular-nums;
+}
+.research-counters > div { padding: 0 16px; }
+.research-counters > div + div { border-left: 1px solid var(--rule-soft); }
+.research-counters dt { font-size: 12px; color: var(--ink-2); }
+.research-counters dd { margin: 3px 0 0; font-size: 22px; font-weight: 600; line-height: 1.2; }
+.page:has(.research-counters) .page-head h1 { overflow-wrap: anywhere; text-wrap: pretty; }
+@container (max-width: 880px) {
+  .research-counters > div { padding: 0 10px; }
+  .research-counters dd { font-size: 19px; }
+}
+@container (max-width: 670px) {
+  .research-counters { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 12px; }
+  .research-counters > div:nth-child(4) { border-left: 0; }
+  .page:has(.research-counters) .page-head { flex-wrap: wrap; gap: 10px; }
+}

@@ -1,15 +1,17 @@
 /**
  * Scholarly search for the literature agent. TypeScript replacement for PaperOrchestra's
  * utils/scholar_utils.py (Copyright 2026 Google LLC, Apache-2.0) and for the Gemini
- * Google-Search grounding step: every paper returned here exists in Semantic Scholar
- * (or OpenAlex as a fallback), so references are never invented by the model.
+ * Google-Search grounding step. Citation records come from public indexes or attached files.
  */
 import { sleep } from './util'
 
 export interface ScholarPaper {
-  source: 's2' | 'openalex' | 'local'
+  source: 's2' | 'openalex' | 'local' | 'crossref' | 'datacite' | 'openaire' | 'europepmc' | 'pubmed' | 'eric' | 'arxiv' | 'openreview' | 'hal' | 'plos' | 'inspire' | 'osti' | 'doaj' | 'nasa' | 'dblp'
+  foundIn?: string[]
   openAccess?: boolean
   pmcid?: string
+  pmid?: string
+  ericId?: string
   openAlexId?: string
   landingUrls?: string[]
   pdfUrls?: string[]
@@ -274,9 +276,9 @@ function fromOpenAlex(r: any): ScholarPaper | null {
   }
 }
 
-export async function searchOpenAlex(query: string, opts: { limit?: number; signal?: AbortSignal; openAccessOnly?: boolean } = {}): Promise<ScholarPaper[]> {
+export async function searchOpenAlex(query: string, opts: { limit?: number; signal?: AbortSignal; openAccessOnly?: boolean; quickFallback?: boolean } = {}): Promise<ScholarPaper[]> {
   const url = `https://api.openalex.org/works?${new URLSearchParams({ search: query, 'per-page': String(opts.limit ?? 15) })}`
-  const json = (await limitedGetJSON(opts.openAccessOnly ? url + '&filter=is_oa:true' : url, openAlexLimiter, {}, opts.signal)) as any
+  const json = (await limitedGetJSON(opts.openAccessOnly ? url + '&filter=is_oa:true' : url, openAlexLimiter, {}, opts.signal, opts.quickFallback ? 0 : timing.maxRetries)) as any
   const data: any[] = Array.isArray(json?.results) ? json.results : []
   return data.map(fromOpenAlex).filter((p): p is ScholarPaper => p !== null && (!opts.openAccessOnly || !!p.openAccess))
 }
@@ -362,6 +364,8 @@ export async function findAccess(papers: ScholarPaper[], signal: AbortSignal, fo
 export function withAccess(paper: ScholarPaper, details?: ScholarPaper): ScholarPaper {
   if (!details) return paper
   return { ...paper, openAccess: paper.openAccess || details.openAccess,
+    foundIn: [...new Set([...(paper.foundIn ?? [paper.source]), ...(details.foundIn ?? [])])],
+    arxivId: paper.arxivId || details.arxivId, pmid: paper.pmid || details.pmid, ericId: paper.ericId || details.ericId,
     pmcid: paper.pmcid || details.pmcid,
     pdfUrls: pdfLinks([...(paper.pdfUrls ?? []), ...(details.pdfUrls ?? [])]),
     landingUrls: pdfLinks([...(paper.landingUrls ?? []), ...(details.landingUrls ?? [])]) }

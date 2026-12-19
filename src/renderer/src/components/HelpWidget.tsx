@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../store'
 import { Icon } from './ui'
+import { available, chooseProvider, PROVIDERS } from '../../../shared/providers'
 import type { ProviderId } from '../../../shared/ipc'
 
 const suggestions: Record<string, string> = {
@@ -13,15 +14,17 @@ const suggestions: Record<string, string> = {
   Settings: 'Which model handles my review?',
   Skills: 'How do I use a skill for just one paper?'
 }
-type Turn = { question: string; answer: string }
+type Turn = { provider: ProviderId; question: string; answer: string }
 interface Props { screen: string; open: boolean; onOpen: (open: boolean) => void }
 
 export default function HelpWidget({ screen, open, onOpen }: Props): JSX.Element {
   const { state, dispatch } = useStore()
   const [provider, setProvider] = useState<ProviderId>()
-  const choice = provider ?? state.settings?.provider ?? 'claude'
+  const choice = chooseProvider(state.tools, provider ?? state.settings?.provider)
+  const connected = available(state.tools, choice)
   const [question, setQuestion] = useState('')
-  const [turns, setTurns] = useState<Turn[]>([])
+  const [historyByProvider, setTurns] = useState<Turn[]>([])
+  const turns = historyByProvider.filter(t => t.provider === choice)
   const [pending, setPending] = useState('')
   const [error, setError] = useState('')
   const input = useRef<HTMLTextAreaElement>(null)
@@ -32,16 +35,16 @@ export default function HelpWidget({ screen, open, onOpen }: Props): JSX.Element
     if (!open) return
     if (!pending) input.current?.focus()
     if (history.current) history.current.scrollTop = history.current.scrollHeight
-  }, [open, pending, turns])
+  }, [open, pending, historyByProvider, choice])
   const ask = async (text: string): Promise<void> => {
     const q = text.trim()
-    if (!q || pending) return
+    if (!q || pending || !connected) return
     setPending(q)
     setError('')
     setQuestion('')
     try {
-      const answer = await window.api.askHelp(q, choice, screen, turns.slice(-3))
-      setTurns(old => [...old.slice(-19), { question: q, answer }])
+      const answer = await window.api.askHelp(q, choice, screen, turns.slice(-3).map(({ question, answer }) => ({ question, answer })))
+      setTurns(old => [...old.slice(-19), { provider: choice, question: q, answer }])
     } catch (err) {
       setQuestion(q)
       setError(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err))
@@ -58,7 +61,7 @@ export default function HelpWidget({ screen, open, onOpen }: Props): JSX.Element
         {!turns.length && !pending && <div className="assistant-start">
           <h3>What would you like to do?</h3>
           <p>Get step-by-step help with Paper Orchestrator.</p>
-          <button onClick={() => void ask(suggestions[screen] ?? 'How do I get started?')}>{suggestions[screen] ?? 'How do I get started?'} <Icon name="arrow" /></button>
+          <button disabled={!connected} onClick={() => void ask(suggestions[screen] ?? 'How do I get started?')}>{suggestions[screen] ?? 'How do I get started?'} <Icon name="arrow" /></button>
         </div>}
         {turns.map((t, i) => <div key={i}><p className="question">{t.question}</p><p className="answer">{t.answer}</p></div>)}
         {pending && <><p className="question">{pending}</p><p className="hint">Checking the guide…</p></>}
@@ -69,14 +72,15 @@ export default function HelpWidget({ screen, open, onOpen }: Props): JSX.Element
           value={question} onChange={e => setQuestion(e.target.value)}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void ask(question) } }} />
         <div className="chat-controls">
-          <select aria-label="Answer with" className="input" disabled={!!pending} value={choice} onChange={e => {
+          <select aria-label="Answer with" className="input" disabled={!!pending || !connected} value={choice} onChange={e => {
             setProvider(e.target.value as ProviderId); setTurns([]); setError('')
-          }}><option value="claude">Claude</option><option value="chatgpt">ChatGPT</option></select>
+          }}>{PROVIDERS.map(({id,name}) => <option key={id} value={id} disabled={!available(state.tools,id)}>{name}{available(state.tools,id) ? '' : ' · Unavailable'}</option>)}</select>
           <button className="link" onClick={() => { onOpen(false); dispatch({ t: 'screen', screen: 'help' }) }}>Guides</button>
           {pending ? <button className="btn" onClick={() => void window.api.cancelHelp()}>Stop</button> :
-            <button className="btn primary" disabled={!question.trim()} onClick={() => void ask(question)}>Send <Icon name="arrow" /></button>}
+            <button className="btn primary" disabled={!connected || !question.trim()} onClick={() => void ask(question)}>Send <Icon name="arrow" /></button>}
         </div>
-        <p className="hint">Uses your plan and recent chat. No research files attached.</p>
+        <p className="hint">{connected ? 'Uses your plan and recent chat. No research files attached.' : !state.tools ? 'Checking connection…' :
+          <button className="link" onClick={() => { onOpen(false); dispatch({ t: 'screen', screen: 'setup' }) }}>Connect an AI provider in Setup</button>}</p>
       </div>
     </section>}
     <button className="help-launch" ref={launcher} aria-expanded={open} aria-controls={open ? 'assistant' : undefined} aria-label={open ? 'Minimize AI help' : 'Ask AI'}

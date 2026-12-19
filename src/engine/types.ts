@@ -48,6 +48,8 @@ export type StageId = 'setup' | 'outline' | 'literature' | 'plotting' | 'writing
 export type StageStatus = 'pending' | 'running' | 'done' | 'skipped' | 'failed'
 
 export interface Logger {
+  checkpoint?(): Promise<void>
+  count?(metric: import('../shared/research').Counter, n?: number): void
   info(message: string): void
   warn(message: string): void
   error(message: string): void
@@ -103,6 +105,7 @@ export interface RunSettings {
 }
 
 export interface RunContext {
+  cache?: import('./research-cache').ResearchCache
   llm: LLMClient
   log: Logger
   signal: AbortSignal

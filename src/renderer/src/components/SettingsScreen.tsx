@@ -4,10 +4,7 @@ import { useStore } from '../store'
 import { Field, PathLine, Page, ProviderPicker, QueryMark, ROLE_INFO, Switch, roleColor } from './ui'
 
 const ROLES: Role[] = ['planner', 'critic', 'writer', 'researcher', 'plotter', 'fast']
-const PROVIDERS: { id: ProviderId; name: string }[] = [
-  { id: 'claude', name: 'Claude' },
-  { id: 'chatgpt', name: 'ChatGPT' }
-]
+import { available, chooseProvider, PROVIDERS, providerStatus } from '../../../shared/providers'
 
 export default function SettingsScreen(): JSX.Element {
   const { state, reloadSettings } = useStore()
@@ -62,8 +59,8 @@ export default function SettingsScreen(): JSX.Element {
       <div className="set-grid">
         <section className="card set-card">
           <h2 className="section-title">Default provider</h2>
-          <div style={{ maxWidth: 520 }}><ProviderPicker value={s.provider} onChange={(v) => set('provider', v)} /></div>
-          <p className="hint">You can still switch for each paper on New paper.</p>
+          <div style={{ maxWidth: 520 }}><ProviderPicker value={chooseProvider(state.tools, s.provider)} onChange={(v) => set('provider', v)} /></div>
+          <p className="hint">ChatGPT is the default. Connect accounts in Setup. If only one is connected, the app selects it for new requests.</p>
         </section>
 
         <section className="card set-card">
@@ -92,6 +89,8 @@ export default function SettingsScreen(): JSX.Element {
                       <input
                         className="input"
                         aria-label={`${p.name} model for ${ROLE_INFO[r].label}`}
+                        disabled={!available(state.tools, p.id)}
+                        title={providerStatus(state.tools, p.id)}
                         value={s.models[p.id][r]}
                         placeholder={p.id === 'chatgpt' ? 'Codex default' : 'Claude Code default'}
                         onChange={(e) => setModel(p.id, r, e.target.value)}

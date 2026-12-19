@@ -69,7 +69,7 @@ beforeEach(async () => {
     log: { info() {}, warn: (m) => warnings.push(m), error() {}, stage() {} },
     signal: new AbortController().signal,
     paths,
-    settings: { provider: 'claude', researchCutoff: '2024-06', usePlotting: false, maxReflections: 1, plottingCriticRounds: 1, concurrency: 3, toolchain: { latex: null, python: null } }
+    settings: { sources: { indexes: ['s2', 'openalex'] }, provider: 'claude', researchCutoff: '2024-06', usePlotting: false, maxReflections: 1, plottingCriticRounds: 1, concurrency: 3, toolchain: { latex: null, python: null } }
   }
 })
 

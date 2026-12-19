@@ -40,7 +40,7 @@ async function request(url: URL, signal: AbortSignal, accept: string): Promise<I
     const req = get(url, {
       signal, agent: false, family: target.family,
       lookup: (_host, _opts, done) => done(null, target.address, target.family),
-      headers: { Accept: accept, 'Accept-Encoding': 'identity', 'User-Agent': 'PaperOrchestrator/0.5.1 (scholarly article reader)' }
+      headers: { Accept: accept, 'Accept-Encoding': 'identity', 'User-Agent': 'PaperOrchestrator/0.6.0 (scholarly article reader)' }
     }, resolve).once('error', reject)
     req.setTimeout(40000, () => req.destroy(new Error('Timed out')))
   })

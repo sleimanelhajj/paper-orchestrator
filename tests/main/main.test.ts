@@ -1,14 +1,20 @@
 import { describe, it, expect } from 'vitest'
-import { defaultSettings, deepMerge, validateSettings } from '../../src/main/settings-core'
+import { defaultSettings, deepMerge, settingsFromDisk, validateSettings } from '../../src/main/settings-core'
 import { sanitizeTitle, runFolderName, uniqueName, markStaleRuns, friendlyError } from '../../src/main/runs-core'
 import { parseTemplateMeta, templateDisplayName, templateInfo } from '../../src/main/templates-core'
 
 describe('settings', () => {
   const d = defaultSettings('C:/Users/x/Documents')
   it('defaults', () => {
-    expect(d.provider).toBe('claude')
+    expect(d.provider).toBe('chatgpt')
     expect(d.models.claude.planner).toBe('opus')
     expect(d.outputDir).toBe('C:/Users/x/Documents/Paper Orchestrator')
+  })
+  it('changes the legacy default once and honors choices saved after upgrading', () => {
+    const legacy = { provider: 'claude', concurrency: 8 }
+    expect(settingsFromDisk(legacy, d)).toMatchObject({ provider: 'chatgpt', concurrency: 8 })
+    expect(settingsFromDisk({ ...legacy, providerChosen: true }, d).provider).toBe('claude')
+    expect(validateSettings(legacy, d).provider).toBe('claude')
   })
   it('deep merges partial models', () => {
     const s = validateSettings({ models: { claude: { writer: 'haiku' } }, concurrency: 5 }, d)
@@ -18,7 +24,7 @@ describe('settings', () => {
   })
   it('rejects bad values', () => {
     const s = validateSettings({ provider: 'x', concurrency: 'abc', maxReflections: 99, outputDir: '  ' }, d)
-    expect(s.provider).toBe('claude')
+    expect(s.provider).toBe('chatgpt')
     expect(s.concurrency).toBe(3)
     expect(s.maxReflections).toBe(10)
     expect(s.outputDir).toBe(d.outputDir)
