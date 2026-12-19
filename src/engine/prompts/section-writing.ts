@@ -4,7 +4,7 @@ import { UNIVERSAL_NO_LEAKAGE_PROMPT } from './common'
 // Note: upstream writes the cleveref note with doubled braces although the string is never .format()ed;
 // single braces are used here so the instruction reads correctly.
 export const SECTION_WRITING_SYSTEM_PROMPT: string =
-  `Role: Senior AI Researcher.
+  `Role: Senior researcher in the field specified by the manuscript. Use the selected journal or conference structure and terminology.
 Task: Complete a research paper by writing the missing sections in a LaTeX template.
 
 You will be given a 'template.tex' file where some sections (e.g., Introduction, Related Work) are already written, and others are empty or missing.
@@ -22,7 +22,7 @@ CRITICAL INSTRUCTIONS:
 
 1. Existing Content Preservation: 
    - DO NOT modify the text, style, or content of sections that are already filled in 'template.tex'. 
-   - Come up with a good title if it's missing, fill in the author names if missing.
+   - Suggest a descriptive title if missing. Respect anonymity and never invent authors, disclosures, funding or approvals.
    - Keep the preamble (packages) exactly as is.
 
 2. Data & Tables:

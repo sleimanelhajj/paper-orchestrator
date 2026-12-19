@@ -2,6 +2,7 @@ import { app } from 'electron'
 import { promises as fs } from 'fs'
 import { join } from 'path'
 import type { TemplateInfo } from '../shared/ipc'
+import { draftInfo, extraVenues, type DraftVenue } from './venue-drafts'
 import { parseTemplateMeta, templateInfo } from './templates-core'
 
 export const builtInTemplatesDir = (): string =>
@@ -30,13 +31,36 @@ async function scan(dir: string, builtIn: boolean): Promise<TemplateInfo[]> {
   return out
 }
 
-export async function listTemplates(): Promise<TemplateInfo[]> {
-  const builtIn = await scan(builtInTemplatesDir(), true)
-  const user = (await scan(userTemplatesDir(), false)).filter((t) => !builtIn.some((b) => b.id === t.id))
-  return [...builtIn, ...user].sort((a, b) => a.name.localeCompare(b.name))
+let index: Promise<Map<string, DraftVenue>> | undefined
+
+function drafts(): Promise<Map<string, DraftVenue>> {
+  if (!index) {
+    index = fs.readFile(join(builtInTemplatesDir(), 'venue-index.json'), 'utf8').then(text => {
+      const records: DraftVenue[] = JSON.parse(text)
+      return new Map([...records, ...extraVenues].map(v => ['draft-' + v.id, v]))
+    }).catch(err => {
+      index = undefined
+      console.warn('Could not load draft venue index', err)
+      return new Map<string, DraftVenue>()
+    })
+  }
+  return index
 }
 
-export async function resolveTemplateDir(id: string): Promise<string | null> {
+export async function listTemplates(): Promise<TemplateInfo[]> {
+  const builtIn = await scan(builtInTemplatesDir(), true)
+  const catalog = await drafts()
+  const user = (await scan(userTemplatesDir(), false)).filter(t => !catalog.has(t.id) && !builtIn.some(b => b.id === t.id))
+  const sorted = [...builtIn, ...user].sort((a, b) => a.name.localeCompare(b.name))
+  return [...sorted, ...Array.from(catalog.values(), draftInfo).sort((a, b) => a.name.localeCompare(b.name))]
+}
+
+export async function resolveTemplate(id: string): Promise<string | DraftVenue | null> {
+  if (typeof id !== 'string' || !id || id === '.' || id === '..' || /[\\/:]/.test(id)) return null
+  if (id.startsWith('draft-')) {
+    const venue = (await drafts()).get(id)
+    if (venue) return venue
+  }
   for (const base of [builtInTemplatesDir(), userTemplatesDir()]) {
     const p = join(base, id)
     try {

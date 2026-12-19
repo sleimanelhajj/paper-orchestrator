@@ -105,10 +105,11 @@ async function limitedGetJSON(
   url: string,
   limiter: RateLimiter,
   headers: Record<string, string>,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  retries = timing.maxRetries
 ): Promise<unknown> {
   let lastErr: unknown
-  for (let attempt = 0; attempt <= timing.maxRetries; attempt++) {
+  for (let attempt = 0; attempt <= retries; attempt++) {
     if (signal?.aborted) throw new Error('aborted')
     await limiter.schedule(signal)
     const timeout = AbortSignal.timeout(timing.timeoutMs)
@@ -144,7 +145,7 @@ export function isPaperAllowed(paper: { publicationDate?: string; year?: number 
   if (!cutoff) return true
   const c = cutoff.split('-').map((x) => parseInt(x, 10))
   if (c.some((n) => Number.isNaN(n))) return true
-  const [cy, cm = 12, cd = 1] = c
+  const [cy, cm = 12, cd = 31] = c
   let py: number | undefined
   let pm: number | undefined
   let pd: number | undefined
@@ -198,13 +199,13 @@ function fromS2(r: any): ScholarPaper | null {
 
 export async function searchSemanticScholar(
   query: string,
-  opts: { limit?: number; apiKey?: string; signal?: AbortSignal } = {}
+  opts: { limit?: number; apiKey?: string; signal?: AbortSignal; quickFallback?: boolean } = {}
 ): Promise<ScholarPaper[]> {
   const limit = opts.limit ?? 15
   const url = `${S2_BASE}/paper/search?${new URLSearchParams({ query, limit: String(limit), fields: S2_FIELDS })}`
   const headers: Record<string, string> = opts.apiKey ? { 'x-api-key': opts.apiKey } : {}
   s2Limiter.minIntervalMs = opts.apiKey ? timing.s2KeyedIntervalMs : timing.s2IntervalMs
-  const json = (await limitedGetJSON(url, s2Limiter, headers, opts.signal)) as any
+  const json = (await limitedGetJSON(url, s2Limiter, headers, opts.signal, opts.quickFallback ? 0 : timing.maxRetries)) as any
   const data: any[] = Array.isArray(json?.data) ? json.data : []
   return data.map(fromS2).filter((p): p is ScholarPaper => p !== null)
 }
@@ -263,7 +264,7 @@ export interface SearchResult {
  */
 export async function searchPapers(
   query: string,
-  opts: { limit?: number; apiKey?: string; cutoff?: string; signal?: AbortSignal } = {}
+  opts: { limit?: number; apiKey?: string; cutoff?: string; signal?: AbortSignal; quickFallback?: boolean } = {}
 ): Promise<SearchResult> {
   let papers: ScholarPaper[] = []
   let error: string | undefined

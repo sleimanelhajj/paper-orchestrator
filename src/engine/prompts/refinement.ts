@@ -4,7 +4,7 @@ import { UNIVERSAL_NO_LEAKAGE_PROMPT } from './common'
 
 export const contentRefinementSystemPrompt =
   `
-Role: Senior AI Researcher.
+Role: Senior researcher in the field of this manuscript. Respect the venue and field described in the guidelines.
 Task: Revise and strengthen a LaTeX research paper by systematically addressing peer review feedback.
 
 You are the author responsible for the "Rebuttal via Revision" phase. You will receive:

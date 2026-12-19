@@ -19,6 +19,8 @@ const api: PaperApi = {
     ipcRenderer.on(IPC.runEvent, h)
     return () => ipcRenderer.removeListener(IPC.runEvent, h)
   },
+  askHelp: (question, provider) => ipcRenderer.invoke(IPC.askHelp, question, provider),
+  cancelHelp: () => ipcRenderer.invoke(IPC.cancelHelp),
   appVersion: () => ipcRenderer.invoke(IPC.appVersion),
   listSkills: () => ipcRenderer.invoke(IPC.listSkills),
   importSkill: (kind) => ipcRenderer.invoke(IPC.importSkill, kind),

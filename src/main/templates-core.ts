@@ -2,6 +2,7 @@ import type { TemplateInfo, VenueKind } from '../shared/ipc'
 
 /** Optional metadata file in a template folder. */
 export interface TemplateMeta {
+  draft?: boolean
   name?: string
   kind?: VenueKind
   field?: string
@@ -14,11 +15,13 @@ const KIND_LABEL: Record<VenueKind, string> = { conference: 'Conference', journa
 
 /** Builds the picker entry from the folder id and its template.json (if any). */
 export function templateInfo(id: string, builtIn: boolean, meta: TemplateMeta | null): TemplateInfo {
-  const base = (meta?.name ?? '').trim() || templateDisplayName(id)
+  const base = (typeof meta?.name === 'string' && meta.name.trim()) || templateDisplayName(id)
   const kind = meta?.kind === 'conference' || meta?.kind === 'journal' ? meta.kind : undefined
   return {
     id,
     builtIn,
+    ...(meta?.draft === true ? { draft: true } : {}),
+    ...(meta?.engine === 'pdflatex' ? { engine: meta.engine } : {}),
     name: kind ? `${base} (${KIND_LABEL[kind]})` : base,
     kind,
     field: typeof meta?.field === 'string' && meta.field.trim() ? meta.field.trim() : undefined,

@@ -11,6 +11,13 @@ export const STAGES: { id: StageId; label: string; blurb: string }[] = [
   { id: 'finalize', label: 'PDF', blurb: 'Compiling the final PDF' }
 ]
 
+export const REVIEW_STAGES: typeof STAGES = [
+  { id: 'setup', label: 'Search plan', blurb: 'Turning the question into search terms' },
+  { id: 'literature', label: 'Search', blurb: 'Finding dated abstracts and removing duplicates' },
+  { id: 'writing', label: 'Synthesis', blurb: 'Comparing evidence and checking source numbers' },
+  { id: 'finalize', label: 'Report', blurb: 'Saving the review and reference files' }
+]
+
 export interface LogLine {
   level: 'info' | 'warn' | 'error'
   message: string
@@ -41,7 +48,7 @@ export interface RunState {
   logs: LogLine[]
   agents: AgentCall[]
   callsDone: number
-  done?: { ok: boolean; pdfPath?: string; runDir: string; error?: string }
+  done?: { ok: boolean; pdfPath?: string; reviewPath?: string; runDir: string; error?: string }
   /** Stop was clicked; waiting for the run to wind down. */
   stopping?: boolean
   /** What was chosen on New paper (only for runs started in this session). */
@@ -49,13 +56,14 @@ export interface RunState {
 }
 
 export interface RunMeta {
+  kind?: 'paper' | 'review'
   template: string
   provider: 'claude' | 'chatgpt'
   skills: string[]
   outputDir: string
 }
 
-export type Screen = 'new' | 'runs' | 'setup' | 'settings' | 'run' | 'skills'
+export type Screen = 'home' | 'review' | 'help' | 'new' | 'runs' | 'setup' | 'settings' | 'run' | 'skills'
 
 export interface AppState {
   screen: Screen
@@ -173,7 +181,7 @@ function reduce(s: AppState, a: Action): AppState {
         const stages = Object.fromEntries(
           Object.entries(prev.stages).map(([id, st]) => [id, st.status === 'running' && !e.ok ? { ...st, status: 'failed' as StageStatus, changedAt: Date.now() } : st])
         ) as RunState['stages']
-        run = { ...prev, stages, agents: [], stopping: false, done: { ok: e.ok, pdfPath: e.pdfPath, runDir: e.runDir, error: e.error } }
+        run = { ...prev, stages, agents: [], stopping: false, done: { ok: e.ok, pdfPath: e.pdfPath, reviewPath: e.reviewPath, runDir: e.runDir, error: e.error } }
       }
       return { ...s, runs: { ...s.runs, [e.runId]: run } }
     }
@@ -201,7 +209,7 @@ export function setupReady(tools: ToolCheck[] | null, provider?: string): boolea
 
 export function StoreProvider({ children }: { children: ReactNode }): JSX.Element {
   const [state, dispatch] = useReducer(reduce, {
-    screen: 'new',
+    screen: 'home',
     currentRunId: null,
     runs: {},
     setupLog: [],
@@ -240,8 +248,7 @@ export function StoreProvider({ children }: { children: ReactNode }): JSX.Elemen
       dispatch({ t: 'settings', settings })
       dispatch({ t: 'templates', templates })
       dispatch({ t: 'skills', skills })
-      const tools = await recheck()
-      if (!setupReady(tools, settings.provider)) dispatch({ t: 'screen', screen: 'setup' })
+      await recheck()
     })()
     return () => {
       off()

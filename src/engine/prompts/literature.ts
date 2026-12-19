@@ -5,7 +5,7 @@ import { UNIVERSAL_NO_LEAKAGE_PROMPT } from './common'
 export function literatureWriterPrompt(args: { paperCount: number; minCitePaperCount: number; cutoffDate: string }): string {
   const { paperCount, minCitePaperCount, cutoffDate } = args
   return (
-    `Role: Senior AI Researcher.
+    `Role: Senior researcher in the discipline of the selected venue and study.
 Task: Write the introduction and related work section of a paper.
 
 You will be given a 'template.tex', this is the initial skeleton we outlined for you. 

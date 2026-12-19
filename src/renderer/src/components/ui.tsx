@@ -70,6 +70,10 @@ export function PathLine({ path, empty, onPick, pickLabel }: { path: string; emp
 /* ---------- icons (one stroke family) ---------- */
 
 const PATHS: Record<string, ReactNode> = {
+  home: <><path d="m1.5 7 6.5-5.5L14.5 7M3 6v8h3.6V9.5h2.8V14H13V6" /></>,
+  review: <><circle cx="6.8" cy="6.8" r="4.8" /><path d="M10.5 10.5 14.5 14.5M5 5.7h3.6M5 8h2" /></>,
+  help: <><circle cx="8" cy="8" r="6.3" /><path d="M6 6a2 2 0 1 1 3.3 1.5Q8 8.2 8 9.1M8 11.5v.1" /></>,
+  arrow: <path d="M2 8h11.5m-5-5 5 5-5 5" />,
   plus: <path d="M8 3v10M3 8h10" />,
   runs: <path d="M3 4h10M3 8h10M3 12h6" />,
   skills: <><path d="M10.5 2.5l3 3-7.5 7.5H3v-3z" /><path d="M9 4l3 3" /></>,

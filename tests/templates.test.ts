@@ -11,6 +11,16 @@ describe('built-in venue templates', () => {
     expect(ids.length).toBeGreaterThanOrEqual(30)
   })
 
+  it('lets the ACL package set the bibliography style exactly once', () => {
+    const read = (file: string): string => readFileSync(path.join(ROOT, 'acl2027', file), 'utf8')
+    const tex = read('template.tex')
+    expect(tex).toMatch(/^\\usepackage(?:\[[^\]]*\])?\{acl\}/m)
+    expect(read('acl.sty')).toMatch(/^\\bibliographystyle\{acl_natbib\}/m)
+    expect(existsSync(path.join(ROOT, 'acl2027', 'acl_natbib.bst'))).toBe(true)
+    expect(tex).not.toMatch(/\\bibliographystyle\s*\{/)
+    expect(read('guidelines.md')).not.toMatch(/\\bibliographystyle\s*\{/)
+  })
+
   for (const id of ids) {
     describe(id, () => {
       const dir = path.join(ROOT, id)

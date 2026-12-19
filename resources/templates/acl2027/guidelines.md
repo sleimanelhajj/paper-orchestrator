@@ -2,7 +2,7 @@
 
 ## Format and template
 * Use the official `acl.sty` and `acl_natbib.bst` from the acl-org style files (included, unmodified; authors must not modify style files). Preamble: `\documentclass[11pt]{article}` and `\usepackage[review]{acl}` (anonymous review). Use `[final]` only for the camera-ready. Keep `times`, `latexsym`, `fontenc`, `inputenc`, `microtype`, `inconsolata` as in the kit.
-* Two-column. Bibliography: `\bibliography{references}` and `\bibliographystyle{acl_natbib}` (author-year natbib: `\citep`, `\citet`). Include DOI/URL fields in BibTeX where possible.
+* Use two columns and author-year citations with `\citep` or `\citet`. Write only `\bibliography{references}` for the bibliography. The `acl.sty` package already selects `acl_natbib`, so adding another `\bibliographystyle` command causes a BibTeX error. Include DOI or URL fields in BibTeX where possible.
 * Do not change margins, fonts or spacing. Use pdfLaTeX (LuaLaTeX/XeLaTeX only for non-Latin scripts).
 
 ## Length

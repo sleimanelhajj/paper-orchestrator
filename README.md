@@ -4,7 +4,7 @@
 
 # Paper Orchestrator
 
-**Turn your research notes and experiment logs into a LaTeX paper, using your own Claude or ChatGPT plan.**
+**Explore the literature from a question or turn your own experiments into a LaTeX paper with Claude or ChatGPT.**
 
 ### [⬇ Download for Windows](https://github.com/sleimanelhajj/paper-orchestrator/releases/latest)
 
@@ -18,9 +18,17 @@ Run the installer, get a desktop shortcut, and updates arrive automatically.
 
 Paper Orchestrator is a Windows desktop app built on [PaperOrchestra](https://github.com/google-research/paper-orchestra) (Google's multi-agent paper-writing pipeline). You give it a short idea file and an experimental log; a team of AI agents drafts an outline, searches the literature, makes plots, writes each section, refines the draft with reviewer-style feedback, and compiles a PDF.
 
-## Your own account, no API keys
+**Welcome** explains both workflows. The **Help Center** includes searchable offline guides and optional AI answers through your selected provider. See the [user guide](docs/USER_GUIDE.md).
 
-The app does not use API keys and has no server. It runs the **official command-line tools already on your machine**:
+## Standalone literature review
+
+Start with a question, optional inclusion criteria, a date range and a maximum of 10, 20 or 40 sources. Only the researcher runs. It searches Semantic Scholar with OpenAlex as a fallback, screens dated abstracts and assembles a narrative review with linked citations. You can run it without a materials folder, Python or LaTeX.
+
+Open `review.html` in a browser to read or print the review. Edit `review.md`, import `references.bib`, or inspect the selected sources and search record in `sources.json` and `search.json`. Check the original papers before relying on a claim. Search coverage is selective.
+
+## Your own account
+
+The AI providers use your subscription. You can optionally add a Semantic Scholar key for literature searches. The app runs the official command-line tools installed on your machine.
 
 - **Claude**: the Claude Code CLI, signed in with your Claude plan.
 - **ChatGPT**: the OpenAI Codex CLI, signed in with "Sign in with ChatGPT".
@@ -35,7 +43,7 @@ The app has a Setup screen that checks each requirement and guides you:
 2. **LaTeX**: click the one-click install of [tectonic](https://tectonic-typesetting.github.io/), a small LaTeX engine.
 3. **Python + matplotlib** (optional): only needed for auto-generated plots.
 
-## Preparing a materials folder
+## Preparing a materials folder for a full paper
 
 Make a folder containing:
 
@@ -47,7 +55,7 @@ Make a folder containing:
 
 See [`examples/sample-materials`](examples/sample-materials) for a ready-made fictional example.
 
-## The pipeline
+## The full-paper pipeline
 
 ```
 outline  →  literature search  ‖  plot generation  →  section writing  →  refinement  →  PDF
@@ -68,7 +76,11 @@ All of these are configurable in Settings, for both providers.
 
 ## Venue templates
 
-36 built-in templates, each with the venue's own section order, required statements, length limits and a `guidelines.md` the agents follow (facts checked against official pages on 2026-12-19; anything unconfirmed is marked in the file):
+**11,722 choices across 29 fields**, including 1,991 conference entries and 9,731 journal entries. Search by title, abbreviation, topic or ISSN. Filter by type, field and format.
+
+**Drafts** include 11,686 venue profiles with subject-specific structure, writing guidance and shared LaTeX layouts. The catalog includes bibliographic metadata from [OpenAlex](https://openalex.org/) (CC0). Field assignments are approximate. Confirm scope, deadlines, policies and formatting against the current official author instructions.
+
+**Venue kits** include 36 templates with venue-specific section order, required statements and a `guidelines.md` file for the agents.
 
 - **Bioinformatics conferences:** ISMB/ECCB 2027, RECOMB 2027, ACM-BCB 2027, IEEE BIBM 2026, PSB 2027, WABI 2026, MLCB 2026, MICCAI 2026
 - **Bioinformatics journals:** Bioinformatics, Briefings in Bioinformatics, Nucleic Acids Research, Bioinformatics Advances, NAR Genomics and Bioinformatics, PLOS Computational Biology, BMC Bioinformatics, Genome Biology, Nature Methods, Nature Communications, IEEE/ACM TCBB, Computers in Biology and Medicine, Journal of Biomedical Informatics, Cell Systems

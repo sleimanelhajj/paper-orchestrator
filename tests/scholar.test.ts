@@ -20,6 +20,8 @@ describe('isPaperAllowed', () => {
   it('excludes papers after the cutoff month and keeps earlier ones', () => {
     expect(isPaperAllowed({ publicationDate: '2024-05-01' }, '2024-06')).toBe(true)
     expect(isPaperAllowed({ publicationDate: '2024-07-10' }, '2024-06')).toBe(false)
+    expect(isPaperAllowed({ publicationDate: '2024-06-30' }, '2024-06')).toBe(true)
+    expect(isPaperAllowed({ publicationDate: '2024-06-30' }, '2024-06-29')).toBe(false)
     expect(isPaperAllowed({ year: 2025 }, '2024-06')).toBe(false)
     expect(isPaperAllowed({ year: 2023 }, '2024-06')).toBe(true)
     expect(isPaperAllowed({}, '2024-06')).toBe(true)
@@ -83,6 +85,15 @@ describe('searchPapers', () => {
     const r = await searchPapers('q', { cutoff: '2024-06' })
     expect(r.papers[0]).toMatchObject({ title: 'OA Paper', abstract: 'Hello world', doi: '10.1/x', source: 'openalex' })
     expect(r.error).toBeUndefined()
+  })
+
+  it('quickly falls back for an unkeyed review without retrying a rate-limited search', async () => {
+    const fetchMock = vi.fn(async (url: string) =>
+      String(url).includes('semanticscholar') ? json({}, 429) : json({ results: [{ title: 'Found on OpenAlex', publication_year: 2020 }] }))
+    vi.stubGlobal('fetch', fetchMock)
+    const result = await searchPapers('q', { quickFallback: true })
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(result.papers[0].source).toBe('openalex')
   })
 
   it('reports an error instead of throwing when everything is unreachable', async () => {

@@ -3,6 +3,7 @@ import { promises as fs } from 'fs'
 import { IPC, type AppSettings, type SkillImportKind, type ToolCheck } from '../shared/ipc'
 import { checkTools, installTool, signIn, type ToolOverrides } from '../engine/setup'
 import { loadSettings, saveSettings } from './settings'
+import { askHelp, cancelHelp } from './help'
 import { listTemplates } from './templates'
 import { importSkillMain, listSkillsMain, readSkillMain, removeSkillMain, setSkillEnabledMain } from './skills'
 import { cancelRun, listRuns, startRun, toolsDir } from './runs'
@@ -50,5 +51,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   ipcMain.handle(IPC.setSkillEnabled, (_e, id: string, enabled: boolean) => setSkillEnabledMain(id, !!enabled))
   ipcMain.handle(IPC.removeSkill, (_e, id: string) => removeSkillMain(id))
   ipcMain.handle(IPC.readSkill, (_e, id: string) => readSkillMain(id))
+  ipcMain.handle(IPC.askHelp, (_e, question, provider) => askHelp(question, provider))
+  ipcMain.handle(IPC.cancelHelp, () => cancelHelp())
   ipcMain.handle(IPC.appVersion, () => app.getVersion())
 }

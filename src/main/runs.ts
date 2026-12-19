@@ -9,13 +9,15 @@ import { randomUUID } from 'crypto'
 import { IPC, type RunEvent, type RunSummary, type StartRunRequest } from '../shared/ipc'
 import type { Logger, RunContext } from '../engine/types'
 import { CancelledError } from '../engine/types'
+import { runReview, validateReview } from '../engine/agents/review'
 import { buildRunPaths, runPipeline } from '../engine/pipeline'
 import { createLLMClient, ProviderAuthError, ProviderLimitError } from '../engine/llm'
 import { detectToolchain, findCli } from '../engine/setup'
 import { loadSkillsForRun } from '../engine/skills'
 import { loadSettings } from './settings'
 import { skillsDir } from './skills'
-import { resolveTemplateDir } from './templates'
+import { builtInTemplatesDir, resolveTemplate } from './templates'
+import { writeDraft, type DraftVenue } from './venue-drafts'
 import { parseTemplateMeta } from './templates-core'
 import { friendlyError, markStaleRuns, runFolderName, uniqueName } from './runs-core'
 
@@ -74,9 +76,21 @@ async function copyMaterials(src: string, dest: string, warn: (m: string) => voi
   if (total > 200 * 1024 * 1024) warn(`Materials folder is large (${Math.round(total / 1048576)} MB). Consider removing big files.`)
 }
 
+let starting = false
+
 export async function startRun(req: StartRunRequest, wc: WebContents): Promise<string> {
+  if (starting || active) throw new Error('A run is already in progress. Wait for it to finish or cancel it first.')
+  starting = true
+  try {
+    return await prepareRun(req, wc)
+  } finally {
+    starting = false
+  }
+}
+
+async function prepareRun(req: StartRunRequest, wc: WebContents): Promise<string> {
   await initRuns()
-  if (active) throw new Error('A run is already in progress. Wait for it to finish or cancel it first.')
+  if (req.provider !== 'claude' && req.provider !== 'chatgpt') throw new Error('Choose Claude or ChatGPT.')
   const settings = await loadSettings()
   const outputDir = req.outputDir?.trim() || settings.outputDir
   const runId = randomUUID()
@@ -84,19 +98,28 @@ export async function startRun(req: StartRunRequest, wc: WebContents): Promise<s
     if (!wc.isDestroyed()) wc.send(IPC.runEvent, e)
   }
 
-  const templateDir = await resolveTemplateDir(req.templateId)
-  if (!templateDir) throw new Error(`Template "${req.templateId}" was not found.`)
-  const templateMeta = parseTemplateMeta(await fs.readFile(join(templateDir, 'template.json'), 'utf8').catch(() => null))
-  const engine = templateMeta?.engine === 'pdflatex' ? ('pdflatex' as const) : undefined
-  if (engine) {
-    // fail before any model call: this venue's official style refuses to build without pdfLaTeX
-    const probe = await detectToolchain({ latexPath: settings.latexPath || undefined, toolsDir: toolsDir(), engine })
-    if (!probe.latex) {
-      throw new Error(
-        `${templateMeta?.name ?? req.templateId} needs pdfLaTeX: its official style file does not build with the built-in LaTeX engine (tectonic). Install MiKTeX (miktex.org) or TeX Live, or pick another venue.`
-      )
+  let templateDir: string | DraftVenue | null = null
+  let engine: 'pdflatex' | undefined
+  if (req.kind === 'review') {
+    validateReview(req)
+  } else {
+    templateDir = await resolveTemplate(req.templateId)
+    if (!templateDir) throw new Error(`Template "${req.templateId}" was not found.`)
+    const templateMeta = typeof templateDir === 'string'
+      ? parseTemplateMeta(await fs.readFile(join(templateDir, 'template.json'), 'utf8').catch(() => null)) : null
+    engine = templateMeta?.engine === 'pdflatex' ? ('pdflatex' as const) : undefined
+    if (engine) {
+      // fail before any model call: this venue's official style refuses to build without pdfLaTeX
+      const probe = await detectToolchain({ latexPath: settings.latexPath || undefined, toolsDir: toolsDir(), engine })
+      if (!probe.latex) {
+        throw new Error(
+          `${templateMeta?.name ?? req.templateId} needs pdfLaTeX: its official style file does not build with the built-in LaTeX engine (tectonic). Install MiKTeX (miktex.org) or TeX Live, or pick another venue.`
+        )
+      }
     }
+    if (!req.ideaFile || !req.experimentalLogFile) throw new Error('Choose an idea file and an experimental log file.')
   }
+  const title = req.kind === 'review' ? req.topic.trim() : req.title
   const cliId = req.provider === 'claude' ? 'claude' : 'codex'
   const cliPath = await findCli(cliId)
   if (!cliPath) {
@@ -104,13 +127,12 @@ export async function startRun(req: StartRunRequest, wc: WebContents): Promise<s
       `The ${req.provider === 'claude' ? 'Claude Code' : 'OpenAI Codex'} CLI was not found. Open Setup and install it, then sign in.`
     )
   }
-  if (!req.ideaFile || !req.experimentalLogFile) throw new Error('Choose an idea file and an experimental log file.')
 
   await fs.mkdir(outputDir, { recursive: true })
-  const runDir = join(outputDir, uniqueName(runFolderName(req.title, new Date()), (n) => existsSync(join(outputDir, n))))
+  const runDir = join(outputDir, uniqueName(runFolderName(title, new Date()), (n) => existsSync(join(outputDir, n))))
   await fs.mkdir(runDir, { recursive: true })
 
-  const summary: RunSummary = { runId, title: req.title, runDir, startedAt: Date.now(), status: 'running' }
+  const summary: RunSummary = { runId, title, kind: req.kind ?? 'paper', runDir, startedAt: Date.now(), status: 'running' }
   history.push(summary)
   await saveHistory()
   const ctl = new AbortController()
@@ -141,6 +163,22 @@ export async function startRun(req: StartRunRequest, wc: WebContents): Promise<s
     let pdfPath: string | undefined
     let error: string | undefined
     try {
+      const llm = createLLMClient({
+        provider: req.provider,
+        models: settings.models[req.provider],
+        signal: ctl.signal,
+        workDir: runDir,
+        maxParallel: settings.concurrency,
+        cliPaths: { claude: req.provider === 'claude' ? cliPath : null, codex: req.provider === 'chatgpt' ? cliPath : null },
+        onCall: (e) => emit({ type: 'llm', runId, label: e.label, role: e.role, model: e.model, phase: e.phase, ms: e.ms }),
+        onNotice: (m) => log.warn(m)
+      })
+      if (req.kind === 'review') {
+        summary.reviewPath = await runReview(req, { llm, log, signal: ctl.signal, runDir, apiKey: settings.semanticScholarApiKey || undefined })
+        summary.status = 'done'
+        return
+      }
+      if (!templateDir) throw new Error('Choose a template.')
       log.stage('setup', 'running', 'Preparing files')
       await copyMaterials(req.materialsDir, join(runDir, 'raw_materials'), (m) => log.warn(m))
       const toolchain = await detectToolchain({
@@ -152,16 +190,7 @@ export async function startRun(req: StartRunRequest, wc: WebContents): Promise<s
       const skills = await loadSkillsForRun(skillsDir(), req.skillIds).catch(() => [])
       if (skills.length) log.info(`Skills for this paper: ${skills.map((s) => s.name).join(', ')}`)
       const ctx: RunContext = {
-        llm: createLLMClient({
-          provider: req.provider,
-          models: settings.models[req.provider],
-          signal: ctl.signal,
-          workDir: runDir,
-          maxParallel: settings.concurrency,
-          cliPaths: { claude: req.provider === 'claude' ? cliPath : null, codex: req.provider === 'chatgpt' ? cliPath : null },
-          onCall: (e) => emit({ type: 'llm', runId, label: e.label, role: e.role, model: e.model, phase: e.phase, ms: e.ms }),
-          onNotice: (m) => log.warn(m)
-        }),
+        llm,
         log,
         signal: ctl.signal,
         paths: buildRunPaths(runDir, req.ideaFile, req.experimentalLogFile),
@@ -177,7 +206,9 @@ export async function startRun(req: StartRunRequest, wc: WebContents): Promise<s
           skills
         }
       }
-      pdfPath = await runPipeline(ctx, templateDir)
+      const source = typeof templateDir === 'string' ? templateDir :
+        await writeDraft(templateDir, join(runDir, 'venue'), builtInTemplatesDir())
+      pdfPath = await runPipeline(ctx, source)
       summary.status = 'done'
       summary.pdfPath = pdfPath
     } catch (err) {
@@ -195,7 +226,7 @@ export async function startRun(req: StartRunRequest, wc: WebContents): Promise<s
     } finally {
       active = null
       await saveHistory().catch(() => {})
-      emit({ type: 'done', runId, ok: summary.status === 'done', pdfPath, runDir, error })
+      emit({ type: 'done', runId, ok: summary.status === 'done', pdfPath, reviewPath: summary.reviewPath, runDir, error })
     }
   })()
 

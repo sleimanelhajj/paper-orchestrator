@@ -6,7 +6,7 @@ import { CheckMark, Icon, Page, StrikeMark } from './ui'
 const INFO: Record<ToolCheck['id'], { name: string; why: string; required: string }> = {
   claude: { name: 'Claude Code', why: 'Uses your Claude plan as the AI. The copy inside the Claude desktop app counts too.', required: 'Claude or ChatGPT' },
   codex: { name: 'Codex (ChatGPT)', why: 'Uses your ChatGPT plan as the AI, through “Sign in with ChatGPT”.', required: 'Claude or ChatGPT' },
-  latex: { name: 'LaTeX', why: 'Compiles the paper into a PDF. Tectonic downloads missing packages by itself.', required: 'Required' },
+  latex: { name: 'LaTeX', why: 'Compiles the paper into a PDF. Tectonic downloads missing packages by itself.', required: 'Full papers' },
   python: { name: 'Python', why: 'Only for drawing plots from your experiment data. Papers without plots work without it.', required: 'Optional' }
 }
 
@@ -61,7 +61,7 @@ export default function SetupScreen(): JSX.Element {
   return (
     <Page
       title="Setup"
-      lead="Paper Orchestrator uses programs already on your computer. Connect one AI plan and LaTeX, and you're ready to write."
+      lead="Connect one AI provider to review literature or ask for help. Add LaTeX to write full papers."
       actions={
         <button className="btn ghost" disabled={state.checking} onClick={() => void recheck()}>
           <Icon name="refresh" />
@@ -69,7 +69,7 @@ export default function SetupScreen(): JSX.Element {
         </button>
       }
     >
-      <p className="notice" style={{ marginBottom: 18 }}>You need only one of Claude or ChatGPT. Connect the one you pay for; you can switch for each paper.</p>
+      <p className="notice" style={{ marginBottom: 18 }}>You can choose Claude or ChatGPT for each paper, review or help question.</p>
       {err && <p className="alert" style={{ marginBottom: 18 }}>{err}</p>}
 
       <section className="card" aria-label="What this computer has">
@@ -146,7 +146,8 @@ export default function SetupScreen(): JSX.Element {
           <Icon name="plus" />
           Start a paper
         </button>
-        {!ready && tools && <span className="muted">{hasCli ? 'LaTeX is still needed.' : 'Connect Claude or ChatGPT, and install LaTeX.'}</span>}
+        <button className="btn big" disabled={!hasCli} onClick={() => dispatch({ t: 'screen', screen: 'review' })}>Literature review</button>
+        {!ready && tools && <span className="muted">{hasCli ? 'Full papers also need LaTeX.' : 'Connect Claude or ChatGPT.'}</span>}
       </div>
     </Page>
   )

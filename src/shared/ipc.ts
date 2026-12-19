@@ -67,6 +67,9 @@ export interface TemplateInfo {
   name: string
   builtIn: boolean
   /** From the template's template.json; absent for templates without one. */
+  keywords?: string
+  draft?: boolean
+  engine?: 'pdflatex'
   kind?: VenueKind
   /** Field grouping for the picker, e.g. "Bioinformatics" or "AI and machine learning". */
   field?: string
@@ -74,7 +77,22 @@ export interface TemplateInfo {
   summary?: string
 }
 
-export interface StartRunRequest {
+export interface ReviewOptions {
+  topic: string
+  focus: string
+  fromYear?: number
+  researchCutoff: string
+  maxSources: 10 | 20 | 40
+}
+
+export interface ReviewRequest extends ReviewOptions {
+  kind: 'review'
+  provider: ProviderId
+  outputDir: string
+}
+
+export interface PaperRequest {
+  kind?: 'paper'
   title: string // used for the run folder name
   /** Folder with the user's materials. Must contain the idea file and experimental log. */
   materialsDir: string
@@ -89,6 +107,8 @@ export interface StartRunRequest {
   /** Skills to apply to this paper. Omitted = every enabled skill. */
   skillIds?: string[]
 }
+
+export type StartRunRequest = PaperRequest | ReviewRequest
 
 /** A user-uploaded Claude skill (e.g. an AI-humanizer). Applied to the writing and refinement stages. */
 export interface SkillInfo {
@@ -111,9 +131,11 @@ export type RunEvent =
   | { type: 'stage'; runId: string; stage: StageId; status: StageStatus; detail?: string }
   | { type: 'log'; runId: string; level: 'info' | 'warn' | 'error'; message: string; time: number }
   | { type: 'llm'; runId: string; label: string; role: Role; model: string; phase: 'start' | 'end'; ms?: number }
-  | { type: 'done'; runId: string; ok: boolean; pdfPath?: string; runDir: string; error?: string }
+  | { type: 'done'; runId: string; ok: boolean; pdfPath?: string; reviewPath?: string; runDir: string; error?: string }
 
 export interface RunSummary {
+  kind?: 'review' | 'paper'
+  reviewPath?: string
   runId: string
   title: string
   runDir: string
@@ -138,6 +160,8 @@ export interface PaperApi {
   listRuns(): Promise<RunSummary[]>
   openPath(p: string): Promise<void>
   onRunEvent(cb: (e: RunEvent) => void): () => void
+  askHelp(question: string, provider: ProviderId): Promise<string>
+  cancelHelp(): Promise<void>
   appVersion(): Promise<string>
   listSkills(): Promise<SkillInfo[]>
   /** Opens a picker: 'file' = SKILL.md / .md / .txt / .zip, 'folder' = a skill folder. Null if cancelled. Throws a readable Error on a bad skill. */
@@ -162,6 +186,8 @@ export const IPC = {
   listRuns: 'run:list',
   openPath: 'shell:openPath',
   runEvent: 'run:event',
+  askHelp: 'help:ask',
+  cancelHelp: 'help:cancel',
   appVersion: 'app:version',
   listSkills: 'skills:list',
   importSkill: 'skills:import',

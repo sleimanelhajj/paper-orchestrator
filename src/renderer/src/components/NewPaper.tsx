@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { ProviderId, TemplateInfo } from '../../../shared/ipc'
+import VenuePicker from './VenuePicker'
+import type { ProviderId } from '../../../shared/ipc'
 import { useStore, setupReady } from '../store'
 import { Field, Icon, Page, PathLine, ProviderPicker, Switch } from './ui'
 
@@ -15,24 +16,6 @@ function pick(files: string[], keys: string[], exts: string[], exclude?: string)
     if (hit) return hit
   }
   return ''
-}
-
-const KIND_ORDER = { conference: 0, journal: 1 } as const
-
-/** "Bioinformatics · Conferences", "Bioinformatics · Journals", "AI and machine learning · Conferences", … */
-function groupTemplates(list: TemplateInfo[]): [string, TemplateInfo[]][] {
-  const groups = new Map<string, TemplateInfo[]>()
-  const sorted = [...list].sort(
-    (a, b) =>
-      (a.field ?? '~').localeCompare(b.field ?? '~') ||
-      (KIND_ORDER[a.kind ?? 'journal'] ?? 2) - (KIND_ORDER[b.kind ?? 'journal'] ?? 2) ||
-      a.name.localeCompare(b.name)
-  )
-  for (const t of sorted) {
-    const key = t.field ? `${t.field} · ${t.kind === 'journal' ? 'Journals' : t.kind === 'conference' ? 'Conferences' : 'Other'}` : 'Other templates'
-    groups.set(key, [...(groups.get(key) ?? []), t])
-  }
-  return [...groups.entries()]
 }
 
 export default function NewPaper(): JSX.Element {
@@ -55,7 +38,8 @@ export default function NewPaper(): JSX.Element {
   const prov: ProviderId = provider || settings?.provider || 'claude'
   const out = outDir || settings?.outputDir || ''
   const usePlots = plots ?? settings?.usePlotting ?? true
-  const tpl = template || state.templates[0]?.id || ''
+  const selected = state.templates.find(t => t.id === (template || 'cvpr2025')) ?? state.templates[0]
+  const tpl = selected?.id ?? ''
   // skills default to the ones switched on in Skills; the chips change it for this paper only
   const chosen = skillIds ?? state.skills.filter((s) => s.enabled).map((s) => s.id)
 
@@ -84,7 +68,8 @@ export default function NewPaper(): JSX.Element {
 
   const providerOk = setupReady(state.tools, prov)
   const missing = [!title.trim() && 'a title', !dir && 'a materials folder', dir && !idea && 'an idea file', dir && !log && 'an experimental log'].filter(Boolean) as string[]
-  const canStart = missing.length === 0 && !!tpl && !!out && /^\d{4}-\d{2}$/.test(cutoff) && !busy
+  const active = Object.values(state.runs).some(run => !run.done)
+  const canStart = !active && missing.length === 0 && !!tpl && !!out && /^\d{4}-\d{2}$/.test(cutoff) && !busy
 
   const start = async (): Promise<void> => {
     setBusy(true)
@@ -149,21 +134,10 @@ export default function NewPaper(): JSX.Element {
             </div>
           )}
 
-          <div className="grid2">
-            <Field label="Venue template" htmlFor="np-tpl" hint={state.templates.find((t) => t.id === tpl)?.summary}>
-              <select id="np-tpl" className="input" value={tpl} onChange={(e) => setTemplate(e.target.value)}>
-                {groupTemplates(state.templates).map(([group, list]) => (
-                  <optgroup key={group} label={group}>
-                    {list.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
-                  </optgroup>
-                ))}
-              </select>
-            </Field>
-            <Field label="Literature cutoff" hint="Papers newer than this month are left out." htmlFor="np-cut">
-              <input id="np-cut" className="input num" type="month" value={cutoff} onChange={(e) => setCutoff(e.target.value)} />
-            </Field>
-          </div>
-
+          <VenuePicker templates={state.templates} selected={selected} onChange={setTemplate} />
+          <Field label="Literature cutoff" htmlFor="np-cut" hint="Papers newer than this month are left out.">
+            <input id="np-cut" className="input num" type="month" value={cutoff} onChange={(e) => setCutoff(e.target.value)} />
+          </Field>
           <Field label="Figures">
             <Switch checked={usePlots} onChange={setPlots} label="Draw plots from the experiment data" />
           </Field>
@@ -211,8 +185,9 @@ export default function NewPaper(): JSX.Element {
         <button className="btn primary big" disabled={!canStart} onClick={() => void start()}>
           {busy ? 'Starting…' : 'Start writing'}
         </button>
-        {!busy && missing.length > 0 && <span className="muted">Still needed: {missing.join(', ')}.</span>}
-        {!busy && missing.length === 0 && <span className="muted">Takes a while. You can leave it running and come back.</span>}
+        {active && <span className="muted">A run is already in progress.</span>}
+        {!active && !busy && missing.length > 0 && <span className="muted">Still needed: {missing.join(', ')}.</span>}
+        {!active && !busy && missing.length === 0 && <span className="muted">Takes a while. You can leave it running and come back.</span>}
       </div>
     </Page>
   )

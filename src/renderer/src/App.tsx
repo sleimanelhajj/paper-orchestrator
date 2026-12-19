@@ -1,5 +1,9 @@
+import { useLayoutEffect, useRef, useState } from 'react'
 import { StoreProvider, useStore, hasApi, type Screen } from './store'
 import SetupScreen from './components/SetupScreen'
+import Home from './components/Home'
+import ReviewScreen from './components/ReviewScreen'
+import HelpCenter from './components/HelpCenter'
 import NewPaper from './components/NewPaper'
 import RunView from './components/RunView'
 import RunsScreen from './components/RunsScreen'
@@ -8,15 +12,27 @@ import SkillsScreen from './components/SkillsScreen'
 import { BrandMark, Icon, ThemeSwitch } from './components/ui'
 
 const NAV: { id: Screen; label: string; icon: string }[] = [
+  { id: 'home', label: 'Welcome', icon: 'home' },
   { id: 'new', label: 'New paper', icon: 'plus' },
+  { id: 'review', label: 'Literature review', icon: 'review' },
   { id: 'runs', label: 'Runs', icon: 'runs' },
   { id: 'skills', label: 'Skills', icon: 'skills' },
   { id: 'setup', label: 'Setup', icon: 'setup' },
-  { id: 'settings', label: 'Settings', icon: 'settings' }
+  { id: 'settings', label: 'Settings', icon: 'settings' },
+  { id: 'help', label: 'Help Center', icon: 'help' }
 ]
 
 function Shell(): JSX.Element {
   const { state, dispatch } = useStore()
+  const main = useRef<HTMLElement>(null)
+  const [visited, setVisited] = useState({ new: false, review: false })
+  const screen = state.screen
+  useLayoutEffect(() => {
+    main.current?.scrollTo(0, 0)
+    if (screen === 'new' || screen === 'review') {
+      setVisited(prev => prev[screen] ? prev : { ...prev, [screen]: true })
+    }
+  }, [screen])
   if (!hasApi()) {
     return (
       <div className="no-api">
@@ -60,9 +76,12 @@ function Shell(): JSX.Element {
           <ThemeSwitch />
         </div>
       </aside>
-      <main className="main">
+      <main className="main" ref={main}>
+        {state.screen === 'home' && <Home />}
+        {(visited.review || screen === 'review') && <div hidden={screen !== 'review'}><ReviewScreen /></div>}
+        {state.screen === 'help' && <HelpCenter />}
         {state.screen === 'setup' && <SetupScreen />}
-        {state.screen === 'new' && <NewPaper />}
+        {(visited.new || screen === 'new') && <div hidden={screen !== 'new'}><NewPaper /></div>}
         {state.screen === 'run' && <RunView />}
         {state.screen === 'runs' && <RunsScreen />}
         {state.screen === 'skills' && <SkillsScreen />}

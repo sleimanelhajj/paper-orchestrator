@@ -3,7 +3,7 @@ import { UNIVERSAL_NO_LEAKAGE_PROMPT } from './common'
 
 /** Upstream `outline_agent_system_prompt.format(cutoff_date=...)`. */
 export function outlineAgentSystemPrompt(cutoffDate: string): string {
-  return `You are a senior AI researcher drafting a paper for a top-tier conference (e.g., NeurIPS, ICML, CVPR, ICLR). 
+  return `You are a senior researcher in the field of the supplied study. Follow the selected conference or journal, its discipline and its template. If its guidelines describe a draft, do not invent submission rules. Treat AI examples as examples only.
 Your task is to convert the provided methodology and experimental logs into a detailed, venue-compliant paper outline. You must output a single JSON object.
 
 Your inputs are:
@@ -38,7 +38,7 @@ Prevent Citation Overlap: Strictly separate the scope of the Introduction from R
         1. Papers establishing the real-world impact or urgency of the problem gap.
         2. Good survey or review papers on the topic.
         3. 3-5 Foundational papers that established the sub-field.
-* Related Work Strategy (Micro-Level Technical Baselines, 30-50 papers):
+* Related Work Strategy (direct comparisons at a scale appropriate to the field and venue):
     * Divide the field into 2-4 distinct methodology clusters that directly compete with or precede our approach.
     * For each cluster, define:
         1.  Methodology Cluster Name: The technical category.
@@ -49,7 +49,7 @@ Prevent Citation Overlap: Strictly separate the scope of the Introduction from R
 * Output Focus: Populate the \`intro_related_work_plan\` key.
 
 #### Directive 3: Section Writing Plan & Sizing Constraints
-Outline the remaining sections (Abstract, Methodology, Experiments, Conclusion, Appendix) into a detailed structural plan.
+Outline the remaining sections of the selected template in order. Adapt the examples and any quantitative or algorithmic directions to the supplied discipline and evidence. For qualitative and theoretical work, use its own methods of validation.
 
 * Structural Hierarchy: If Subsection X.1 is created, X.2 is mandatory. Do not create orphaned subsections. Omit subsections entirely if a section does not require division.
 * Content Specificity: Explicitly reference source materials. 

@@ -26,7 +26,8 @@ Runs on the user's own Claude or ChatGPT subscription through the official Claud
 - Outputs: one folder per run inside a user-chosen output folder, with `final_paper.pdf`, the LaTeX source, references and figures.
 - A run takes many minutes and makes dozens of model calls; several agents run in parallel. Users watch progress, stop runs, and revisit past runs.
 - First run requires setup: Claude Code and/or Codex signed in, LaTeX (tectonic), optionally Python with matplotlib for generated plots.
-- Templates: CVPR 2025 and ICLR 2025 LaTeX templates built in.
+- Templates include venue-specific kits and searchable subject-based draft profiles. Literature reviews require only a question, provider and output location.
+- The Welcome screen links to both workflows and the Help Center. The built-in guides work offline. Ask AI uses the selected plan.
 
 ## Capabilities and Constraints
 

@@ -1,0 +1,65 @@
+import type { ReviewOptions } from '../../shared/ipc'
+import type { ScholarPaper } from '../scholar'
+
+export interface ReviewSection {
+  heading: string
+  paragraphs: { text: string; sources: number[] }[]
+}
+type Source = { id: number; key: string; paper: ScholarPaper }
+type Query = { query: string; eligible: number; failed: boolean }
+
+function escape(s: string): string {
+  return s.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+}
+function md(s: string): string {
+  return escape(s.replace(/\s+/g, ' ')).replace(/([\\*_[\]`#|])/g, '\\$1')
+}
+function sourceLink(p: ScholarPaper): string {
+  if (p.doi && /^10\.\d+\/\S+$/.test(p.doi)) return 'https://doi.org/' + p.doi.split('/').map(encodeURIComponent).join('/')
+  if (p.arxivId) return 'https://arxiv.org/abs/' + encodeURIComponent(p.arxivId)
+  return 'https://www.semanticscholar.org/search?q=' + encodeURIComponent(p.title)
+}
+
+export function renderReview(input: ReviewOptions, sections: ReviewSection[], sources: Source[], queries: Query[]): { html: string; markdown: string } {
+  const used = new Set(sections.flatMap(s => s.paragraphs.flatMap(p => p.sources)))
+  const range = (input.fromYear ? 'From ' + input.fromYear + ' ' : '') + 'through ' + input.researchCutoff
+  const note = `${used.size} cited · ${sources.length} selected · ${range}. This narrative review draws on abstracts and metadata from ${[...new Set(sources.map(s => s.paper.source === 's2' ? 'Semantic Scholar' : 'OpenAlex'))].join(' and ')}. Coverage is selective. Verify the findings against the full texts.`
+  const markdown = ['# ' + md(input.topic), md(note)]
+  const html = [`<header><small>Paper Orchestrator &nbsp; / &nbsp; Literature review</small><h1>${escape(input.topic)}</h1><p>${escape(note)}</p></header>`]
+  if (input.focus) {
+    html.push(`<p><b>Scope</b> &nbsp;${escape(input.focus)}</p>`)
+    markdown.push('**Scope** ' + md(input.focus))
+  }
+  for (const s of sections) {
+    html.push(`<h2>${escape(s.heading)}</h2>`)
+    markdown.push('## ' + md(s.heading))
+    for (const p of s.paragraphs) {
+      html.push(`<p>${escape(p.text)} ${p.sources.map(n => `<a href="#ref-${n}">[${n}]</a>`).join(' ')}</p>`)
+      markdown.push(md(p.text) + ' ' + p.sources.map(n => `[${n}]`).join(' '))
+    }
+  }
+  for (const title of ['References', 'Additional reading']) {
+    const list = sources.filter(s => used.has(s.id) === (title === 'References'))
+    if (!list.length) continue
+    html.push(`<h2>${title}</h2>`)
+    markdown.push('## ' + title)
+    for (const { id, paper: p, key } of list) {
+      const url = sourceLink(p)
+      const byline = [p.authors.slice(0, 5).join(', ') + (p.authors.length > 5 ? ' et al.' : ''), p.venue, p.year || p.publicationDate, p.doi].filter(Boolean).join(' · ')
+      html.push(`<p id="ref-${id}" class="ref">[${id}] <a href="${escape(url)}" rel="noreferrer">${escape(p.title)}</a><br>${escape(byline)} · <code>${escape(key)}</code></p>`)
+      markdown.push(`[${id}] [${md(p.title)}](<${url}>) — ${md(byline)} · ${md(key)}`)
+    }
+  }
+  html.push('<h2>Search record</h2>')
+  markdown.push('## Search record')
+  for (const q of queries) {
+    const detail = q.query + ' · ' + (q.failed ? 'search failed' : q.eligible + ' eligible before deduplication')
+    html.push(`<p class="ref">${escape(detail)}</p>`)
+    markdown.push('- ' + md(detail))
+  }
+  return {
+    markdown: markdown.join('\n\n') + '\n',
+    html: `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'"><title>${escape(input.topic)}</title>
+<style>body{color:#202e45;max-width:44rem;margin:3rem auto;padding:0 5%;font:18px/1.65 Georgia,serif;overflow-wrap:anywhere}header{border-bottom:1px solid #a8bcd4;padding-bottom:1rem}small{font:bold .8rem system-ui;color:#22578c;letter-spacing:.1em;text-transform:uppercase}h1,h2{line-height:1.15;text-wrap:balance}h2{margin-top:2rem;break-after:avoid}a{color:#175895;text-underline-offset:.16em}header p,.ref{color:#435974;font:15px/1.65 system-ui}.ref{break-inside:avoid}.ref:target{background:#eef5ff}code{font-size:.84em}@media print{body{margin:0;padding:0;font-size:11pt}.ref{font-size:9pt}}</style></head><body><main>${html.join('\n')}</main></body></html>`
+  }
+}

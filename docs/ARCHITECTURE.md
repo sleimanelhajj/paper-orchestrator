@@ -51,9 +51,16 @@ src/
   main/                      Electron main process: window, IPC handlers, settings store, run manager
   preload/                   exposes window.api (PaperApi)
   renderer/                  React UI
-resources/templates/         LaTeX templates (cvpr2025, iclr2025), copied from upstream
+resources/templates/         36 venue kits and the offline draft index
 tests/                       vitest tests
 ```
+
+## Additional workflows in v0.4
+
+- `ReviewRequest` routes to `runReview` in `engine/agents/review.ts` after a shared run lock and provider check. Only the researcher role runs. It plans queries, screens dated abstracts, validates citation IDs and exports HTML, Markdown, BibTeX and JSON. Reviews skip the paper pipeline. Old history entries without a kind are treated as papers.
+- `shared/help.ts` provides the local guides and AI prompt. Explicit AI questions use the fast role in a fresh temporary folder with a separate cancellation controller.
+- `main/venue-drafts.ts` combines an offline index with supplemental conference entries. The selected layout, field guidance and venue record are written into the new run’s `venue` folder. They follow the same pipeline as a kit. Eight layout variants share six LaTeX classes or style families. See [IEEEtran](https://ctan.org/pkg/ieeetran), [acmart](https://ctan.org/pkg/acmart), [elsarticle](https://ctan.org/pkg/elsarticle), [llncs](https://ctan.org/pkg/llncs) and the source notes in the ACL kit. These are working drafts without guaranteed venue compliance.
+- Run `python scripts/refresh_venues.py <empty-cache-directory>` from the repository root to refresh `resources/templates/venue-index.json`. The script reads public [OpenAlex sources](https://api.openalex.org/sources) (CC0) ordered by citation count, up to 10,000 core journals and 2,500 conference records. It filters recent activity, removes duplicate identifiers and names, and uses title terms and indexed topics to estimate fields. Review the diff and update counts before release. The index ships offline.
 
 ## File contracts between stages
 

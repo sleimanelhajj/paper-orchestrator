@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { STAGES, useStore, newRunState, type StageState } from '../store'
+import { REVIEW_STAGES, STAGES, useStore, newRunState, type StageState } from '../store'
 import { CheckMark, Icon, Page, QueryMark, SkipMark, StrikeMark, WorkingDots, clock, fmtDuration, roleColor, useNow } from './ui'
 
 /** "22 of 31 searches", "2/3 figures", "round 2/3" -> 0.71 */
@@ -129,13 +129,15 @@ export default function RunView(): JSX.Element {
   const cancelled = /^Run cancelled/i.test(err)
   const modelIssue = /can't use the model|model .*not supported/i.test(err)
   const authIssue = !!err && !cancelled && !modelIssue && /not signed in|sign.?in|log.?in|login|usage limit|quota|rate.?limit|credit|401|403|429/i.test(err)
-  const live = STAGES.filter((s) => run.stages[s.id].status === 'running')
-  const doneCount = STAGES.filter((s) => ['done', 'skipped'].includes(run.stages[s.id].status)).length
+  const review = run.meta?.kind === 'review' || !!run.done?.reviewPath
+  const stages = review ? REVIEW_STAGES : STAGES
+  const live = stages.filter((s) => run.stages[s.id].status === 'running')
+  const doneCount = stages.filter((s) => ['done', 'skipped'].includes(run.stages[s.id].status)).length
 
   const isFresh = (st: StageState): boolean => !!st.changedAt && st.changedAt > seenUpTo
 
   const stop = async (): Promise<void> => {
-    if (!window.confirm('Stop this run? Work done so far stays in the run folder, but the paper will not be finished.')) return
+    if (!window.confirm('Stop this run? Completed files will stay in the run folder.')) return
     dispatch({ t: 'stopping', runId: run.runId })
     await window.api.cancelRun(run.runId)
   }
@@ -157,11 +159,11 @@ export default function RunView(): JSX.Element {
       </>
     )
   ) : run.done?.ok ? (
-    <span>Your paper is ready.</span>
+    <span>Your {review ? 'literature review' : 'paper'} is ready.</span>
   ) : cancelled ? (
     <span>You stopped this run.</span>
   ) : (
-    <span>The run stopped before the paper was finished.</span>
+    <span>The run stopped before it finished.</span>
   )
 
   return (
@@ -184,8 +186,9 @@ export default function RunView(): JSX.Element {
             {run.done.ok ? (
               <>
                 <h3>Finished</h3>
-                <p>The PDF and its LaTeX source are in the run folder. Check every claim, number and citation before you submit.</p>
+                <p>{review ? 'Open the report in your browser or edit review.md. Check the cited abstracts against the original papers. Your folder also contains BibTeX and the search record.' : 'The PDF and its LaTeX source are in the run folder. Check every claim, number and citation before you submit.'}</p>
                 <div className="actions">
+                  {run.done.reviewPath && <button className="btn primary" onClick={() => window.api.openPath(run.done!.reviewPath!)}><Icon name="review" />Open review</button>}
                   {run.done.pdfPath && <button className="btn primary" onClick={() => window.api.openPath(run.done!.pdfPath!)}><Icon name="pdf" />Open PDF</button>}
                   <button className="btn" onClick={() => window.api.openPath(run.done!.runDir)}><Icon name="folder" />Open folder</button>
                 </div>
@@ -195,14 +198,14 @@ export default function RunView(): JSX.Element {
                 <h3>{cancelled ? 'Run stopped' : 'Run failed'}</h3>
                 <p className="errtext">{err || 'Unknown error.'}</p>
                 {modelIssue && (
-                  <p>The chosen model isn't available to your account. <button className="link" onClick={() => dispatch({ t: 'screen', screen: 'settings' })}>Open Settings</button> to pick another, then start the paper again.</p>
+                  <p>The chosen model isn't available to your account. <button className="link" onClick={() => dispatch({ t: 'screen', screen: 'settings' })}>Open Settings</button> to pick another, then try again.</p>
                 )}
                 {authIssue && (
                   <p>This looks like a sign-in or usage-limit problem. <button className="link" onClick={() => dispatch({ t: 'screen', screen: 'setup' })}>Open Setup</button> to check your account, then try again.</p>
                 )}
                 <div className="actions">
                   <button className="btn" onClick={() => window.api.openPath(run.done!.runDir)}><Icon name="folder" />Open folder</button>
-                  <button className="btn ghost" onClick={() => dispatch({ t: 'screen', screen: 'new' })}><Icon name="plus" />New paper</button>
+                  <button className="btn ghost" onClick={() => dispatch({ t: 'screen', screen: review ? 'review' : 'new' })}><Icon name="plus" />{review ? 'New review' : 'New paper'}</button>
                 </div>
               </>
             )}
@@ -213,11 +216,11 @@ export default function RunView(): JSX.Element {
       <div className="run-grid">
         <section className="card" aria-label="Progress">
           <div className="galley-head">
-            <span>Galley · {STAGES.length} stages</span>
-            <span className="num">{doneCount} of {STAGES.length} marked done</span>
+            <span>Galley · {stages.length} stages</span>
+            <span className="num">{doneCount} of {stages.length} marked done</span>
           </div>
           <ol style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-            {STAGES.map((s, i) => {
+            {stages.map((s, i) => {
               const st = run.stages[s.id]
               return (
                 <li key={s.id} className={'gline ' + st.status + (isFresh(st) ? ' fresh' : '')}>
@@ -261,17 +264,17 @@ export default function RunView(): JSX.Element {
           </section>
 
           {run.meta && (
-            <section className="card" aria-label="This paper">
-              <div className="card-head"><h3>This paper</h3></div>
+            <section className="card" aria-label="Run details">
+              <div className="card-head"><h3>{review ? 'This review' : 'This paper'}</h3></div>
               <dl className="facts">
-                <dt>Template</dt><dd>{run.meta.template}</dd>
+                <dt>{review ? 'Scope' : 'Template'}</dt><dd>{run.meta.template}</dd>
                 <dt>Provider</dt><dd>{run.meta.provider === 'chatgpt' ? 'ChatGPT' : 'Claude'}</dd>
-                <dt>Skills</dt>
+                {!review && <><dt>Skills</dt>
                 <dd>
                   {run.meta.skills.length ? (
                     <span className="skillrow">{run.meta.skills.map((n) => <span key={n} className="chip static" aria-pressed="true">{n}</span>)}</span>
                   ) : 'None'}
-                </dd>
+                </dd></>}
                 <dt>Saves to</dt><dd>{run.meta.outputDir}</dd>
               </dl>
             </section>
