@@ -54,7 +54,7 @@ export class RateLimiter {
 export interface ScholarTiming {
   /** Minimum gap between Semantic Scholar requests without an API key. */
   s2IntervalMs: number
-  /** Minimum gap with an API key. */
+  /** Minimum gap with an API key. Keys start at 1 request per second on all endpoints. */
   s2KeyedIntervalMs: number
   openAlexIntervalMs: number
   retryBaseMs: number
@@ -62,14 +62,17 @@ export interface ScholarTiming {
   timeoutMs: number
 }
 
-const timing: ScholarTiming = {
+/** Shipped pacing. Semantic Scholar's introductory key limit is 1 request/second; 1050 ms keeps clock jitter from ever fitting two requests into one second. */
+export const DEFAULT_SCHOLAR_TIMING: Readonly<ScholarTiming> = Object.freeze({
   s2IntervalMs: 1100,
-  s2KeyedIntervalMs: 350,
+  s2KeyedIntervalMs: 1050,
   openAlexIntervalMs: 150,
   retryBaseMs: 2000,
   maxRetries: 4,
   timeoutMs: 20000
-}
+})
+
+const timing: ScholarTiming = { ...DEFAULT_SCHOLAR_TIMING }
 
 // One limiter per service for the whole process, so parallel searches share the budget.
 const s2Limiter = new RateLimiter(timing.s2IntervalMs)

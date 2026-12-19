@@ -92,3 +92,25 @@ describe('searchPapers', () => {
     expect(r.error).toMatch(/offline/)
   })
 })
+
+describe('Semantic Scholar pacing', () => {
+  it('ships at most 1 request per second with an API key, and slower without one', async () => {
+    const { DEFAULT_SCHOLAR_TIMING } = await import('../src/engine/scholar')
+    expect(DEFAULT_SCHOLAR_TIMING.s2KeyedIntervalMs).toBeGreaterThanOrEqual(1000)
+    expect(DEFAULT_SCHOLAR_TIMING.s2IntervalMs).toBeGreaterThanOrEqual(DEFAULT_SCHOLAR_TIMING.s2KeyedIntervalMs)
+  })
+
+  it('spaces keyed requests at least 1 second apart', async () => {
+    const { DEFAULT_SCHOLAR_TIMING, configureScholarTiming, searchSemanticScholar } = await import('../src/engine/scholar')
+    configureScholarTiming({ ...DEFAULT_SCHOLAR_TIMING })
+    const sent: number[] = []
+    vi.stubGlobal('fetch', vi.fn(async (_url: string, init?: { headers?: Record<string, string> }) => {
+      expect(init?.headers?.['x-api-key']).toBe('k')
+      sent.push(Date.now())
+      return new Response(JSON.stringify({ data: [] }), { status: 200, headers: { 'content-type': 'application/json' } })
+    }))
+    await Promise.all([searchSemanticScholar('a', { apiKey: 'k' }), searchSemanticScholar('b', { apiKey: 'k' }), searchSemanticScholar('c', { apiKey: 'k' })])
+    expect(sent).toHaveLength(3)
+    for (let i = 1; i < sent.length; i++) expect(sent[i] - sent[i - 1]).toBeGreaterThanOrEqual(1000)
+  }, 15000)
+})
