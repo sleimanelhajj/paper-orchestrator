@@ -1,5 +1,6 @@
 import { available, chooseProvider } from '../../../shared/providers'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { inProgress, newTab, type AnalysisTab } from '../analysis-sessions'
 import { ArrowUpRight, BookOpen, CheckCheck, Copy, FileSearch, History, Lightbulb, LoaderCircle, MessageSquareText, Search, Send, Square, Table2, TextQuote } from 'lucide-react'
 import type { Article, Claim, Insight, Passage, ResearchMode, ResearchResult } from '../../../shared/research'
 import type { RunSummary } from '../../../shared/ipc'
@@ -123,76 +124,74 @@ function LocalEvidence({ articles, claim }: { articles: Article[]; claim: string
 }
 
 export default function Insights({ mode }: { mode: ResearchMode }): JSX.Element {
-  const { workspace, project, articles, selection, refresh, loading } = useResearch()
+  const { workspace, project, articles, analyses, loading, setProject } = useResearch()
   const { state, dispatch } = useStore()
   const tool = tools[mode]
   const verify = mode === 'verify'
   const readable = articles.filter(a => a.file || a.abstract?.trim())
-  const [ids, setIds] = useState<string[]>(() => selection.length ? selection.filter(id => articles.some(a => a.id === id)) : verify ? [] : readable.slice(0, 12).map(a => a.id))
-  const [filter, setFilter] = useState('')
-  const [prompt, setPrompt] = useState('')
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState('')
+  const id = { projectId: project.id, mode }
+  const job = useSyncExternalStore(analyses.subscribe, analyses.status)
+  const current = useSyncExternalStore(analyses.subscribe, () => analyses.read(id))
+  const busy = inProgress(job) && analyses.owns(id)
+  const otherJob = job && inProgress(job) && !busy ? job : undefined
+  const history = workspace.results.filter(r => r.projectId === project.id && r.mode === mode).sort((a,b) => b.createdAt - a.createdAt)
+  const recent = mode === 'matrix' ? history[0] : undefined
+  const tab = current ?? newTab(mode, recent?.scope.filter(key => articles.some(a => a.id === key)) ??
+    (verify ? [] : readable.slice(0, 12).map(a => a.id)), [], recent)
+  const { ids, selection, prompt, filter, error, sourceTab, runId, result } = tab
+  const edit = (patch: Partial<AnalysisTab>) => analyses.edit(id, { ...(analyses.read(id) ?? tab), ...patch })
+  const setPrompt = (value: string) => edit({ prompt: value })
+  const setFilter = (value: string) => edit({ filter: value })
   const [runs, setRuns] = useState<RunSummary[]>([])
-  const [runId, setRunId] = useState('')
-  const [sourceTab, setSourceTab] = useState(!verify || !!selection.length)
-  const [result, setResult] = useState<ResearchResult>()
   const output = useRef<HTMLDivElement>(null)
   const selected = articles.filter(a => ids.includes(a.id))
   const usable = selected.some(a => !!a.file || !!a.abstract?.trim())
   const matches = (s: string): boolean => s.toLowerCase().includes(filter.trim().toLowerCase())
   const visible = articles.filter(a => matches([a.title, a.year, ...a.authors].join(' ')))
     .sort((a,b) => Number(selection.includes(b.id)) - Number(selection.includes(a.id)))
-  const history = workspace.results.filter(r => r.projectId === project.id && r.mode === mode).sort((a,b) => b.createdAt - a.createdAt)
   const reviewed = runs.filter(r => workspace.claims.some(c => c.runId === r.runId))
   const run = reviewed.find(r => r.runId === runId) ?? reviewed[0]
   const claims = workspace.claims.filter(c => c.runId === run?.runId && matches(c.text))
   const showClaims = verify && !sourceTab && !!run
   const needsInput = verify || mode === 'chat'
-  const choice = chooseProvider(state.tools, state.settings?.provider)
+  const choice = (busy && job?.provider) || chooseProvider(state.tools, state.settings?.provider)
   const connected = available(state.tools, choice)
-  const valid = connected && usable && (!needsInput || !!prompt.trim()) && !!ids.length && ids.length <= 40
+  const valid = !inProgress(job) && connected && usable && (!needsInput || !!prompt.trim()) && !!ids.length && ids.length <= 40
   const provider = choice === 'chatgpt' ? 'ChatGPT' : 'Claude'
-  const change = (next: string[]): void => { setIds(next); setError(''); setResult(undefined) }
+  const change = (next: string[]): void => edit({ ids: next, error: '', result: undefined })
+
+  useEffect(() => {
+    if (!job || !analyses.owns(id) || inProgress(job)) return
+    analyses.seen(id)
+  }, [analyses, job, project.id, mode])
+  useEffect(() => {
+    if (!result || busy || error) return
+    const frame = requestAnimationFrame(() => output.current?.scrollIntoView({ block: 'start' }))
+    return () => cancelAnimationFrame(frame)
+  }, [result?.id, busy, error])
 
   useEffect(() => {
     if (!verify) return
     let alive = true
     void window.api.listRuns().then(all => {
       if (alive) setRuns(all.filter(r => r.kind === 'review' && (r.projectId ?? 'general') === project.id))
-    }).catch(e => { if (alive) setError(errorMessage(e)) })
+    }).catch(e => { if (alive) edit({ error: errorMessage(e) }) })
     return () => { alive = false }
   }, [project.id, verify])
 
-  const show = (r: ResearchResult): void => {
-    setResult(r)
-    requestAnimationFrame(() => output.current?.scrollIntoView({ block: 'start' }))
-  }
   const choose = (c: Claim): void => {
-    setPrompt(c.text)
-    const cited = c.ids.filter(id => articles.some(a => a.id === id))
-    change(cited)
-    if (cited.length !== c.ids.length || !cited.length) setError('Some cited papers are missing from this project. Check your selection in Papers.')
+    const cited = c.ids.filter(key => articles.some(a => a.id === key))
+    edit({ ids: cited, prompt: c.text, result: undefined, error: cited.length !== c.ids.length || !cited.length ?
+      'Some cited papers are missing from this project. Check your selection in Papers.' : '' })
   }
-  const submit = async (): Promise<void> => {
-    if (busy || !valid) return
-    setBusy(true)
-    setError('')
-    try {
-      const answer = await window.api.research({ mode, provider: choice, projectId: project.id, ids, prompt: prompt.trim() || tool.hint })
-      if (mode === 'chat') setPrompt('')
-      show(answer)
-      await refresh()
-    } catch (e) { setError(errorMessage(e)) }
-    finally { setBusy(false) }
+  const submit = (): void => {
+    if (!valid) return
+    void analyses.run({ ...id, provider: choice, ids, prompt: prompt.trim() || tool.hint }, tab)
   }
-  const openHistory = (id: string): void => {
-    const r = history.find(item => item.id === id)
-    if (!r) { setResult(undefined); return }
-    setError('')
-    setPrompt(mode === 'chat' ? '' : r.prompt)
-    setIds(r.scope.filter(i => articles.some(a => a.id === i)))
-    show(r)
+  const openHistory = (key: string): void => {
+    const r = history.find(item => item.id === key)
+    if (!r) return edit({ result: undefined, error: '' })
+    edit({ result: r, error: '', prompt: mode === 'chat' ? '' : r.prompt, ids: r.scope.filter(i => articles.some(a => a.id === i)) })
   }
 
   const sameChat = mode === 'chat' && result ? history.filter(r => r.id !== result.id && r.createdAt < result.createdAt && r.scope.length === result.scope.length && r.scope.every(id => result.scope.includes(id))) : []
@@ -208,13 +207,13 @@ export default function Insights({ mode }: { mode: ResearchMode }): JSX.Element 
       <div className="ri-columns">
         <section className="card ri-selection" aria-label="Sources">
           {verify && !!run ? <div className="ri-tabs">
-            <button disabled={busy} aria-pressed={showClaims} onClick={() => { setSourceTab(false); setFilter('') }}>Review claims</button>
-            <button disabled={busy} aria-pressed={!showClaims} onClick={() => { setSourceTab(true); setFilter('') }}>Papers ({ids.length})</button>
+            <button disabled={busy} aria-pressed={showClaims} onClick={() => { edit({ sourceTab: false, filter: '' }) }}>Review claims</button>
+            <button disabled={busy} aria-pressed={!showClaims} onClick={() => { edit({ sourceTab: true, filter: '' }) }}>Papers ({ids.length})</button>
           </div> : <div className="ri-heading"><h3>Project papers</h3><span>{ids.length} selected</span></div>}
-          {showClaims && <select aria-label="Choose literature review" className="input" disabled={busy} value={run.runId} onChange={e => { setRunId(e.target.value); setPrompt(''); change([]); setFilter('') }}>
+          {showClaims && <select aria-label="Choose literature review" className="input" disabled={busy} value={run.runId} onChange={e => { edit({ runId: e.target.value, prompt: '', filter: '', ids: [], result: undefined, error: '' }) }}>
             {reviewed.map(r => <option key={r.runId} value={r.runId}>{date(r.startedAt)} · {r.title}</option>)}
           </select>}
-          <div className="ri-search"><Search size={15} /><input type="search" className="input" aria-label={showClaims ? 'Find a claim' : 'Find a paper'} placeholder={showClaims ? 'Find a claim' : 'Find a paper'} value={filter} onChange={e => setFilter(e.target.value)} /></div>
+          <div className="ri-search"><Search size={15} /><input type="search" disabled={busy} className="input" aria-label={showClaims ? 'Find a claim' : 'Find a paper'} placeholder={showClaims ? 'Find a claim' : 'Find a paper'} value={filter} onChange={e => setFilter(e.target.value)} /></div>
           {!showClaims && <div className="ri-bulk">
             <button className="link" disabled={busy || !visible.length} onClick={() => change(visible.filter(a => a.file || a.abstract).slice(0,40).map(a => a.id))}>Select {visible.length > 40 ? 'first 40' : 'readable'}</button>
             <button className="link" disabled={busy || !ids.length} onClick={() => change([])}>Clear</button>
@@ -239,17 +238,23 @@ export default function Insights({ mode }: { mode: ResearchMode }): JSX.Element 
             : <div className="ri-suggestions">{tool.suggestions.map(s => <button key={s} type="button" disabled={busy} onClick={() => setPrompt(s)}>{s}</button>)}</div>}
           <div className="ri-send">
             <div><strong>{paperCount(ids.length)} selected</strong>{connected ? <p>{provider} receives your question, selected excerpts{project.memory ? ', project notes' : ''}{mode === 'chat' ? ' and recent turns for this selection' : ''}.</p> : <p>{!state.tools ? 'Checking connection…' : <button className="link" onClick={() => dispatch({ t:'screen', screen:'setup' })}>Connect an AI provider in Setup</button>}</p>}</div>
-            {busy ? <button className="btn stop" onClick={() => void window.api.cancelResearch()}><Square size={13} />Stop</button>
+            {busy ? <button className="btn stop" disabled={job?.phase === 'stopping'} onClick={() => void analyses.stop(id)}><Square size={13} />{job?.phase === 'stopping' ? 'Stopping…' : 'Stop'}</button>
               : <button className="btn primary" onClick={() => void submit()} disabled={!valid}><Send size={15} />{tool.action}</button>}
           </div>
-          {busy && <p className="ri-status" role="status"><LoaderCircle size={15} />Reading excerpts and matching quotes…</p>}
+          {busy && <p className="ri-status" role="status"><LoaderCircle size={15} />{job?.phase === 'stopping' ? 'Stopping analysis…' : 'Reading excerpts and matching quotes… You can switch tabs.'}</p>}
+          {otherJob && <p className="ri-status" role="status">Another analysis is running.
+            <button className="link" onClick={() => {
+              if (otherJob.projectId !== project.id) setProject(otherJob.projectId)
+              dispatch({ t: 'screen', screen: otherJob.mode })
+            }}>View progress</button>
+          </p>}
           {!busy && (!!ids.length && !usable) && <p className="hint">Attach a PDF in Library or select a paper with readable text.</p>}
           {ids.length > 40 && <p className="hint">Narrow the selection to 40 papers.</p>}
           {error && <p role="alert" className="alert">{error}</p>}
         </section>
       </div>
       <div className="ri-output" ref={output}>
-        {result && <Results key={result.id} result={result} articles={articles} />}
+        {result && (!busy || mode === 'chat') && <Results key={result.id} result={result} articles={articles} />}
         {!!sameChat.length && <details className="ri-earlier"><summary>Earlier questions for this selection ({sameChat.length})</summary>
           {sameChat.map(r => <Results key={r.id} result={r} articles={articles} />)}</details>}
         {verify && !!selected.length && !!prompt.trim() && <LocalEvidence articles={selected} claim={prompt} />}

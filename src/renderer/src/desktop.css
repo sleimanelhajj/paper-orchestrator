@@ -53,6 +53,14 @@
 .desk-find { padding:0 7px 0 10px; border-color:var(--rule); font-size:12px; min-width:188px; background:var(--sheet-2); }
 .desk-find kbd { font:11px var(--sans); color:var(--ink-3); padding:1px 5px; margin-left:auto; border:1px solid var(--rule); background:var(--sheet); border-radius:4px; }
 .live-switch { padding:0 10px; color:var(--ok); background:var(--ok-wash); font-size:12px; font-weight:600; }
+.analysis-switch { white-space:nowrap; flex:none; }
+@media(max-width:1240px) {
+  .desk-bar:has(.analysis-switch) .desk-find { min-width:32px; padding:0; }
+  .desk-bar:has(.analysis-switch) .desk-find span,.desk-bar:has(.analysis-switch) .desk-find kbd { display:none; }
+}
+@media(max-width:975px) {
+  .desk-bar:has(.analysis-switch) .crumb-title,.desk-bar:has(.analysis-switch) .crumb-arrow { display:none; }
+}
 .desk-error { margin:16px 24px 0; }
 .desk .main { background:var(--ground); min-width:0; min-height:0; overflow-x:hidden; }
 .desk .page { max-width:1260px; padding:26px 30px 86px; }

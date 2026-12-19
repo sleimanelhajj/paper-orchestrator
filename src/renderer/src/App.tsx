@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import {
   Activity, ArrowRight, BookOpenCheck, BookOpenText, Boxes, Check, ChevronDown, ChevronRight,
   CircleHelp, FilePenLine, FileSearch, Folder, FolderPlus, LayoutDashboard, LibraryBig,
@@ -6,6 +6,7 @@ import {
   Search, Settings2, TableProperties, X, type LucideIcon
 } from 'lucide-react'
 import { StoreProvider, useStore, hasApi, type Screen } from './store'
+import { inProgress } from './analysis-sessions'
 import ResearchProvider, { errorMessage, useResearch } from './research'
 import type { Project, ResearchMode } from '../../shared/research'
 import SetupScreen from './components/SetupScreen'
@@ -117,7 +118,14 @@ function Palette({ close, go }: { close: () => void; go: (id: Screen) => void })
 
 function Shell(): JSX.Element {
   const { state, dispatch } = useStore()
-  const { project, articles, selection, setLibraryScope, openAnalysis, loading, error, refresh } = useResearch()
+  const { project, articles, analyses, setProject, setLibraryScope, openAnalysis, loading, error, refresh } = useResearch()
+  const job = useSyncExternalStore(analyses.subscribe, analyses.status)
+  const jobLabel = job && navigation.find(n => n[0] === job.mode)?.[1]
+  const openJob = () => {
+    if (!job) return
+    if (job.projectId !== project.id) setProject(job.projectId)
+    dispatch({ t: 'screen', screen: job.mode })
+  }
   const main = useRef<HTMLElement>(null)
   const [collapsed, collapse] = useState(() => localStorage.getItem('rail.collapsed') === 'yes')
   const [visited, setVisited] = useState({ new: false, review: false })
@@ -164,7 +172,8 @@ function Shell(): JSX.Element {
                 {!collapsed && <>{title}
                   {id === 'library' && !!articles.length && <span className="rail-total">{articles.length}</span>}
                   {id === 'setup' && state.tools && !providerReady && <span className="rail-status">!</span>}</>}
-                {id === 'runs' && running && <i className="rail-live"/>}
+                {((id === 'runs' && running) || (job?.projectId === project.id && job.mode === id && inProgress(job))) &&
+                  <i className="rail-live" aria-label="In progress"/>}
               </button>
             })}
           </div>)}
@@ -185,6 +194,12 @@ function Shell(): JSX.Element {
           </button>
           <ChevronRight size={14} className="crumb-arrow" /><span className="crumb-title">{label}</span>
           <div className="desk-spacer" />
+          {job && (job.mode !== screen || job.projectId !== project.id) &&
+            <button className="live-switch analysis-switch" onClick={openJob} title={'Open ' + jobLabel}
+              aria-label={'Open ' + jobLabel + (inProgress(job) ? ' progress' : ' result')}>
+              {inProgress(job) ? <Activity size={14}/> : job.phase === 'ready' ? <Check size={14}/> : <CircleHelp size={14}/>}
+              <span>{jobLabel} {job.phase === 'ready' ? 'ready' : job.phase === 'failed' ? 'stopped' : job.phase}</span>
+            </button>}
           {running && <button className="live-switch" onClick={() => dispatch({ t: 'screen', screen: 'run', runId: running.runId })}>
             {running.paused ? <Pause size={13} /> : <Activity size={14} />}{running.paused ? 'Paused' : 'Run active'}</button>}
           <button className="desk-find" onClick={() => pop('palette')} aria-label="Find papers or tools" title="Find papers or tools">
@@ -200,7 +215,7 @@ function Shell(): JSX.Element {
           {screen === 'help' && <HelpCenter onAsk={() => setHelpOpen(true)} />}
           {screen === 'library' && <Library />}
           {insights.includes(screen) && loading && <div className="page" role="status">Loading papers…</div>}
-          {insights.includes(screen) && !loading && <Insights key={project.id + screen + selection.join()} mode={screen as ResearchMode} />}
+          {insights.includes(screen) && !loading && <Insights key={project.id + '/' + screen} mode={screen as ResearchMode} />}
           {screen === 'setup' && <SetupScreen />}
           {(visited.new || screen === 'new') && <div key={'new-' + project.id} hidden={screen !== 'new'}><NewPaper /></div>}
           {screen === 'run' && <RunView />}

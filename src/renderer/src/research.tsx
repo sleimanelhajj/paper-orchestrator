@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { DEFAULT_PROJECT, type Article, type Project, type ResearchAction, type ResearchMode, type Workspace } from '../../shared/research'
+import { AnalysisSessions, keepAnalyses } from './analysis-sessions'
 import { useStore } from './store'
 
 const initial: Workspace = {
@@ -20,7 +21,7 @@ interface ResearchState {
   update: (action: ResearchAction) => Promise<void>
   setProject: (id: string) => void
   openAnalysis: (mode: ResearchMode, ids: string[]) => void
-  selection: string[]
+  analyses: AnalysisSessions
   search: string
   setSearch: (q: string) => void
   libraryScope: 'all' | 'full'
@@ -34,7 +35,10 @@ export default function ResearchProvider({ children }: { children: ReactNode }):
   const { state, dispatch } = useStore()
   const [workspace, setWorkspace] = useState<Workspace>(initial)
   const [projectId, change] = useState(() => localStorage.getItem('research.project') ?? DEFAULT_PROJECT)
-  const [selection, select] = useState<string[]>([])
+  const [analyses] = useState(() => new AnalysisSessions(
+    query => window.api.research(query), () => window.api.cancelResearch(),
+    result => setWorkspace(previous => ({ ...previous, results: [result, ...previous.results.filter(r => r.id !== result.id)] }))
+  ))
   const [libraryScope, setLibraryScope] = useState<'all' | 'full'>('all')
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
@@ -49,7 +53,7 @@ export default function ResearchProvider({ children }: { children: ReactNode }):
     const request = ++version.current
     try {
       const latest = await window.api.workspace()
-      if (request === version.current) { setWorkspace(latest); setError('') }
+      if (request === version.current) { setWorkspace(prev => keepAnalyses(latest, prev)); setError('') }
     } catch (e) {
       if (request === version.current) setError(errorMessage(e))
     } finally {
@@ -62,7 +66,6 @@ export default function ResearchProvider({ children }: { children: ReactNode }):
     change(id)
     setSearch('')
     setLibraryScope('all')
-    select([])
     dispatch({ t: 'screen', screen: 'dashboard' })
   }, [dispatch])
   const update = useCallback(async (action: ResearchAction) => {
@@ -71,15 +74,15 @@ export default function ResearchProvider({ children }: { children: ReactNode }):
       const next = await window.api.updateResearch(action)
       ++version.current
       setLoading(false)
-      setWorkspace(next)
+      setWorkspace(prev => keepAnalyses(next, prev))
       setError('')
       if (action.type === 'project' && !action.id) setProject(next.projects[next.projects.length - 1].id)
     } finally { setBusy(false) }
   }, [setProject])
   const openAnalysis = useCallback((mode: ResearchMode, ids: string[]) => {
-    select(ids)
+    analyses.select({ projectId: project.id, mode }, ids)
     dispatch({ t: 'screen', screen: mode })
-  }, [dispatch])
-  return <Context.Provider value={{ workspace, project, articles, refresh, update, selection, openAnalysis, search,
+  }, [analyses, project.id, dispatch])
+  return <Context.Provider value={{ workspace, project, articles, refresh, update, analyses, openAnalysis, search,
     setSearch, libraryScope, setLibraryScope, loading, error, busy, setProject }}>{children}</Context.Provider>
 }

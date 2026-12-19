@@ -17,6 +17,11 @@ export const GUIDES = [
     screen: 'library', link: 'Find missing papers'
   },
   {
+    group: 'Research', title: 'Can I change tabs while a matrix or analysis runs?',
+    body: 'Yes. Keep the app open. Use the top bar to return to the running tool or see a completed result. Paper selections and questions stay with each project and tool. One analysis runs at a time. Results appear automatically. Evidence matrix opens your latest saved comparison after restarting. Use History for older results.',
+    screen: 'matrix', link: 'Open Evidence matrix'
+  },
+  {
     group: 'Research', title: 'How do I ask questions about my papers?',
     body: 'Select up to 40 papers in Library and choose Ask papers. Enter a question and press Ask papers. The provider receives selected excerpts, your question, project notes and up to two recent turns for the same selection in that project. Keep the selection unchanged for follow-ups. Open source quotes to check the interpretation. Use History to reopen a saved analysis. Ask AI in the corner is for using the app.',
     screen: 'chat', link: 'Ask papers'

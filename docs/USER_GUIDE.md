@@ -33,6 +33,8 @@ Each project keeps its own draft inputs until the app closes. Press **Ctrl+K** t
 
 Select up to 40 papers in **Library** and choose the action that fits your question. You can change the selection inside each tool.
 
+You can switch tabs while an analysis runs. Keep the app open. The top bar shows which tool is working. Click it to return to the original project and view progress or stop the request. One analysis runs at a time. The result appears automatically when ready. Evidence matrix also opens your latest saved comparison after restarting. Use **History** for earlier results.
+
 | Goal | Steps |
 |---|---|
 | Ask a question | Choose **Ask papers**, enter a question and press **Ask papers**. Keep the same selection to continue a discussion. |
