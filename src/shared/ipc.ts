@@ -177,7 +177,6 @@ export interface LibraryItem {
 export interface PaperApi {
   studio: import('./studio').StudioApi
   peer: import('./peer').PeerApi
-  inventory: import('./inventory').InventoryApi
   references: import('./references').ReferenceApi
   monitor: import('./monitor').MonitorApi
   workspace(): Promise<import('./research').Workspace>

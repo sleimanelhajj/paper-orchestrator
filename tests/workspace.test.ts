@@ -53,6 +53,25 @@ beforeEach(async () => {
 afterEach(async () => { await fs.rm(sandbox, { recursive: true, force: true }) })
 
 describe('research workspace', () => {
+  it('keeps the original paper ID when finishing a review that saved an early reading in 0.8.0', async () => {
+    const short = { ...paper, title: 'CatLog', doi: undefined }
+    const [saved] = await store.addRecords(DEFAULT_PROJECT, [short])
+    const index = join(library, 'workspace.json')
+    const legacy = JSON.parse(await fs.readFile(index, 'utf8'))
+    legacy.articles[0].runs = [{ id: run.runId, title: run.title, projectId: DEFAULT_PROJECT }]
+    await fs.writeFile(index, JSON.stringify(legacy))
+    await save('sources.json', [{ id: 1, paper: short, evidence: { label: 'Abstract only' } }])
+    await save('claims.json', [{ paragraphs: [{ text: 'A comparison.', sources: [1] }] }])
+    const upgraded = new ResearchStore(library)
+    const during = await upgraded.sync([{ ...run, status: 'running' }])
+    expect(during.articles.map(a => a.id)).toEqual([saved.id])
+    expect(during.claims).toEqual([])
+    const complete = await upgraded.sync([run, run])
+    expect(complete.articles.map(a => a.id)).toEqual([saved.id])
+    expect(complete.articles[0].runs).toHaveLength(1)
+    expect(complete.claims).toEqual([{ runId: run.runId, text: 'A comparison.', ids: [saved.id] }])
+  })
+
   it('indexes only finished sources once, resolves stable citation IDs and preserves copies after the run moves', async () => {
     await fs.writeFile(join(run.runDir, 'papers/study.txt'), page)
     await save('sources.json', [

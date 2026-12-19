@@ -4,13 +4,6 @@ Start on **Dashboard**. Choose **Literature review** to explore a question, **Li
 
 ## Research tools in 0.8
 
-### Build a database of resources
-
-1. **Research inventory** covers all projects by default. Its local catalogue keeps a record for each library paper. With **Automatic indexing** on, new papers and newly readable copies are queued in the background. This sends extracted text to the selected AI provider and counts toward plan limits. Turn it off before adding material you cannot share.
-2. For papers already on your laptop when you upgrade, choose **Index existing papers**. A large library may take many calls. You can choose a smaller set first. Sharing an unchanged paper between projects reuses its saved analysis.
-3. Search by name or choose a type such as datasets, encoders, models, methods, metrics, software, tasks or hardware. Choose **Introduced** to see what authors contributed or **Baseline** to isolate comparators. Filter for **Shared by 2+ papers** to see common choices. Export the records with supporting passages as CSV.
-4. In **Knowledge graph**, select a resource and a paper. Open the quoted page in the reader to check its context. The app checks quotations against extracted text. Tables, scans and ambiguous wording can lead to missing or misclassified entries. Check whether the source was a full paper, partial text or an abstract. Attach a readable PDF in Library to improve coverage.
-
 ### Get an independent draft review
 
 Choose **Review my draft**. Upload a PDF, DOCX, TeX, Markdown or text file, or paste the draft. Check the extracted text and optionally add a review focus. Review the public search terms before submitting, especially for unpublished work. Turn off **Search public indexes** to restrict comparisons to project papers.

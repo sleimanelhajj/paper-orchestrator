@@ -363,7 +363,6 @@ export async function studyPapers(local: Document[], online: ScholarPaper[], dow
     if (document || paper.abstract.trim()) log.info(evidence.label + ' · ' + paper.title.slice(0, 140))
     const study = { paper, evidence }
     await review?.complete(i, study, reused)
-    if (document || paper.abstract.trim()) await log.reading?.(study)
     return study
   })
   let studies: Study[]

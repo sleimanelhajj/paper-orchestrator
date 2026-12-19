@@ -15,7 +15,6 @@ import { registerStudio } from './studio'
 import { registerMonitor } from './monitor'
 import { registerReferences } from './references'
 import { registerPeer } from './peer'
-import { registerInventory } from './inventory'
 import { pauseRun, continueReview, resumeReview, cancelRun, listRuns, startRun, toolsDir } from './runs'
 
 async function overrides(): Promise<ToolOverrides> {
@@ -28,7 +27,6 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   registerReferences()
   registerMonitor()
   registerPeer()
-  registerInventory()
   ipcMain.handle(IPC.getSettings, () => loadSettings())
   ipcMain.handle(IPC.saveSettings, (_e, s: AppSettings) => saveSettings(s))
   ipcMain.handle(IPC.checkTools, async () => checkTools(await overrides()))

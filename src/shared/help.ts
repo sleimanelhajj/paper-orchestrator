@@ -2,16 +2,6 @@ import type { LLMRequest } from '../engine/types'
 
 export const GUIDES = [
   {
-    group: 'Research', title: 'What gets added to the research inventory automatically?',
-    body: 'Research inventory is one local database across all projects. Automatic indexing is on by default. It sends readable text from new library papers and improved copies to your selected AI provider and uses your plan. A literature review can add papers as it reads them. Sharing a paper between projects reuses the same record. To pause this, open Research inventory and switch off Automatic indexing. For papers you had before upgrading, choose Index existing papers once. You can also choose a subset, retry failures or recheck a saved paper.',
-    screen: 'inventory', link: 'Manage research inventory'
-  },
-  {
-    group: 'Research', title: 'Which papers used this encoder or dataset? What did they introduce?',
-    body: 'Open Research inventory. Choose All projects or your current project, filter by resource type and search for a name. Choose Introduced for new contributions or Baseline for comparisons. Select Shared by 2+ papers for common resources. Select a resource to read the supporting quotes. Check the evidence scope because abstract-only records may omit important details. You can export the records as CSV. In Knowledge graph, select a resource and then a linked paper to open its evidence.',
-    screen: 'graph', link: 'Open Knowledge graph'
-  },
-  {
     group: 'Research', title: 'How do I check my draft for novelty and find similar papers?',
     body: 'In Review my draft, choose a PDF, DOCX, LaTeX, Markdown or text file, or paste text. Add a focus. Check the public search terms and remove confidential details, or switch off Search public indexes to compare only with project papers. Run reviewers sends the extracted draft and passages to the selected providers in three separate calls for novelty, methods and evidence. The reviewers may share a model. Click a finding to highlight its passage. Check Search record and sources for coverage and failures. No search can establish novelty. Use Review history to revisit results or Export Markdown to save a copy.',
     screen: 'peer', link: 'Review my draft'

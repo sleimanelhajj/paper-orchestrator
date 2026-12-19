@@ -1,29 +1,27 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BookOpenText, Network, NotebookPen, PencilLine, Trash2, X } from 'lucide-react'
+import { BookOpenText, NotebookPen, PencilLine, Trash2, X } from 'lucide-react'
 import type { NoteSource, StudioNote } from '../../../shared/studio'
 import { errorMessage, useResearch } from '../research'
 import { useStore } from '../store'
 import PaperReader from './PaperReader'
-import PaperGraph from './PaperGraph'
 import './notebook.css'
 
 type Target = { articleId?: string; page?: number }
 const kinds = { finding: 'Finding', hypothesis: 'Hypothesis', annotation: 'Annotation', idea: 'Idea' }
 type Kind = keyof typeof kinds
-const tabs = [['Reader', BookOpenText], ['Notebook', NotebookPen], ['Knowledge graph', Network]] as const
+const tabs = [['Reader', BookOpenText], ['Notebook', NotebookPen]] as const
 type Tab = typeof tabs[number][0]
-type NotebookProps = Target & { initialTab?: Tab; readerKey?: number }
+type NotebookProps = Target & { readerKey?: number }
 
 export default function Notebook(props: NotebookProps): JSX.Element {
   const { project } = useResearch()
   return <ProjectNotebook key={project.id} {...props} />
 }
 
-function ProjectNotebook({ articleId, page, initialTab, readerKey }: NotebookProps): JSX.Element {
+function ProjectNotebook({ articleId, page, readerKey }: NotebookProps): JSX.Element {
   const { project, articles, loading } = useResearch()
   const { dispatch } = useStore()
-  const [tab, setTab] = useState<Tab>(initialTab ?? (articleId ? 'Reader' : 'Notebook'))
-  const [visitedGraph, setVisitedGraph] = useState(initialTab === 'Knowledge graph')
+  const [tab, setTab] = useState<Tab>(articleId ? 'Reader' : 'Notebook')
   const [target, setTarget] = useState<Target>({ articleId, page })
   const [notes, setNotes] = useState<StudioNote[]>([])
   const [fetching, setFetching] = useState(true)
@@ -39,10 +37,6 @@ function ProjectNotebook({ articleId, page, initialTab, readerKey }: NotebookPro
   const blocked = fetching || busy
   const show = (next: Tab): void => {
     setTab(next); setNotice('')
-    if (next === 'Knowledge graph') {
-      setVisitedGraph(true)
-      dispatch({ t: 'screen', screen: 'graph' })
-    } else if (initialTab === 'Knowledge graph') dispatch({ t: 'screen', screen: 'notebook' })
   }
   const read = (id: string, page?: number): void => { setTarget({ articleId: id, page }); show('Reader') }
 
@@ -50,11 +44,6 @@ function ProjectNotebook({ articleId, page, initialTab, readerKey }: NotebookPro
     if (!articleId) return
     setTarget({ articleId, page }); setTab('Reader')
   }, [articleId, page, readerKey])
-
-  useEffect(() => {
-    if (initialTab === 'Knowledge graph') setVisitedGraph(true)
-    setTab(previous => initialTab ?? (previous === 'Knowledge graph' ? 'Notebook' : previous))
-  }, [initialTab])
 
   useEffect(() => {
     let live = true
@@ -108,7 +97,7 @@ function ProjectNotebook({ articleId, page, initialTab, readerKey }: NotebookPro
 
   return <div className="page nb">
     <header className="nb-head">
-      <h1>{tab === 'Knowledge graph' ? tab : 'Research notebook'}</h1>
+      <h1>Research notebook</h1>
       <div className="nb-tabs" role="group" aria-label="Notebook views">
         {tabs.map(([name, Icon]) => <button key={name} aria-pressed={tab === name} onClick={() => show(name)}>
           <Icon size={15} />{name}
@@ -171,19 +160,16 @@ function ProjectNotebook({ articleId, page, initialTab, readerKey }: NotebookPro
           </div>
         </fieldset>
       </form>
-    </div> : loading ? <p role="status">Loading papers…</p> : tab === 'Knowledge graph' ? null : !focus ? <div className="card empty">
+    </div> : loading ? <p role="status">Loading papers…</p> : !focus ? <div className="card empty">
       <h3>No papers in this project</h3>
-      <p>Add a paper to start reading and exploring connections.</p>
+      <p>Add a paper to read and annotate it.</p>
       <button className="btn primary" onClick={() => dispatch({ t: 'screen', screen: 'library' })}>Open Library</button>
     </div> : <>
-      {tab === 'Reader' && <select className="input nb-choose" aria-label="Choose paper" value={focus.id} onChange={e => setTarget({ articleId: e.target.value })}>
+      <select className="input nb-choose" aria-label="Choose paper" value={focus.id} onChange={e => setTarget({ articleId: e.target.value })}>
         {articles.map(a => <option key={a.id} value={a.id}>{a.title}</option>)}
-      </select>}
-      {tab === 'Reader' && <PaperReader key={focus.id + ':' + target.page + ':' + readerKey} article={focus} page={target.page} notes={notes} blocked={blocked}
-        annotate={addSource} save={(body, sources) => save({ ...blank(), body, sources, kind: 'annotation' })} open={read} />}
+      </select>
+      <PaperReader key={focus.id + ':' + target.page + ':' + readerKey} article={focus} page={target.page} notes={notes} blocked={blocked}
+        annotate={addSource} save={(body, sources) => save({ ...blank(), body, sources, kind: 'annotation' })} open={read} />
     </>}
-    {visitedGraph && !loading && <div hidden={tab !== 'Knowledge graph'}>
-      <PaperGraph initialPaper={focus?.id} visible={tab === 'Knowledge graph'} />
-    </div>}
   </div>
 }

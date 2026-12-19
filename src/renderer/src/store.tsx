@@ -78,7 +78,7 @@ export interface RunMeta {
   outputDir: string
 }
 
-export type Screen = 'graph' | 'inventory' | 'peer' | 'notebook' | 'references' | 'monitor' | 'copilot' | 'writer' | 'dashboard' | 'matrix' | 'gaps' | 'verify' | 'chat' | 'home' | 'review' | 'help' | 'new' | 'runs' | 'library' | 'setup' | 'settings' | 'run' | 'skills'
+export type Screen = 'peer' | 'notebook' | 'references' | 'monitor' | 'copilot' | 'writer' | 'dashboard' | 'matrix' | 'gaps' | 'verify' | 'chat' | 'home' | 'review' | 'help' | 'new' | 'runs' | 'library' | 'setup' | 'settings' | 'run' | 'skills'
 
 export interface AppState {
   screen: Screen

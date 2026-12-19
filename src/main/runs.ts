@@ -14,7 +14,7 @@ import { CancelledError } from '../engine/types'
 import { RunProgress } from '../engine/run-progress'
 import { saveAtomic } from '../engine/research-cache'
 import { DEFAULT_PROJECT } from '../shared/research'
-import { cacheForRun, ingestReading } from './research'
+import { cacheForRun } from './research'
 import { runReview, validateReview } from '../engine/agents/review'
 import { buildRunPaths, runPipeline } from '../engine/pipeline'
 import { createLLMClient, ProviderAuthError, ProviderLimitError } from '../engine/llm'
@@ -212,10 +212,6 @@ async function prepareRun(req: StartRunRequest, wc: WebContents, previous?: RunS
     emit({ type: 'log', runId, level, message, time })
   }
   const log: Logger = {
-    reading: async study => {
-      try { await ingestReading(summary, study) }
-      catch { write('warn', 'Could not index one reading. The library will retry when this run finishes.') }
-    },
     collection: progress.collection,
     checkpoint: progress.checkpoint,
     count: progress.count,

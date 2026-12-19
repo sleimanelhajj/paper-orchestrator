@@ -47,12 +47,6 @@ export default function Library(): JSX.Element {
 function ProjectLibrary(): JSX.Element {
   const { workspace, project, articles, libraryScope, refresh, update, busy, loading, openAnalysis, search, setSearch } = useResearch()
   const { dispatch } = useStore()
-  const [automatic, setAutomatic] = useState<boolean>()
-  useEffect(() => {
-    let live = true
-    void window.api.inventory.automatic().then(s => { if (live) setAutomatic(s.enabled) })
-    return () => { live = false }
-  }, [])
   const [scope, setScope] = useState<Scope>(libraryScope)
   const [order, setOrder] = useState<Order>('recent')
   const [size, setSize] = useState(() => {
@@ -191,10 +185,6 @@ function ProjectLibrary(): JSX.Element {
           onClick={() => void perform('Refreshing library…', refresh)}><RefreshCw /></button>
         <button className="btn primary" disabled={blocked} title="Import up to 40 PDFs" onClick={() => importFiles()}><Upload />Import PDFs</button>
       </header>
-      {automatic !== undefined && <div className="hint">
-        {automatic ? 'Your selected AI provider analyzes new library papers automatically. ' : 'Automatic indexing is off. '}
-        <button className="link" onClick={() => dispatch({t:'screen',screen:'inventory'})}>Manage research inventory</button>
-      </div>}
       <div className="lib-filters" role="group" aria-label="Filter papers">
         {filters.map(([id, label]) => (
           <button key={id} aria-pressed={scope === id} onClick={() => setScope(id)}>

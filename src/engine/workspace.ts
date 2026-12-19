@@ -169,33 +169,15 @@ export class ResearchStore {
       ({ paper: e?.paper ?? { title: e?.title, source: e?.origin === 'web' ? 's2' : 'local' }, evidence: e }))
     const excluded = await array(join(run.runDir, 'excluded.json'))
     if (!records.length && !excluded.length) return false
-    const ids = await this.ingest(db,run,[...records, ...excluded])
-    db.claims.push(...await cited(run, ids))
-    db.indexed.push(run.runId)
-    return true
-  }
-
-  /** Make a reading available as soon as it finishes. The final pass still indexes the report's claims. */
-  ingestReading(run: RunSummary, reading: import('./evidence').Study): Promise<Article[]> {
-    return this.commit(async db => {
-      const ids = await this.ingest(db,run,[{...reading, id:1}])
-      const entry = db.articles.find(a => a.id === ids.get(1))
-      if (!entry) return { result: [] as Article[], changed:false }
-      const { paper: _paper, digest: _digest, ...article } = entry
-      return { result:[article],changed:true }
-    })
-  }
-
-  private async ingest(db: Catalogue,run:RunSummary,records: {id?:number;paper:Partial<ScholarPaper>;evidence:Evidence}[]) {
     const projectId = run.projectId ?? DEFAULT_PROJECT
-    const ids = new Map<number,string>()
-    for (const entry of records) {
+    const ids = new Map<number, string>()
+    for (const entry of [...records, ...excluded]) {
       const e: Evidence = entry?.evidence ?? {}
       if (!clean(entry?.paper?.title)) continue
       const incoming = makeBook(entry.paper, projectId, run.startedAt)
       let book = db.articles.find(b => match(b, incoming.paper))
-      // A short title alone is insufficient across runs. Reuse the same reading
-      // when the final source list arrives for this run.
+      // Older versions could save a reading before the final report was ready.
+      // Only reuse a short title without a shared DOI within the same run.
       if (!book && incoming.origin === 'web' && normalizeTitle(incoming.title).length <= 10) {
         book = db.articles.find(b => b.runs.some(r => r.id === run.runId) &&
           b.title === incoming.title && b.year === incoming.year &&
@@ -238,7 +220,9 @@ export class ResearchStore {
       })
       else if (!book.file) book.reason = 'The run copy is missing or unreadable.'
     }
-    return ids
+    db.claims.push(...await cited(run, ids))
+    db.indexed.push(run.runId)
+    return true
   }
 
   private async runBytes(file: string): Promise<Buffer> {

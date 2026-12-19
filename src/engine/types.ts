@@ -48,7 +48,6 @@ export type StageId = 'setup' | 'outline' | 'literature' | 'retrieval' | 'readin
 export type StageStatus = 'pending' | 'running' | 'done' | 'skipped' | 'failed'
 
 export interface Logger {
-  reading?(study: import('./evidence').Study): Promise<void>
   collection?(state: import('../shared/research').CollectionProgress): void
   checkpoint?(): Promise<void>
   count?(metric: import('../shared/research').Counter, n?: number): void
