@@ -8,7 +8,7 @@ import { promises as fs } from 'fs'
 import os from 'os'
 import path from 'path'
 import { randomBytes } from 'crypto'
-import { execFile } from 'child_process'
+import { unzipSync } from 'fflate'
 import type { SkillInfo } from '../shared/ipc'
 
 export const MAX_SKILL_CHARS = 40_000
@@ -80,7 +80,7 @@ async function findSkillMd(dir: string, depth = 0): Promise<string | null> {
   const entries = await fs.readdir(dir, { withFileTypes: true })
   const hit = entries.find((e) => e.isFile() && e.name.toLowerCase() === 'skill.md')
   if (hit) return path.join(dir, hit.name)
-  if (depth >= 2) return null
+  if (depth >= 3) return null
   for (const e of entries.sort((a, b) => a.name.localeCompare(b.name))) {
     if (e.isDirectory() && e.name !== 'node_modules' && e.name !== '.git') {
       const r = await findSkillMd(path.join(dir, e.name), depth + 1)
@@ -99,29 +99,41 @@ async function locateInFolder(dir: string, label: string): Promise<{ root: strin
   throw new Error(`No SKILL.md found in ${label}. A skill needs a SKILL.md file (or a folder or .zip that contains one).`)
 }
 
-function run(cmd: string, args: string[], env: Record<string, string>): Promise<void> {
-  return new Promise((resolve, reject) => {
-    execFile(cmd, args, { env: { ...process.env, ...env }, windowsHide: true, timeout: 120_000 }, (err, _out, stderr) => {
-      if (err) reject(new Error(String(stderr || err.message).trim().slice(0, 300)))
-      else resolve()
-    })
-  })
-}
+/** Limits for an uploaded .zip: skills are a few text files, so anything far bigger is refused. */
+const ZIP_MAX_BYTES = 25 * 1024 * 1024
+const ZIP_MAX_ENTRIES = 2000
 
-async function extractZip(zip: string, dest: string): Promise<void> {
+/**
+ * Unpacks a .zip into dest in-process (no PowerShell or unzip). Entry names may use / or \.
+ * Entries that would land outside dest (absolute paths, "..", drive letters) are skipped.
+ */
+export async function extractZip(zip: string, dest: string): Promise<void> {
+  let files: Record<string, Uint8Array>
   try {
-    if (process.platform === 'win32') {
-      // Paths travel in environment variables, never spliced into the command text.
-      await run(
-        'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', 'Expand-Archive -LiteralPath $env:PO_ZIP -DestinationPath $env:PO_DEST -Force'],
-        { PO_ZIP: zip, PO_DEST: dest }
-      )
-    } else {
-      await run('unzip', ['-o', '-q', zip, '-d', dest], {})
-    }
+    const buf = await fs.readFile(zip)
+    if (buf.length > ZIP_MAX_BYTES) throw new Error('it is larger than 25 MB')
+    let count = 0
+    let total = 0
+    files = unzipSync(new Uint8Array(buf), {
+      filter: (f) => {
+        count++
+        total += f.originalSize
+        if (count > ZIP_MAX_ENTRIES || total > ZIP_MAX_BYTES * 4) throw new Error('it holds too many or too large files')
+        return true
+      }
+    })
   } catch (e) {
     throw new Error(`Could not open the .zip file: ${(e as Error).message}`)
+  }
+  const root = path.resolve(dest)
+  for (const [rawName, data] of Object.entries(files)) {
+    const name = rawName.replace(/\\/g, '/')
+    if (name.endsWith('/')) continue // folder entry
+    if (/^([a-z]:|\/)/i.test(name) || name.split('/').includes('..')) continue // would escape dest
+    const out = path.resolve(root, ...name.split('/').filter(Boolean))
+    if (out !== root && !out.startsWith(root + path.sep)) continue
+    await fs.mkdir(path.dirname(out), { recursive: true })
+    await fs.writeFile(out, data)
   }
 }
 

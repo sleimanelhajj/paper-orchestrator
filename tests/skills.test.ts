@@ -93,6 +93,32 @@ describe('importSkill', () => {
     expect(info.files).toContain('notes.md')
   }, 60_000)
 
+  it('imports a .zip made anywhere: \\ or / names, extra wrapper folder, no escapes', async () => {
+    const { zipSync, strToU8 } = await import('fflate')
+    const src = await fresh('src')
+    const zip = path.join(src, 'wrapped.zip')
+    await fs.writeFile(
+      zip,
+      zipSync({
+        'export\\wrapped-skill\\SKILL.md': strToU8(HUMANIZER),
+        'export/wrapped-skill/references/notes.md': strToU8('Extra notes.'),
+        '../escape.md': strToU8('must not be written'),
+        'C:/escape.md': strToU8('must not be written')
+      })
+    )
+    const info = await importSkill(zip, await fresh('store'))
+    expect(info.name).toBe('AI Humanizer')
+    expect(info.files).toContain('references/notes.md')
+    await expect(fs.access(path.join(src, '..', 'escape.md'))).rejects.toThrow()
+  })
+
+  it('rejects a broken .zip with a readable message', async () => {
+    const src = await fresh('src')
+    const zip = path.join(src, 'broken.zip')
+    await fs.writeFile(zip, 'not a zip at all')
+    await expect(importSkill(zip, await fresh('store'))).rejects.toThrow(/Could not open the \.zip file/)
+  })
+
   it('rejects a folder without SKILL.md', async () => {
     const src = await fresh('src')
     await fs.writeFile(path.join(src, 'a.md'), 'a')
