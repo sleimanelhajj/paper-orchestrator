@@ -1,8 +1,5 @@
-## Paper Orchestrator 0.6.1
+## Paper Orchestrator for Windows
 
-- Switch tabs while an evidence matrix is running. Return to the same papers, comparison focus and progress. The result appears automatically once it is saved.
-- Follow an active analysis from the top bar and open the result when it is ready. Other tools prevent a second submission while the first analysis runs.
-- Ask papers, Gap finder and Citation check now keep their state separately for each project. Saved analyses remain in History.
-- Reopen Evidence matrix to see the latest saved comparison after restarting the app.
+See the [release history](https://github.com/sleimanelhajj/paper-orchestrator/releases) for changes in each version and the [user guide](https://github.com/sleimanelhajj/paper-orchestrator/blob/main/docs/USER_GUIDE.md) for instructions.
 
-Keep the app open while an analysis is in progress. The Windows installer is unsigned.
+Let active runs finish before restarting to apply the update. Review **Research inventory** settings before adding confidential material. Automatic indexing sends readable paper text to your selected AI provider.
