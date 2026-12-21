@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import type { RunSummary } from '../shared/ipc'
 import { DEFAULT_PROJECT, type Article, type Claim, type Passage, type ResearchAction, type ResearchResult, type Workspace } from '../shared/research'
 import { pdfFileTitle, resolveCopies, retrieve, type Evidence } from './evidence'
+import { headerDoi, matchesDownloadedPaper } from './agents/review-grounding'
 import { MAX_PDF, readLocalPdf, type PdfText } from './pdf'
 import { canonicalDoi, sameWork, normalizeTitle, type ScholarPaper } from './scholar'
 import { hash, ResearchCache, saveAtomic } from './research-cache'
@@ -304,7 +305,9 @@ export class ResearchStore {
             const previous = db.articles.find(b => b.digest === digest)
             if (previous && a.type === 'attach' && previous.id !== a.id) throw new Error('This PDF is already attached to another paper.')
             const b = a.type === 'attach' ? get(a.id) : previous ?? makeBook({ source: 'local', title,
-              authors: text.author ? [text.author] : [], venue: 'Imported PDF' }, a.projectId, Date.now())
+              authors: text.author ? [text.author] : [], doi: headerDoi(text), venue: '' }, a.projectId, Date.now())
+            if (a.type === 'attach' && !matchesDownloadedPaper(b.paper, text))
+              throw new Error('The PDF appears to be a different paper. Check its title and identifier before attaching it.')
             if (a.type === 'import') {
               addProject(b, a.projectId)
               if (!previous) db.articles.push(b)

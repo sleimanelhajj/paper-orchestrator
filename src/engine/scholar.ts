@@ -542,11 +542,17 @@ export function escapeBib(s: string): string {
     .trim()
 }
 
+// Older Library records use the venue field to describe how a PDF was added.
+export function publicationVenue(value?: string): string {
+  const venue = value?.trim() ?? ''
+  return /^(?:User-provided|Imported) PDF$/i.test(venue) ? '' : venue
+}
+
 // Build from the same fields as the review. Cached provider BibTeX may describe
 // a different version or contain additional entries and arbitrary TeX.
 export function buildBibtex(p: ScholarPaper, key: string): string {
   const local = p.source === 'local'
-  const venue = p.venue === 'User-provided PDF' ? '' : p.venue
+  const venue = publicationVenue(p.venue)
   const conference = !local && venue && (/\b(conference|symposium|proceedings|workshop|ICML|ICLR|NeurIPS|CVPR|ACL)\b/i.test(venue) || p.conference)
   const type = p.journal ? 'article' : conference ? 'inproceedings' : 'misc'
   const fields = ['  title={{' + escapeBib(p.title) + '}}']

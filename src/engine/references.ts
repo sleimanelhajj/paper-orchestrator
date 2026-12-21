@@ -1,6 +1,6 @@
 import type { Article } from '../shared/research'
 import type { ReferenceDetails } from '../shared/references'
-import { canonicalDoi, escapeBib, uniqueKeys, type ScholarPaper } from './scholar'
+import { canonicalDoi, publicationVenue, escapeBib, uniqueKeys, type ScholarPaper } from './scholar'
 
 type Kind = NonNullable<ReferenceDetails['type']>
 type Entry = { type: string; key?: string; fields: Map<string, string[]> }
@@ -144,19 +144,20 @@ export function bibliography(articles: Article[], metadata: ReferenceDetails[], 
   }))
   return articles.map((a, i) => {
     const d = details.get(a.id)
-    const type = d?.type ?? (a.venue && a.origin === 'web' ? 'article' : 'misc')
+    const venue = publicationVenue(a.venue)
+    const type = d?.type ?? (venue && a.origin === 'web' ? 'article' : 'misc')
     const year = a.year?.toString()
     const doi = canonicalDoi(a.doi)
     if (ris) {
       const [first, last] = d?.pages?.split(/\s*[-–]+\s*/, 2) ?? []
       const field = (k: string, v?: string): string => v ? k + '  - ' + clean(v) + '\r\n' : ''
       return field('TY', kinds[type]) + field('TI', a.title) + a.authors.map(v => field('AU', v)).join('') +
-        field('PY', year) + field(type === 'article' ? 'JO' : 'T2', a.venue) + field('DO', doi) + field('UR', d?.url) +
+        field('PY', year) + field(type === 'article' ? 'JO' : 'T2', venue) + field('DO', doi) + field('UR', d?.url) +
         field('VL', d?.volume) + field('IS', d?.number) + field('SP', first) + field('EP', last) + field('PB', d?.publisher) +
         field('SN', d?.isbn || d?.issn) + field('AB', a.abstract) + (d?.tags ?? []).map(t => field('KW', t)).join('') + 'ER  -\r\n'
     }
     const fields: Record<string, string | undefined> = {
-      title: a.title, author: a.authors.join(' and '), year, [type === 'article' ? 'journal' : 'booktitle']: a.venue,
+      title: a.title, author: a.authors.join(' and '), year, [type === 'article' ? 'journal' : 'booktitle']: venue,
       doi, url: d?.url, volume: d?.volume, number: d?.number, pages: d?.pages,
       publisher: d?.publisher, isbn: d?.isbn, issn: d?.issn, keywords: d?.tags.join(', '), abstract: a.abstract
     }

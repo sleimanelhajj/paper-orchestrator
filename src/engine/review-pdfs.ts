@@ -1,5 +1,5 @@
 import { promises as fs } from 'node:fs'
-import { basename, isAbsolute, join, relative, resolve } from 'node:path'
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path'
 import type { ReviewOptions, ReviewSources } from '../shared/ipc'
 import { savePdf, localPaper, type Document, type EvidenceContext } from './evidence'
 import { readLocalPdf, extractPdf } from './pdf'
@@ -24,7 +24,14 @@ export function reviewPaths(input: ReviewSources): ReviewSources {
 const key = (path: string): string => process.platform === 'win32' ? resolve(path).toLowerCase() : resolve(path)
 
 async function regularPath(path: string): Promise<void> {
-  if (relative(resolve(path), await fs.realpath(path)) !== '') throw new Error('Choose a path without symbolic links.')
+  const absolute = resolve(path)
+  if (relative(absolute, await fs.realpath(absolute)) === '') return
+  // Windows expands short names such as RUNNER~1 when resolving a real path.
+  // Check the actual path entries for links before rejecting an alias.
+  for (let current = absolute; ; current = dirname(current)) {
+    if ((await fs.lstat(current)).isSymbolicLink()) throw new Error('Choose a path without symbolic links.')
+    if (dirname(current) === current) break
+  }
 }
 
 async function candidates(options: ReviewOptions, ctx: EvidenceContext): Promise<Map<string, string>> {

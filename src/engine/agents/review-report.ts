@@ -1,7 +1,7 @@
 import type { ExportTable } from '../export-documents'
 import type { ReviewSupport } from './review-grounding'
 import { formats } from '../../shared/review-format'
-import { canonicalDoi } from '../scholar'
+import { canonicalDoi, publicationVenue } from '../scholar'
 import { INDEX_NAMES } from '../../shared/indexes'
 import type { ReviewOptions } from '../../shared/ipc'
 import { evidenceSummary, type Evidence } from '../evidence'
@@ -100,14 +100,15 @@ export function renderReview(input: ReviewOptions, sections: ReviewSection[], so
       const pdf = file ? ' · <a href="' + escape(file) + '">' + open + '</a>' : ''
       const found = p.foundIn?.map(name => INDEX_NAMES[name]).filter(Boolean).join(', ')
       const year = p.year || p.publicationDate?.slice(0,4)
-      const byline = [p.authors.join(', '), p.venue, year, canonicalDoi(p.doi)].filter(Boolean).join(' · ')
-      const missing = [!p.authors.length && 'authors', !year && 'year', (!p.venue || p.venue === 'User-provided PDF') && 'venue'].filter(Boolean).join(', ')
+      const venue = publicationVenue(p.journal || p.venue)
+      const byline = [p.authors.join(', '), venue, year, canonicalDoi(p.doi)].filter(Boolean).join(' · ')
+      const missing = [!p.authors.length && 'authors', !year && 'year', !venue && 'venue'].filter(Boolean).join(', ')
       const warning = missing ? '<br><span class="warning">Check missing ' + missing + ' before submission.</span>' : ''
       html.push('<p id="ref-' + id + '" class="ref">[' + id + '] <a href="' + escape(url) + '" rel="noreferrer">' +
-        escape(p.title) + '</a><br>' + escape(byline) + ' · <code>' + escape(key) + '</code><br><strong>' + escape(label) + '</strong>' +
+        escape(p.title) + '</a><br>' + (byline ? escape(byline) + ' · ' : '') + '<code>' + escape(key) + '</code><br><strong>' + escape(label) + '</strong>' +
         pdf + (found ? ' · Found in ' + escape(found) : '') + warning + '</p>')
       if (!cited) continue
-      const publication = [p.venue === 'User-provided PDF' ? '' : p.venue, year || 'n.d.', canonicalDoi(p.doi)].filter(Boolean).join(', ')
+      const publication = [venue, year || 'n.d.', canonicalDoi(p.doi)].filter(Boolean).join(', ')
       const authors = p.authors.length ? p.authors.join(', ') + '. ' : ''
       document.rows.push(['References', '[' + id + '] ' + authors + p.title + '. ' + publication])
       markdown.push('[' + id + '] ' + md(authors) + '[' + md(p.title) + '](<' + url + '>) — ' + md(publication))

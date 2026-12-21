@@ -24,6 +24,12 @@ const article: Article = { title: '=SUM(A1:A4)', authors: ['Zoë'], access: 'Abs
   runs: [{ id: 'run', projectId: 'general', title: 'Trial', notes: 'Analysis' }, { id: 'other', projectId: 'other', title: 'Private', notes: 'Private note' }] }
 
 describe('local reference management', () => {
+  it('keeps local import labels out of publication fields in both file formats', () => {
+    for (const venue of ['User-provided PDF', 'Imported PDF']) {
+      const items: Article[] = [{ ...article, origin: 'local', venue }]
+      for (const ris of [true, false]) expect(bibliography(items, [], ris)).not.toContain(venue)
+    }
+  })
   it('parses nested BibTeX fields, quoted author lists and multiple RIS tags without opening attachments', () => {
     const { records } = parseReferences(bib, false)
     expect(records).toHaveLength(2)

@@ -88,6 +88,18 @@ it('prefers digest-verified Library metadata for saved and renamed PDFs and reje
   await expect(reviewPdfs({ ...options, libraryScope: 'project' }, ctx)).rejects.toThrow(/No readable/)
 })
 
+it('accepts expanded Windows path aliases but rejects explicit directory junctions', async () => {
+  const file = await pdf('glacier retreat')
+  const alias = join(root, 'junction')
+  await fs.symlink(folder, alias, 'junction')
+  await expect(reviewPdfs({ ...options, localPdfs: [join(alias, 'glacier retreat.pdf')] }, ctx))
+    .rejects.toThrow(/symbolic links/)
+  const expanded = join(root, 'long name', 'glacier retreat.pdf')
+  vi.spyOn(fs, 'realpath').mockResolvedValue(expanded)
+  const docs = await reviewPdfs({ ...options, localPdfs: [file] }, ctx)
+  expect(docs).toHaveLength(1)
+})
+
 it('validates input and rejects missing roots', async () => {
   expect(() => validateReview(options)).toThrow(/Add PDFs/)
   expect(() => validateReview({ ...options, pdfFolders: ['relative'] })).toThrow(/full path/)

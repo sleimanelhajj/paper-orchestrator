@@ -41,6 +41,7 @@ describe('keys and bibtex', () => {
     const cached = buildBibtex({ ...base, bibtex: '@Article{Old,\n title={T}\n}' }, 'Lee2020AB')
     expect(cached).toEqual(buildBibtex(base, 'Lee2020AB'))
     expect(generateCitationKey(['Lee, Ann'], NaN, 'A test')).toEqual('LeendTest')
+    expect(buildBibtex({ ...base, source: 'local', venue: 'Imported PDF' }, 'Imported')).not.toContain('howpublished')
     const built = buildBibtex(base, 'Lee2020AB')
     expect(built).toContain('@inproceedings{Lee2020AB,')
     expect(built).toContain('A \\& B\\_x')
