@@ -234,3 +234,46 @@ describe('cached evidence', () => {
     expect(read).toHaveBeenCalledTimes(4)
   })
 })
+
+describe('linked paper folders for analysis', () => {
+  it('indexes nested papers once, reports bad files and rescans without removing Library copies', async () => {
+    const papers = join(sandbox,'group')
+    const nested = join(papers, 'nested')
+    await fs.mkdir(nested,{recursive:true})
+    await fs.writeFile(join(papers,'article.PDF'),pdf())
+    await fs.writeFile(join(nested,'duplicate.pdf'),pdf())
+    await fs.writeFile(join(papers,'invalid.pdf'),'bad file')
+    await fs.writeFile(join(papers,'notes.txt'),'ignore this')
+    const action = { type:'linkFolders', projectId:DEFAULT_PROJECT, paths:[papers,nested,papers] } as const
+    const first = await store.update({...action,paths:[...action.paths]},signal)
+    expect(first.articles).toHaveLength(1)
+    const book = first.articles[0]
+    expect((await store.pages(book.id))[0].text).toContain('Cataloguers')
+    const links = first.projects[0].paperFolders!
+    expect(links).toHaveLength(2)
+    expect(links[0]).toMatchObject({ids:[book.id],skipped:1})
+    expect(links[0].problems[0]).toContain('invalid.pdf')
+    expect(links[1]).toMatchObject({ids:[book.id],skipped:0})
+    await fs.unlink(join(nested,'duplicate.pdf'))
+    const later = await new ResearchStore(library).update({...action,paths:[nested]},signal)
+    expect(later.projects[0].paperFolders![0].ids).toEqual([])
+    expect(later.projects[0].paperFolders![1].ids).toEqual([book.id])
+    const updated = await store.update({type:'unlinkFolder',projectId:DEFAULT_PROJECT,path:papers},signal)
+    expect(updated.projects[0].paperFolders).toHaveLength(1)
+    expect(updated.articles).toEqual(first.articles)
+    expect(await fs.readFile(join(papers,'article.PDF'))).toEqual(pdf())
+  })
+
+  it('rejects invalid paths and cancelled scans, isolating links by project', async () => {
+    const {projects} = await store.update({type:'project',name:'Second',memory:''},signal)
+    const action = {type:'linkFolders' as const, projectId:projects[1].id, paths:[run.runDir]}
+    await expect(store.update({...action,paths:['relative']},signal)).rejects.toThrow('full path')
+    await expect(store.update({...action,paths:[join(sandbox,'missing')]},signal)).rejects.toThrow('Cannot scan')
+    await expect(store.update(action,AbortSignal.abort())).rejects.toThrow()
+    await fs.writeFile(join(run.runDir,'new.pdf'),pdf())
+    const saved = await store.update(action,signal)
+    expect(saved.projects[0].paperFolders).toBeUndefined()
+    expect(saved.projects[1].paperFolders![0].ids).toEqual([saved.articles[0].id])
+    expect(saved.articles[0].projects).toEqual([projects[1].id])
+  })
+})

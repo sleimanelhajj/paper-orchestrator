@@ -4,7 +4,7 @@ import { isAbsolute, join } from 'node:path'
 import { checkedDetails, validKey, type ThesisAction, type ThesisState } from '../shared/thesis'
 import { saveAtomic } from './research-cache'
 import type { Passage } from '../shared/research'
-import type { Chapter, NoteSource, StudioNote, StudioTurn } from '../shared/studio'
+import type { Chapter, NoteSource, StudioNote, StudioTurn, WritingCheck } from '../shared/studio'
 
 const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i
 const validText = (value: unknown, limit: number): value is string => typeof value === 'string' && value.length <= limit
@@ -82,6 +82,15 @@ export class StudioStore {
       } else throw new Error('Unknown thesis action.')
       await saveAtomic(file, [{ ...state, id: 'lau', projectId: id }])
       return state
+    })
+  }
+
+  thesisCheck(id: string, report?: WritingCheck): Promise<WritingCheck | undefined> {
+    return this.run(id, async dir => {
+      const file = join(dir, 'thesis-check.json')
+      if (!report) return (await this.read<WritingCheck & {id:string; projectId:string}>(file,id))[0]
+      await saveAtomic(file, [{...report, id:'check', projectId:id}])
+      return report
     })
   }
 
@@ -175,6 +184,7 @@ export class StudioStore {
         if (versions.length > 30) versions.pop()
       }
       const saved: Chapter = { id, projectId, title, body, sources: passages(chapter.sources), updatedAt: now, versions }
+      if (validText(chapter.brief, 3000) && chapter.brief.trim()) saved.brief = chapter.brief.trim()
       if (typeof chapter.reviewRunId==='string' && chapter.reviewRunId.length<=120) saved.reviewRunId=chapter.reviewRunId
       await saveAtomic(file, [saved])
       return saved

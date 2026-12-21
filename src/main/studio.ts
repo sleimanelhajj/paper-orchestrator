@@ -8,6 +8,8 @@ import { createLLMClient } from '../engine/llm'
 import { findCli } from '../engine/setup'
 import type { Chapter, StudioNote, StudioQuery } from '../shared/studio'
 import { StudioStore } from '../engine/studio-store'
+import { checkWriting, planWriting, polishWriting } from '../engine/writing'
+import type { OutlineKind } from '../shared/studio'
 import { studioAnswer } from '../engine/studio-ai'
 import { getWorkspace, readPages, readProjectPdf } from './research'
 import { loadSettings } from './settings'
@@ -67,6 +69,16 @@ export async function withStudioAI<T>(provider: ProviderId | undefined, signal: 
 }
 
 const active = new Map<string, AbortController>()
+async function writingTask<T>(id: string, provider: ProviderId,
+  task: (llm:LLMClient, signal:AbortSignal) => Promise<T>): Promise<T> {
+  if (active.has(id)) throw new Error('Wait for the current workspace request to finish or stop it first.')
+  const ctl = new AbortController()
+  active.set(id,ctl)
+  try {
+    return await withStudioAI(provider,ctl.signal,llm=>task(llm,ctl.signal))
+  } finally { active.delete(id) }
+}
+
 async function ask(q: StudioQuery) {
   if (!q || !['chat','contradictions','selection','draft'].includes(q.mode) || typeof q.prompt !== 'string' ||
       !q.prompt.trim() || q.prompt.length > 12000 || (q.chapter != null && (typeof q.chapter !== 'string' || q.chapter.length > 160000)) ||
@@ -150,6 +162,24 @@ async function exportThesis(id:string) {
 }
 
 export function registerStudio(): void {
+  ipcMain.handle('studio:plan',async (_, id:string, provider:ProviderId, kind:OutlineKind, topic:string) => {
+    const {project} = await projectContext(id)
+    return writingTask(id,provider,(llm,signal)=>planWriting(project,kind,topic,llm,signal))
+  })
+  ipcMain.handle('studio:polish',async (_, id:string, provider:ProviderId, body:string, instruction:string) => {
+    await projectContext(id)
+    return writingTask(id,provider,(llm,signal)=>polishWriting(body,instruction,llm,signal))
+  })
+  ipcMain.handle('studio:last-thesis-check',(_,id:string)=>store().thesisCheck(id))
+  ipcMain.handle('studio:check-writing',async (_,id:string, provider:ProviderId, chapterId?:string)=>{
+    const {project} = await projectContext(id)
+    const chapters = (await store().chapters(id)).filter(c=>chapterId===undefined || c.id===chapterId)
+    const title = chapterId===undefined ? (await store().thesis(id)).details?.title || project.name : chapters[0]?.title
+    if (!title || !chapters.length) throw new Error('Choose a saved chapter in this project.')
+    const report = await writingTask(id,provider,(llm,signal)=>checkWriting(title,chapters,chapterId!==undefined,llm,signal))
+    if (chapterId===undefined) await store().thesisCheck(id,report)
+    return report
+  })
   ipcMain.handle('studio:review-chapter', (_, id:string) => reviewChapter(id))
   ipcMain.handle('studio:export-thesis', (_, id:string) => exportThesis(id))
   ipcMain.handle('studio:thesis', async (_, id: string, action?: ThesisAction) => {

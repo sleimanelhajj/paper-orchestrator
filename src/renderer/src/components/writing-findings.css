@@ -1,0 +1,13 @@
+.writing-findings { border-top:1px solid var(--rule); padding-top:12px; font-size:13px; line-height:1.55; overflow-wrap:anywhere; }
+.writing-findings small { display:block; color:var(--ink-2); font-size:12px; }
+.writing-findings p, .thesis-grid .writing-findings p { margin:9px 0; color:var(--ink); }
+.writing-findings article { padding:12px 0; border-top:1px solid var(--rule-soft); }
+.writing-findings article > div { display:flex; flex-wrap:wrap; align-items:center; gap:7px; }
+.writing-findings article span { background:var(--pencil-wash); color:var(--pencil-ink); font-weight:600; padding:2px 7px; font-size:11px; border-radius:5px; }
+.writing-findings article span[data-major=true],.writing-findings .writing-stale,.thesis-grid .writing-stale { color:var(--warn); background:var(--warn-wash); }
+.writing-findings blockquote { padding:0 10px; border-left:2px solid var(--pencil); font:15px/1.5 var(--serif); margin:10px 0; }
+.writing-findings summary { font-weight:600; color:var(--pencil-ink); margin:9px 0; cursor:pointer; }
+.writing-findings .link { display:inline-flex; align-items:center; gap:5px; font-size:13px; }
+.thesis-check .thesis-actions { margin:14px 0 0; }
+.thesis-check .writing-findings { margin-top:14px; }
+.thesis-check .btn svg { flex:none; }

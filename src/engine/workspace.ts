@@ -9,6 +9,8 @@ import { headerDoi, matchesDownloadedPaper } from './agents/review-grounding'
 import { MAX_PDF, readLocalPdf, type PdfText } from './pdf'
 import { canonicalDoi, sameWork, normalizeTitle, type ScholarPaper } from './scholar'
 import { hash, ResearchCache, saveAtomic } from './research-cache'
+import { folderKey, reviewPaths, scanPdfFolders } from './review-pdfs'
+import type { PaperFolder } from '../shared/research'
 import type { Logger } from './types'
 
 interface Book extends Article {
@@ -148,7 +150,7 @@ export class ResearchStore {
       }
       return item
     }))
-    return { projects: db.projects, articles, claims: db.claims, results: db.results }
+    return { projects: db.projects, articles, claims: db.claims, results: db.results.filter(r => ['matrix','chat','gaps'].includes(r.mode)) }
   }
 
   private async safeDirectory(dir: string): Promise<boolean> {
@@ -265,7 +267,76 @@ export class ResearchStore {
     return { data, text, title }
   }
 
+  /** Stage immutable PDFs one at a time. Resolve IDs under the metadata lock so
+   * a concurrent review or an overlapping folder can reuse the same copy. */
+  private async linkFolders(projectId: string, paths: string[], signal: AbortSignal): Promise<Workspace> {
+    const roots = reviewPaths({ pdfFolders: paths }).pdfFolders
+    if (!roots?.length) throw new Error('Choose one or more PDF folders.')
+    const initial = await this.load()
+    if (!initial.projects.some(p => p.id === projectId)) throw new Error('Choose an existing project.')
+    const books = new Map<string, Book>()
+    const links: PaperFolder[] = []
+    const visited = new Set<string>()
+    for (const path of roots) {
+      if (visited.has(folderKey(path))) continue
+      visited.add(folderKey(path))
+      if (folderKey(path) === folderKey(this.root)) throw new Error('Choose a folder outside the managed Library.')
+      const folder: PaperFolder = { path, ids: [], skipped: 0, problems: [], scannedAt: Date.now() }
+      const skip = (message: string) => {
+        folder.skipped++
+        if (folder.problems.length < 5) folder.problems.push(message.slice(0, 320))
+      }
+      const files = await scanPdfFolders([path], signal, this.root, { warn: skip, info() {} })
+      const digests = new Set<string>()
+      for (const file of files.sort()) {
+        signal.throwIfAborted()
+        try {
+          const { data, text, title } = await this.pdf(file, signal)
+          const digest = hash(data)
+          if (!books.has(digest)) {
+            const book = initial.articles.find(b => b.digest === digest) ?? makeBook({ source: 'local', title,
+              authors: text.author ? [text.author] : [], doi: headerDoi(text), venue: '' }, projectId, Date.now())
+            if (!await this.available(book)) await this.store(book, data, false, coverage(text))
+            books.set(digest, book)
+          }
+          digests.add(digest)
+        } catch (e) {
+          signal.throwIfAborted()
+          if (['ENOSPC','EROFS'].includes((e as NodeJS.ErrnoException).code ?? '')) throw e
+          skip(basename(file) + ' — ' + (e as Error).message)
+        }
+      }
+      folder.ids = [...digests]
+      links.push(folder)
+    }
+    return this.commit(async db => {
+      signal.throwIfAborted()
+      const project = db.projects.find(p => p.id === projectId)
+      if (!project) throw new Error('Choose an existing project.')
+      const byDigest = new Map(db.articles.filter(b=>b.digest).map(b => [b.digest!, b]))
+      for (const [digest, book] of books) {
+        const existing = byDigest.get(digest)
+        if (existing) {
+          if (existing.file !== book.file && !await this.available(existing))
+            Object.assign(existing, { file:book.file, access:book.access, pages:book.pages, total:book.total, reason:undefined })
+          addProject(existing, projectId)
+        } else {
+          if (db.articles.some(b => b.id === book.id)) throw new Error('A paper changed while scanning. Rescan the folder.')
+          addProject(book, projectId)
+          db.articles.push(book)
+          byDigest.set(digest,book)
+        }
+      }
+      for (const folder of links) folder.ids = folder.ids.map(digest => byDigest.get(digest)!.id)
+      project.paperFolders = [...links, ...(project.paperFolders ?? []).filter(f => !visited.has(folderKey(f.path)))]
+      const result = await this.view(db)
+      signal.throwIfAborted()
+      return { result, changed: true }
+    })
+  }
+
   async update(a: ResearchAction, signal: AbortSignal): Promise<Workspace> {
+    if (a.type === 'linkFolders') return this.linkFolders(a.projectId, a.paths, signal)
     // Slow file/network operations stay outside the metadata lock.
     const imports: { data: Buffer; text: PdfText; title: string }[] = []
     if (a.type === 'import' || a.type === 'attach') {
@@ -296,6 +367,11 @@ export class ResearchStore {
             if (!p) throw new Error('Project unavailable.')
             Object.assign(p, { name, memory })
           } else db.projects.push({ id: randomUUID(), name, memory, createdAt: Date.now() })
+          break
+        }
+        case 'unlinkFolder': {
+          const project = db.projects.find(p => p.id === a.projectId)!
+          project.paperFolders = project.paperFolders?.filter(f => f.path !== a.path)
           break
         }
         case 'analysisTitle': {

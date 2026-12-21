@@ -5,6 +5,10 @@ import { available, chooseProvider, PROVIDERS } from '../../../shared/providers'
 import type { ProviderId } from '../../../shared/ipc'
 
 const suggestions: Record<string, string> = {
+  'Evidence matrix': 'How do I compare papers from multiple folders?',
+  'Gap finder': 'How do I find gaps using the papers in a folder?',
+  Manuscript: 'How do I write my first chapter and review proposed edits?',
+  Thesis: 'How do I check my thesis and revise a chapter?',
   'Literature review': 'How do I include papers and give the review some context?',
   'New paper': 'Can the agent prepare my idea and experiment log?',
   'Run progress': 'How can I tell what the agents are doing?',
@@ -50,7 +54,8 @@ export default function HelpWidget({ screen, open, onOpen }: Props): JSX.Element
       setError(err instanceof Error ? err.message.replace(/^Error invoking remote method '[^']+': (Error: )?/, '') : String(err))
     } finally { setPending('') }
   }
-  return <div className="help-widget" onKeyDown={e => { if (open && e.key === 'Escape') stop() }}>
+  const compact = ['Manuscript','Thesis','Evidence matrix','Gap finder'].includes(screen)
+  return <div className={compact ? 'help-widget help-compact' : 'help-widget'} onKeyDown={e => { if (open && e.key === 'Escape') stop() }}>
     {open && <section role="dialog" aria-labelledby="assistant-title" className="help-pop" id="assistant">
       <header>
         <div><h2 id="assistant-title">Ask AI</h2><p>On {screen}</p></div>
@@ -83,7 +88,7 @@ export default function HelpWidget({ screen, open, onOpen }: Props): JSX.Element
           <button className="link" onClick={() => { onOpen(false); dispatch({ t: 'screen', screen: 'setup' }) }}>Connect an AI provider in Setup</button>}</p>
       </div>
     </section>}
-    <button className="help-launch" ref={launcher} aria-expanded={open} aria-controls={open ? 'assistant' : undefined} aria-label={open ? 'Minimize AI help' : 'Ask AI'}
-      onClick={() => open ? stop() : onOpen(true)}><Icon name={open ? 'close' : 'chat'} />{!open && 'Ask AI'}</button>
+    <button className="help-launch" title={open ? 'Minimize AI help' : 'Ask AI about '+screen} ref={launcher} aria-expanded={open} aria-controls={open ? 'assistant' : undefined} aria-label={open ? 'Minimize AI help' : 'Ask AI'}
+      onClick={() => open ? stop() : onOpen(true)}><Icon name={open ? 'close' : 'chat'} />{!open && !compact && 'Ask AI'}</button>
   </div>
 }

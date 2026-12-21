@@ -3,6 +3,10 @@ import type { StudioApi } from '../shared/studio'
 import type { PeerApi, PeerStatus } from '../shared/peer'
 
 export const studio: StudioApi = {
+  plan: (...args) => ipcRenderer.invoke('studio:plan',...args),
+  polish: (...args) => ipcRenderer.invoke('studio:polish',...args),
+  checkWriting: (...args) => ipcRenderer.invoke('studio:check-writing',...args),
+  lastThesisCheck: id => ipcRenderer.invoke('studio:last-thesis-check',id),
   reviewChapter: id => ipcRenderer.invoke('studio:review-chapter', id),
   exportThesis: id => ipcRenderer.invoke('studio:export-thesis', id),
   thesis: (project,action) => ipcRenderer.invoke('studio:thesis',project,action),

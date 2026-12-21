@@ -1,5 +1,13 @@
 export const DEFAULT_PROJECT = 'general'
+export interface PaperFolder {
+  path: string
+  ids: string[]
+  skipped: number
+  problems: string[]
+  scannedAt: number
+}
 export interface Project {
+  paperFolders?: PaperFolder[]
   id: string
   name: string
   memory: string
@@ -32,7 +40,7 @@ export interface Claim {
   runId: string
   ids: string[]
 }
-export type ResearchMode = 'chat' | 'matrix' | 'gaps' | 'verify'
+export type ResearchMode = 'chat' | 'matrix' | 'gaps'
 export interface Passage {
   articleId: string
   location: string
@@ -68,6 +76,8 @@ export interface Workspace {
   results: ResearchResult[]
 }
 export type ResearchAction =
+  | { type: 'linkFolders'; paths: string[]; projectId: string }
+  | { type: 'unlinkFolder'; path: string; projectId: string }
   | { type: 'analysisTitle'; id: string; value: string; projectId: string }
   | { type: 'displayTitle'; id: string; value: string }
   | { type: 'project'; id?: string; name: string; memory: string }

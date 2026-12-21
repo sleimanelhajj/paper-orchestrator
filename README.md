@@ -23,7 +23,7 @@ Run the installer, get a desktop shortcut, and updates arrive automatically.
 | Home | Dashboard and Runs |
 | Library | Saved papers, Notebook & reader, and References with Zotero-compatible imports and exports |
 | Literature review | Search & synthesis, Evidence matrix and Gap finder |
-| Research assistant | Research Copilot, Ask papers and Citation check |
+| Research assistant | Research Copilot and Ask papers |
 | Write paper | New paper, Thesis, Manuscript and Skills |
 | Review paper | Independent reviews of a draft’s originality, methods and evidence |
 
@@ -35,7 +35,9 @@ On the first launch after upgrading, the library indexes your earlier runs. Your
 
 The dashboard shows the current project's library and activity. Use the project menu to switch or edit projects and the plus button to create one. Collapse the sidebar with **Ctrl + backslash**. Press **Ctrl + K** to find papers or tools. The library supports 6, 12 or 24 papers per page, filters, imports and recovery of missing copies.
 
-Select papers to chat, compare evidence or explore gaps. **Citation check** can show a review's cited passages offline. AI assessments require a connected provider. Check the quotations and the surrounding text before relying on an interpretation. See the [user guide](docs/USER_GUIDE.md).
+Select papers to chat, compare evidence or explore gaps. In **Evidence matrix** or **Gap finder**, use **Link folders** to include PDFs and their subfolders. These tools share folder links within each project. Check quotations and surrounding text before relying on an interpretation. See the [user guide](docs/USER_GUIDE.md).
+
+In **Write paper → Manuscript**, enter a research question and choose **Plan with AI**. Review the outline and choose **Use outline**. You can draft from project papers, improve existing prose or check individual chapters. Compare suggestions before applying them. For feedback across chapters, open **Thesis → Check thesis with AI**.
 
 Paper Orchestrator is a Windows desktop app built on [PaperOrchestra](https://github.com/google-research/paper-orchestra) (Google's multi-agent paper-writing pipeline). You can supply an idea file and experimental log or ask the planner to draft both from your research folder. A team of AI agents drafts an outline, searches the literature, makes plots, writes each section, refines the draft with reviewer-style feedback, and compiles a PDF.
 

@@ -1,8 +1,8 @@
-## Paper Orchestrator 0.9.2
+## Paper Orchestrator 0.9.3
 
-- In **Write paper → Thesis**, link the [LAU Libraries Word template](https://libraries.lau.edu.lb/research-support/research-basics/thesis-support.php) and select **Export LAU Word**. Use a fresh template with the sample chapters. The app saves a new copy with your chapter text, headings, title page details and numbered references. Update the table of contents in Word and check the forms, signatures and layout.
-- Select a completed literature review by name, including one from another project. Reuse it with its source passages and cited papers. Optionally ask AI to propose an introduction, discussion and conclusion for empty chapters. Compare proposals in Manuscript and supply your own methods and results.
-- **Literature review → Thesis chapter** can plan, draft and check 3, 5 or 7 sections with progress saved along the way. Longer drafts use more AI calls. Limited evidence can produce a shorter review. Read the coverage notice and check the original papers.
-- Click a title with a pencil to rename it. Run folders, original prompts and published citation titles stay intact.
+- In **Evidence matrix** and **Gap finder**, choose **Link folders** or paste multiple paths. The two tools share project folders and import readable PDFs from subfolders. Rescan for changes or unlink a folder while keeping Library copies.
+- **Manuscript** now guides you from a research question to an editable outline. Draft from project papers, improve your own writing or check a chapter. Compare proposals before applying them.
+- In **Thesis**, choose **Check thesis with AI** for feedback across saved chapters. Open a finding in Manuscript to revise the relevant text. Long chapters may be sampled.
+- The standalone Citation check page has been removed. Literature reviews still check supporting passages. Existing papers, references and reviews are preserved.
 
-Let active runs finish before applying this update. The Windows x64 installer is unsigned.
+Let active runs finish before updating. The Windows x64 installer is unsigned.

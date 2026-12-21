@@ -3,7 +3,7 @@ import { available, chooseProvider } from '../../../shared/providers'
 import { useEffect, useState } from 'react'
 import { Activity, ArrowRight, ArrowUpRight, BookOpenText, ChevronRight, CircleCheck, FileCheck2,
   FilePenLine, FileSearch, FolderOpen, LibraryBig, Lightbulb, LoaderCircle, MessagesSquare,
-  NotebookPen, Pause, PencilLine, Play, Search, TableProperties } from 'lucide-react'
+  NotebookPen, Pause, PencilLine, Play, TableProperties } from 'lucide-react'
 import type { RunSummary } from '../../../shared/ipc'
 import { DEFAULT_PROJECT, type Counter, type ResearchMode } from '../../../shared/research'
 import { canResumeReview, REVIEW_STAGES, useStore, type Screen } from '../store'
@@ -11,7 +11,7 @@ import ReviewCollection from './ReviewCollection'
 import { useResearch, errorMessage } from '../research'
 
 const stats = ['searches', 'screened', 'downloaded', 'analyzed', 'reused', 'excluded'] as Counter[]
-const toolnames: Record<ResearchMode, string> = { matrix: 'Evidence matrix', verify: 'Citation check', chat: 'Ask papers', gaps: 'Gap finder' }
+const toolnames: Record<ResearchMode, string> = { matrix: 'Evidence matrix', chat: 'Ask papers', gaps: 'Gap finder' }
 const format = (n: number): string => new Date(n).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
 
 export default function Dashboard({ edit }: { edit: () => void }): JSX.Element {
@@ -30,7 +30,6 @@ export default function Dashboard({ edit }: { edit: () => void }): JSX.Element {
   const stage = active?.meta?.kind === 'review' && REVIEW_STAGES.filter(s => active.stages[s.id].status === 'running').map(s => s.label).join(' and ')
   const results = workspace.results.filter(r => r.projectId === project.id)
   const count = articles.filter(a => a.access === 'Full text' && a.file).length
-  const claims = workspace.claims.filter(c => runs.some(r => r.runId === c.runId))
   const analyses = results.length
   const finished = runs.filter(r => r.status === 'done')
   const go = (screen: Screen, runId?: string): void => {
@@ -72,7 +71,7 @@ export default function Dashboard({ edit }: { edit: () => void }): JSX.Element {
       {([
         [LibraryBig, 'Library papers', articles.length, () => go('library')],
         [FileCheck2, 'Full texts', count, () => { go('library'); setLibraryScope('full') }],
-        [BookOpenText, 'Cited paragraphs', claims.length, () => openAnalysis('verify', [])],
+        [BookOpenText, 'Literature reviews', finished.filter(r => r.kind === 'review').length, () => go('review')],
         [CircleCheck, 'Completed runs', finished.length, () => go('runs')]
       ] as const).map(([Icon, name, n, action]) => <button className="card" key={name} onClick={action}>
         <span><Icon size={18}/></span><div><small>{name}</small><b className="num">{loading ? '—' : n.toLocaleString()}</b></div>
@@ -114,7 +113,7 @@ export default function Dashboard({ edit }: { edit: () => void }): JSX.Element {
         </section>
         <section className="card dash-panel">
           <header><h2>Research tools</h2></header>
-          {([['matrix', TableProperties], ['gaps', Lightbulb], ['verify', Search], ['chat', MessagesSquare]] as const).map(([mode, Icon]) =>
+          {([['matrix', TableProperties], ['gaps', Lightbulb], ['chat', MessagesSquare]] as const).map(([mode, Icon]) =>
             <button key={mode} className="dash-entry dash-tool" onClick={() => openAnalysis(mode, [])}><Icon size={17}/><b>{toolnames[mode]}</b><ChevronRight size={14}/></button>)}
           {analyses > 0 && <small className="dash-summary">{analyses} saved {analyses === 1 ? 'analysis' : 'analyses'} in this project</small>}
         </section>

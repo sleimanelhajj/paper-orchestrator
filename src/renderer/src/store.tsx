@@ -78,7 +78,7 @@ export interface RunMeta {
   outputDir: string
 }
 
-export type Screen = 'thesis' | 'peer' | 'notebook' | 'references' | 'copilot' | 'writer' | 'dashboard' | 'matrix' | 'gaps' | 'verify' | 'chat' | 'home' | 'review' | 'help' | 'new' | 'runs' | 'library' | 'setup' | 'settings' | 'run' | 'skills'
+export type Screen = 'thesis' | 'peer' | 'notebook' | 'references' | 'copilot' | 'writer' | 'dashboard' | 'matrix' | 'gaps' | 'chat' | 'home' | 'review' | 'help' | 'new' | 'runs' | 'library' | 'setup' | 'settings' | 'run' | 'skills'
 
 export interface AppState {
   screen: Screen
@@ -86,7 +86,7 @@ export interface AppState {
   runs: Record<string, RunState>
   runTitles?: Record<string, string>
   setupLog: LogLine[]
-  thesisRequest?: { projectId: string; target: 'writer' | 'review'; reviewId?: string; chapterId?: string; propose?: boolean; thesisTitle?: string }
+  thesisRequest?: { projectId: string; target: 'writer' | 'review'; reviewId?: string; chapterId?: string; instruction?: string; quote?: string; propose?: boolean; thesisTitle?: string }
   settings: AppSettings | null
   tools: ToolCheck[] | null
   templates: TemplateInfo[]

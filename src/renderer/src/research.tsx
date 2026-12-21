@@ -17,8 +17,9 @@ interface ResearchState {
   loading: boolean
   error: string
   busy: boolean
+  scanning?: string
   refresh: () => Promise<void>
-  update: (action: ResearchAction) => Promise<void>
+  update: (action: ResearchAction, done?: (next: Workspace) => void) => Promise<void>
   setProject: (id: string) => void
   openAnalysis: (mode: ResearchMode, ids: string[]) => void
   analyses: AnalysisSessions
@@ -43,6 +44,7 @@ export default function ResearchProvider({ children }: { children: ReactNode }):
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
+  const [scanning, setScanning] = useState<string>()
   const [error, setError] = useState('')
   const version = useRef(0)
   const completed = Object.values(state.runs).filter(r => !!r.done).length
@@ -68,7 +70,8 @@ export default function ResearchProvider({ children }: { children: ReactNode }):
     setLibraryScope('all')
     dispatch({ t: 'screen', screen: 'dashboard' })
   }, [dispatch])
-  const update = useCallback(async (action: ResearchAction) => {
+  const update = useCallback(async (action: ResearchAction, done?: (next: Workspace) => void) => {
+    if (action.type === 'linkFolders') setScanning(action.projectId)
     setBusy(true)
     try {
       const next = await window.api.updateResearch(action)
@@ -76,13 +79,17 @@ export default function ResearchProvider({ children }: { children: ReactNode }):
       setLoading(false)
       setWorkspace(prev => keepAnalyses(next, prev))
       setError('')
+      done?.(next)
       if (action.type === 'project' && !action.id) setProject(next.projects[next.projects.length - 1].id)
-    } finally { setBusy(false) }
+    } finally {
+      if (action.type === 'linkFolders') setScanning(undefined)
+      setBusy(false)
+    }
   }, [setProject])
   const openAnalysis = useCallback((mode: ResearchMode, ids: string[]) => {
     analyses.select({ projectId: project.id, mode }, ids)
     dispatch({ t: 'screen', screen: mode })
   }, [analyses, project.id, dispatch])
   return <Context.Provider value={{ workspace, project, articles, refresh, update, analyses, openAnalysis, search,
-    setSearch, libraryScope, setLibraryScope, loading, error, busy, setProject }}>{children}</Context.Provider>
+    setSearch, libraryScope, setLibraryScope, loading, error, busy, scanning, setProject }}>{children}</Context.Provider>
 }

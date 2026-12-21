@@ -5,7 +5,7 @@ import { randomUUID } from 'node:crypto'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { StudioStore } from '../src/engine/studio-store'
 import type { Chapter, StudioNote, StudioTurn } from '../src/shared/studio'
-import { ChapterWrites, sameDraft } from '../src/renderer/src/components/writer-model'
+import { ChapterWrites, sameDraft, waitForChapters } from '../src/renderer/src/components/writer-model'
 
 let dir: string
 let store: StudioStore
@@ -25,6 +25,23 @@ beforeEach(async () => {
 afterEach(async () => { await fs.rm(dir, { recursive: true, force: true }) })
 
 describe('project studio', () => {
+  it('checks the latest typed text on navigation and saves thesis feedback only in its project', async () => {
+    const writes = new ChapterWrites((item,version)=>store.saveChapter(item,version))
+    const original = chapter('Introduction')
+    const changed = {...original,body:'Just typed this',brief:'Outline guidance'}
+    const saves = [writes.write(original),writes.write(changed)]
+    await waitForChapters('general')
+    const [current] = await store.chapters('general')
+    expect(current).toMatchObject({body:changed.body,brief:changed.brief})
+    await Promise.all(saves)
+    const report = {title:'Research',createdAt:100,summary:'Check the scope.',issues:[],sampled:false,passages:0,
+      chapters:[{id:current.id,title:current.title,updatedAt:current.updatedAt}]}
+    await store.thesisCheck('general',report)
+    const again = new StudioStore(dir)
+    expect(await again.thesisCheck('general')).toMatchObject(report)
+    expect(await again.thesisCheck(other)).toBeUndefined()
+  })
+
   it('keeps LAU progress and linked documents per project across restarts without changing the original', async () => {
     const file = join(dir, 'My thesis.docx')
     await fs.writeFile(file, 'unchanged')

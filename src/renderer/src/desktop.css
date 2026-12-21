@@ -185,3 +185,8 @@
 @media (prefers-reduced-motion: reduce) {
   .desk *, .desk *::before, .desk *::after { transition:none !important; animation:none !important; }
 }
+
+/* Keep help within its own margin beside writing and PDF selection controls. */
+.desk:has(.help-compact) .main .page { padding-right:62px; }
+.desk .help-widget.help-compact { right:13px; }
+.desk .help-compact .help-launch { width:40px; height:40px; padding:0; }

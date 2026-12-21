@@ -7,6 +7,12 @@ export function sameDraft(a: Chapter, b: Chapter): boolean {
 
 export type Revision = Pick<Chapter, 'title' | 'body' | 'sources' | 'reviewRunId'>
 
+// A tab switch can trigger an immediate save before the Thesis screen reads the project.
+const pending = new Map<string, Promise<Chapter>>()
+export async function waitForChapters(project: string) {
+  while (pending.has(project)) await pending.get(project)
+}
+
 // Run local writes in order. In particular, edits made during generation
 // must be on disk before the service takes a snapshot for a replacement.
 export class ChapterWrites {
@@ -30,7 +36,9 @@ export class ChapterWrites {
       }
       return stored
     })
-    this.tail = next.then(() => {}, () => {})
+    pending.set(draft.projectId, next)
+    const done = () => { if (pending.get(draft.projectId) === next) pending.delete(draft.projectId) }
+    this.tail = next.then(done, done)
     return next
   }
 }

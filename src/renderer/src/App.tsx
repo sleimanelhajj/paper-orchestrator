@@ -31,7 +31,7 @@ import { locationFor, matchingTools, navigation, sections, utilities } from './n
 import Copilot from './components/Copilot'
 import type { PeerStatus } from '../../shared/peer'
 
-const insights: Screen[] = ['matrix', 'chat', 'gaps', 'verify']
+const insights: Screen[] = ['matrix', 'chat', 'gaps']
 
 function Popup({ title, children, close }: { title: string; children: ReactNode; close: () => void }): JSX.Element {
   const ref = useRef<HTMLDialogElement>(null)
@@ -262,7 +262,7 @@ function Shell(): JSX.Element {
               page={reader?.project === project.id ? reader.page : undefined} />
           </div>}
           {(visited.peer || screen === 'peer') && <div hidden={screen !== 'peer'} key={'peer-'+project.id}><PeerReview /></div>}
-          {screen === 'thesis' && <Thesis key={project.id}/>}
+          {(visited.thesis || screen === 'thesis') && <div key={'thesis-'+project.id} hidden={screen !== 'thesis'}><Thesis /></div>}
           {(visited.writer || screen === 'writer') && <div hidden={screen !== 'writer'} key={'writer-'+project.id}><Writer /></div>}
           {(visited.copilot || screen === 'copilot') && <div hidden={screen !== 'copilot'} key={'copilot-'+project.id}><Copilot /></div>}
           {insights.includes(screen) && loading && <div className="page" role="status">Loading papers…</div>}

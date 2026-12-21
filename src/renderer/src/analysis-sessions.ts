@@ -6,8 +6,6 @@ export interface AnalysisTab {
   selection: string[]
   prompt: string
   filter: string
-  runId: string
-  sourceTab: boolean
   error: string
   result?: ResearchResult
 }
@@ -20,8 +18,8 @@ export const tabKey = ({ projectId, mode }: AnalysisId): string => projectId + '
 export const inProgress = (status?: AnalysisStatus): boolean =>
   status?.phase === 'running' || status?.phase === 'stopping'
 
-export function newTab(mode: ResearchMode, ids: string[], selection: string[] = [], result?: ResearchResult): AnalysisTab {
-  return { ids, selection, prompt: result?.prompt ?? '', filter: '', runId: '', sourceTab: mode !== 'verify' || !!selection.length,
+export function newTab(_mode: ResearchMode, ids: string[], selection: string[] = [], result?: ResearchResult): AnalysisTab {
+  return { ids, selection, prompt: result?.prompt ?? '', filter: '',
     error: '', result }
 }
 

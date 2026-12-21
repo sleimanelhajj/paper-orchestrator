@@ -18,7 +18,7 @@ export const GUIDES = [
   },
   {
     group: 'Start here', title: 'Where did the tools move?',
-    body: 'Home includes Dashboard and Runs. Library includes Notebook & reader and References. Literature review includes Search & synthesis, Evidence matrix and Gap finder. Research assistant includes Research Copilot, Ask papers and Citation check. Write paper includes New paper, Thesis, Manuscript and Skills. Review paper opens the independent draft reviewers. Setup, Settings and Help Center are at the bottom of the sidebar. Press Ctrl+K to find a tool or paper.',
+    body: 'Home includes Dashboard and Runs. Library includes Notebook & reader and References. Literature review includes Search & synthesis, Evidence matrix and Gap finder. Research assistant includes Research Copilot and Ask papers. Write paper includes New paper, Thesis, Manuscript and Skills. Review paper opens the independent draft reviewers. Setup, Settings and Help Center are at the bottom of the sidebar. Press Ctrl+K to find a tool or paper.',
     screen: 'dashboard', link: 'Go home'
   },
   {
@@ -33,7 +33,7 @@ export const GUIDES = [
   },
   {
     group: 'Writing', title: 'How do I reuse a saved literature review in a thesis?',
-    body: 'In Write paper → Thesis choose a completed review by name. Use review in thesis adds its cited papers to the project, inserts the reviewed text into Manuscript and keeps the original run. Replacing a written chapter saves its previous version. You can request AI proposals for an empty introduction, discussion and conclusion. Review them in Manuscript and supply your own methods and results. Draft with AI can use the literature review as context for other chapters.',
+    body: 'In Write paper → Thesis choose a completed review by name. Use review in thesis adds its cited papers to the project, inserts the reviewed text into Manuscript and keeps the original run. Replacing a written chapter saves its previous version. You can request AI proposals for an empty introduction, discussion and conclusion. Review them in Manuscript and supply your own methods and results. Draft with papers can use the literature review as context for other chapters.',
     screen: 'thesis', link: 'Choose a review'
   },
   {
@@ -43,8 +43,13 @@ export const GUIDES = [
   },
   {
     group: 'Writing', title: 'How do I write a manuscript one chapter at a time?',
-    body: 'In Manuscript, organize chapters and edit the text. Review AI suggestions before applying them. The editor saves changes automatically. Save a version before a major change so you can restore it later. Up to 30 versions are kept.',
+    body: 'Open Write paper and select Manuscript. In an empty manuscript choose Thesis or Research paper, describe your question and click Plan with AI. Edit the headings and choose Use outline. Click a chapter. Draft with papers proposes a draft with citations from your project. You can also paste your own text and choose Improve writing or Check chapter. The instructions box is optional. Compare a proposal and click Apply draft to use it. Click Versions to restore earlier work. Edits save automatically.',
     screen: 'writer', link: 'Open Manuscript'
+  },
+  {
+    group: 'Writing', title: 'How do I check my thesis with AI?',
+    body: 'Save chapter text in Manuscript. In Write paper, open Thesis and choose Check thesis with AI. The check uses saved chapters, the title and selected linked passages. Longer chapters may be sampled. Edits made in Word are separate. Look for priority issues and choose Open in Manuscript. A matching excerpt is selected when available, and the suggested change goes into the instructions box. Edit the draft or request a proposal, then run the check again. Check formatting and sources separately.',
+    screen: 'thesis', link: 'Open Thesis'
   },
   {
     group: 'Workspace', title: 'How do I start a project or switch between projects?',
@@ -82,9 +87,9 @@ export const GUIDES = [
     screen: 'gaps', link: 'Open Gap finder'
   },
   {
-    group: 'Research', title: 'How can I check the evidence for a citation?',
-    body: 'Open Research assistant and select Citation check. Select a review and click a claim to load its cited papers. You can also enter a claim and choose Papers yourself. Inspect passages offline shows the quotations saved with new reviews and ranks other passages by shared terms. Choose a paper to read matching passages, including PDF page numbers when available. Check claim sends excerpts to your AI provider for an assessment. Quote matching confirms the words occur in the source. Check the surrounding text and decide whether it supports the claim.',
-    screen: 'verify', link: 'Open Citation check'
+    group: 'Research', title: 'How do I link folders of papers?',
+    body: 'Open Literature review and choose Evidence matrix or Gap finder. Select Link folders, then choose one or more PDF folders. The app scans subfolders, skips unreadable files and saves one Library copy per distinct PDF. Both tools share the links in this project. Select a folder or all folders, then check the papers to include. Each analysis supports up to 40 papers. Rescan to pick up changes. Unlink removes only the folder link. Your originals and Library copies stay in place.',
+    screen: 'matrix', link: 'Open Evidence matrix'
   },
   {
     group: 'Results', title: 'Can I pause a run and resume it later?',

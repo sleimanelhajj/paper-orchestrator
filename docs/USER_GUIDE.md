@@ -7,7 +7,7 @@ Use the sidebar to choose a section and the tabs across the top to switch tools.
 | Home | Dashboard and Runs |
 | Library | Saved papers, Notebook & reader, and References with Zotero-compatible imports and exports |
 | Literature review | Search & synthesis, Evidence matrix and Gap finder |
-| Research assistant | Research Copilot, Ask papers and Citation check |
+| Research assistant | Research Copilot and Ask papers |
 | Write paper | New paper, Thesis, Manuscript and Skills |
 | Review paper | Independent reviews of a draft’s originality, methods and evidence |
 
@@ -42,6 +42,14 @@ Open **Setup**. Install only the tools you need. Setup checks each installation 
 - For plots, choose **Install Python + matplotlib** or **Install matplotlib** if Python is already present. Setup installs missing plotting packages in an environment reserved for this app.
 
 Windows Package Manager installs Codex, Claude Code, MiKTeX and missing Python. Selecting Install accepts the package and source terms. Approve any Windows prompts and keep the app open during installation. If Windows Package Manager is unavailable, use **Get App Installer** to install or update it in Microsoft Store. Then return to Setup and select **Retry**. Review the installation log for details.
+
+### Write and revise in Manuscript
+
+1. Open **Write paper → Manuscript**. In an empty manuscript, choose **Thesis** or **Research paper**, enter a question and select **Plan with AI**. Your provider receives the question and project notes. Review the proposed headings, edit them and select **Use outline**. The chapter plans guide drafting and stay out of exports. You can also use a standard outline, begin with a blank chapter or reuse a saved review.
+2. Select a chapter. **Draft with papers** uses paper excerpts, project and notebook notes, your instructions and chapter text. A linked review can provide extra context. The resulting draft uses new source numbers based on the selected quotations. Inspect **Source passages** before applying it. If you have no papers, import them in Library or paste your own draft in the editor.
+3. For a wording pass, choose **Improve writing**. It sends your chapter and optional instructions to your provider. Review technical details and the meaning of each claim. Select **Compare**, then **Apply draft** or **Keep current**. Draft edits save automatically. **Save version** and **Versions** keep up to 30 earlier drafts per chapter.
+4. Choose **Check chapter** to review a single chapter. For the whole thesis, use **Write paper → Thesis → Check thesis with AI**. This checks saved chapters in the current project. Edits made directly in Word are outside this check. Your provider receives the title, chapter text and selected linked passages. Longer texts may be sampled. Check the coverage note. The latest thesis report is saved locally.
+5. Choose **Open in Manuscript** on a finding. The app opens the chapter, selects a matching quotation when available and fills in the editing instructions. Make your own changes or request an AI proposal. Recheck after editing. Review advice against the original sources and your supervisor’s requirements.
 
 ### Prepare an LAU master’s thesis
 
@@ -81,7 +89,7 @@ You can switch tabs while an analysis runs. Keep the app open. The top bar shows
 | Ask a question | Choose **Ask papers**, enter a question and press **Ask papers**. Keep the same selection to continue a discussion. |
 | Compare papers | Choose **Compare**, optionally narrow the focus, then select **Build matrix**. Use **Copy table** to paste the methods, datasets, findings, limitations and evidence into a spreadsheet. |
 | Explore research gaps | Choose **Find gaps**, set an optional focus and press **Find gaps**. Compare the existing evidence, uncertainty, proposed question and test. Disagreements require quotes from two different papers. Check the wider literature before claiming novelty. |
-| Inspect a citation | Open **Research assistant → Citation check**. Choose a review and click a claim to load its cited papers. Alternatively, enter your own claim and select papers. Choose **Inspect passages offline** to see the saved quotations from new reviews alongside locally ranked excerpts. Click a page link to read the passage in context. Use **Check claim** for an AI assessment. |
+| Link local paper folders | In **Evidence matrix** or **Gap finder**, use **Link folders** or **Paste paths**. Link one or more folders with one full path per line. Both tools share the links for this project. Subfolders are included and duplicate files share a Library copy. Check any skipped files and the selected papers before starting. Use the selection buttons to analyze groups of up to 40. **Rescan** updates the link. **Unlink** leaves original files and Library copies intact. |
 
 **Inspect passages offline** finds passages by shared terms. Page labels refer to positions in the PDF. Abstracts and unpaginated text are labeled separately. Check the original paper to decide whether the evidence supports the argument. An exact quotation confirms the wording only.
 

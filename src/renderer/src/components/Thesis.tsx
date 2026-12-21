@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react'
-import { ArrowUpRight, BookOpenText, ExternalLink, FileText, FolderOpen, GraduationCap, Link2, NotebookPen } from 'lucide-react'
+import { ArrowUpRight, BookOpenText, ExternalLink, FileText, FolderOpen, GraduationCap, Link2, NotebookPen, Sparkles, Square } from 'lucide-react'
 import { isReviewTitle, lau, milestones, missingChapters, thesisChapters, thesisFields, type ThesisAction, type ThesisDetails, type ThesisState } from '../../../shared/thesis'
 import { available, chooseProvider } from '../../../shared/providers'
 import type { RunSummary } from '../../../shared/ipc'
-import type { Chapter } from '../../../shared/studio'
+import { waitForChapters } from './writer-model'
+import { WritingFindings } from './WritingFindings'
+import type { Chapter, WritingCheck } from '../../../shared/studio'
 import { DEFAULT_PROJECT } from '../../../shared/research'
 import { errorMessage, useResearch } from '../research'
 import { useStore } from '../store'
@@ -18,6 +20,8 @@ export default function Thesis(): JSX.Element {
   const [record, setRecord] = useState<ThesisState>()
   const [chapters, setChapters] = useState<Chapter[]>()
   const [reviews, setReviews] = useState<RunSummary[]>([])
+  const [report, setReport] = useState<WritingCheck>()
+  const [checking, checkingNow] = useState(false)
   const [chosen, select] = useState('')
   const [propose, setPropose] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -28,14 +32,19 @@ export default function Thesis(): JSX.Element {
   const provider = chooseProvider(state.tools,state.settings?.provider)
   const connected = available(state.tools,provider)
   useEffect(() => {
+    if (state.screen !== 'thesis') return
     let alive = true
-    void Promise.all([window.api.studio.thesis(project.id), window.api.studio.chapters(project.id)]).then(([saved, list]) => {
+    setChapters(undefined)
+    void waitForChapters(project.id).then(()=>Promise.all([
+      window.api.studio.thesis(project.id), window.api.studio.chapters(project.id), window.api.studio.lastThesisCheck(project.id)
+    ])).then(([saved, list, last]) => {
       if (!alive) return
       setRecord(saved); setChapters(list); setDetails(saved.details ?? {})
-      select(list.find(c=>c.reviewRunId)?.reviewRunId ?? '')
+      setReport(current => (current?.createdAt ?? 0) > (last?.createdAt ?? 0) ? current : last)
+      select(current => list.find(c=>c.reviewRunId)?.reviewRunId ?? current)
     }).catch(e => { if (alive) setError(errorMessage(e)) })
     return () => { alive = false }
-  }, [project.id])
+  }, [project.id,state.screen])
   useEffect(() => {
     let alive=true
     void window.api.listRuns().then(list=>{
@@ -52,6 +61,16 @@ export default function Thesis(): JSX.Element {
     try { setRecord(await window.api.studio.thesis(project.id, action)) }
     catch (e) { setError(errorMessage(e)) }
     finally { setBusy(false) }
+  }
+  const check = async () => {
+    checkingNow(true); setError('')
+    try {
+      await saveDetails(details)
+      await waitForChapters(project.id)
+      setReport(await window.api.studio.checkWriting(project.id,provider))
+      setChapters(await window.api.studio.chapters(project.id))
+    } catch(e) { setError(errorMessage(e)) }
+    finally { checkingNow(false) }
   }
   const doExport = async () => {
     setBusy(true); setError(''); setExported(null)
@@ -130,6 +149,22 @@ export default function Thesis(): JSX.Element {
         </section>
       </div>
       <div className="thesis-start">
+        <section className="card thesis-check">
+          <h2><Sparkles/>AI thesis check</h2>
+          <p>Check whether your question, methods, findings and conclusions fit together. Get suggested changes by chapter.</p>
+          <div className="thesis-actions">
+            {checking ? <><span role="status">Reviewing chapters… You can switch tabs.</span>
+              <button className="btn sm" onClick={()=>void window.api.studio.cancel(project.id)}><Square size={12}/>Stop</button></> :
+              <button className="btn primary" disabled={!hasText || !connected || busy || !record} onClick={()=>void check()}>
+                <Sparkles size={15}/>{report ? 'Check thesis again' : 'Check thesis with AI'}</button>}
+            {!connected && <button className="link" onClick={()=>dispatch({t:'screen',screen:'setup'})}>Connect AI in Setup</button>}
+          </div>
+          <p className="hint">{!chapters ? 'Opening manuscript…' : !hasText ? 'Add chapter text in Manuscript or use a saved review to get started.' :
+            (provider==='chatgpt'?'ChatGPT':'Claude')+' receives the title, saved chapter text and selected linked passages. Long chapters may be sampled.'}</p>
+          {report && chapters && <WritingFindings report={report} title={title} chapters={chapters} onChoose={issue=>
+            dispatch({t:'fromThesis',request:{projectId:project.id,target:'writer',chapterId:issue.chapterId,
+              instruction:issue.suggestion,quote:issue.quote}})}/>}
+        </section>
         <section className="card thesis-reuse">
           <h2><BookOpenText/>Literature review</h2>
           <p>Reuse a completed review with its citations and source passages. The original run stays unchanged.</p>

@@ -1,11 +1,12 @@
 import { available, chooseProvider } from '../../../shared/providers'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { inProgress, newTab, type AnalysisTab } from '../analysis-sessions'
-import { ArrowUpRight, BookOpen, CheckCheck, Copy, FileSearch, History, Lightbulb, LoaderCircle, MessageSquareText, Search, Send, Square, Table2, TextQuote } from 'lucide-react'
-import type { Article, Claim, Insight, Passage, ResearchMode, ResearchResult } from '../../../shared/research'
+import { ArrowUpRight, BookOpen, CheckCheck, Copy, History, Lightbulb, LoaderCircle, MessageSquareText, Search, Send, Square, Table2, TextQuote } from 'lucide-react'
+import type { Article, Insight, Passage, ResearchMode, ResearchResult } from '../../../shared/research'
 import type { RunSummary } from '../../../shared/ipc'
 import { openReader } from '../reader-link'
 import { useResearch } from '../research'
+import { FolderLinks, folderSelection } from './FolderLinks'
 import { EditableTitle } from './EditableTitle'
 import { useStore } from '../store'
 import { Page } from './ui'
@@ -30,12 +31,6 @@ const tools = {
     lead: 'Compare study limitations and conflicting findings. Each question includes a proposed test and source quotes.',
     label: 'Research focus (optional)', hint: 'Which questions are unresolved, and what evidence would help answer them?',
     suggestions: ['Find conflicting results.', 'Identify untested assumptions.', 'Which settings are underrepresented?']
-  },
-  verify: {
-    title: 'Citation check', icon: FileSearch, action: 'Check claim',
-    lead: 'Choose a claim from a review or enter your own. Inspect the original passages before asking AI.',
-    label: 'Claim to check', hint: 'Enter a claim and choose the papers cited in support of it.',
-    suggestions: []
   }
 }
 const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']+': (Error: )?/, '')
@@ -87,11 +82,10 @@ function Results({ result, articles }: { result: ResearchResult; articles: Artic
   const { workspace, update } = useResearch()
   const display = workspace.results.find(r=>r.id===result.id)?.displayTitle
   const [copied, setCopied] = useState('')
-  const verified = result.mode === 'verify'
   const matrix = result.mode === 'matrix'
   const byId = new Map(articles.map(a => [a.id, a]))
   const bySource = new Map(result.items.map(item => [item.sources[0]?.articleId, item]))
-  const missing = matrix || verified ? result.scope.filter(id => !bySource.has(id)) : []
+  const missing = matrix ? result.scope.filter(id => !bySource.has(id)) : []
   const copyTable = async (): Promise<void> => {
     const rows = [['Paper', 'Method', 'Dataset or sample', 'Finding', 'Limitation', 'Evidence'], ...result.items.map(i =>
       [i.title, i.method, i.dataset, i.answer, i.limitation, i.sources.map(s => s.location + ' · ' + s.text).join(' / ')])]
@@ -101,7 +95,7 @@ function Results({ result, articles }: { result: ResearchResult; articles: Artic
       setCopied('Copied')
     } catch { setCopied('Copy failed') }
   }
-  const quotes = (i: Insight) => <details className="ri-proof" open={verified || undefined}>
+  const quotes = (i: Insight) => <details className="ri-proof">
     <summary><TextQuote size={15} />{i.sources.length === 1 ? 'View source quote' : 'View ' + i.sources.length + ' source quotes'}</summary>
     {i.sources.map((s, j) => <Quote key={j} source={s} paper={byId.get(s.articleId)} />)}
   </details>
@@ -123,7 +117,6 @@ function Results({ result, articles }: { result: ResearchResult; articles: Artic
       </table>
     </div> : result.items.map((i, index) => <article key={index}>
       <h4>{i.title}</h4>
-      {verified && <p className="ri-source-name">{byId.get(i.sources[0]?.articleId)?.title}</p>}
       {result.mode === 'gaps' ? <GapPlan item={i} /> : <p>{i.answer}</p>}
       {quotes(i)}
     </article>)}
@@ -133,41 +126,10 @@ function Results({ result, articles }: { result: ResearchResult; articles: Artic
   </section>
 }
 
-function LocalEvidence({ articles, claim, passages }: { articles: Article[]; claim: string; passages?: Passage[] }): JSX.Element {
-  const [id, setId] = useState('')
-  const [pages, setPages] = useState<Passage[]>()
-  const [error, setError] = useState('')
-  const paper = articles.find(a => a.id === id) ?? articles[0]
-  const saved = passages?.filter(s => s.articleId === paper?.id) ?? []
-  useEffect(() => {
-    let alive = true
-    setPages(undefined)
-    setError('')
-    if (!paper) return
-    const timer = setTimeout(() => {
-      void window.api.passages(paper.id, claim).then(p => { if (alive) setPages(p) })
-        .catch(e => { if (alive) setError(errorMessage(e)) })
-    }, 350)
-    return () => { alive = false; clearTimeout(timer) }
-  }, [paper?.id, claim])
-  return <section className="card ri-local">
-    <h3><BookOpen size={17} />Source passages</h3>
-    <select aria-label="Inspect cited paper" className="input" value={paper?.id} onChange={e => setId(e.target.value)}>
-      {articles.map(a => <option key={a.id} value={a.id}>{a.title}</option>)}
-    </select>
-    {!!saved.length && <><h4>Quoted in this review</h4>
-      {saved.map((s, i) => <Quote key={i} source={s} paper={paper} />)}</>}
-    <p className="hint">Related passages ranked by shared terms. Check the context and meaning in the original source.</p>
-    {error ? <p className="alert" role="alert">{error}</p> : !pages ? <p role="status">Finding passages…</p> :
-      pages.length ? pages.map((s, i) => <Quote key={i} source={s} paper={paper} />) : <p>No readable passages found. Attach the original PDF in Library.</p>}
-  </section>
-}
-
 export default function Insights({ mode }: { mode: ResearchMode }): JSX.Element {
-  const { workspace, project, articles, analyses, loading, setProject } = useResearch()
+  const { workspace, project, articles, analyses, loading, setProject, scanning } = useResearch()
   const { state, dispatch } = useStore()
   const tool = tools[mode]
-  const verify = mode === 'verify'
   const compareReviews = mode === 'matrix' || mode === 'gaps'
   const readable = articles.filter(a => a.file || a.abstract?.trim())
   const id = { projectId: project.id, mode }
@@ -177,9 +139,10 @@ export default function Insights({ mode }: { mode: ResearchMode }): JSX.Element 
   const otherJob = job && inProgress(job) && !busy ? job : undefined
   const history = workspace.results.filter(r => r.projectId === project.id && r.mode === mode).sort((a,b) => b.createdAt - a.createdAt)
   const recent = mode === 'matrix' ? history[0] : undefined
-  const tab = current ?? newTab(mode, recent?.scope.filter(key => articles.some(a => a.id === key)) ??
-    (verify ? [] : readable.slice(0, 12).map(a => a.id)), [], recent)
-  const { ids, selection, prompt, filter, error, sourceTab, runId, result } = tab
+  const linked = compareReviews && project.paperFolders?.length ? folderSelection(project.paperFolders, readable) : undefined
+  const tab = current ?? (linked ? newTab(mode, linked.slice(0,40), linked) : newTab(mode,
+    recent?.scope.filter(key => articles.some(a => a.id === key)) ?? readable.slice(0, 12).map(a => a.id), [], recent))
+  const { ids, selection, prompt, filter, error, result } = tab
   const edit = (patch: Partial<AnalysisTab>) => analyses.edit(id, { ...(analyses.read(id) ?? tab), ...patch })
   const setPrompt = (value: string) => edit({ prompt: value })
   const setFilter = (value: string) => edit({ filter: value })
@@ -188,17 +151,14 @@ export default function Insights({ mode }: { mode: ResearchMode }): JSX.Element 
   const selected = articles.filter(a => ids.includes(a.id))
   const usable = selected.some(a => !!a.file || !!a.abstract?.trim())
   const matches = (s: string): boolean => s.toLowerCase().includes(filter.trim().toLowerCase())
-  const visible = articles.filter(a => matches([a.title, a.year, ...a.authors].join(' ')))
+  const visible = articles.filter(a => matches([a.displayTitle, a.title, a.year, ...a.authors].join(' ')))
     .sort((a,b) => Number(selection.includes(b.id)) - Number(selection.includes(a.id)))
   const reviewIds = new Set(workspace.claims.map(c => c.runId))
   const reviewed = runs.filter(r => reviewIds.has(r.runId))
-  const run = reviewed.find(r => r.runId === runId) ?? reviewed[0]
-  const claims = workspace.claims.filter(c => c.runId === run?.runId && matches(c.text))
-  const showClaims = verify && !sourceTab && !!run
-  const needsInput = verify || mode === 'chat'
+  const needsInput = mode === 'chat'
   const choice = (busy && job?.provider) || chooseProvider(state.tools, state.settings?.provider)
   const connected = available(state.tools, choice)
-  const valid = !inProgress(job) && connected && usable && (!needsInput || !!prompt.trim()) && !!ids.length && ids.length <= 40
+  const valid = scanning !== project.id && !inProgress(job) && connected && usable && (!needsInput || !!prompt.trim()) && !!ids.length && ids.length <= 40
   const provider = choice === 'chatgpt' ? 'ChatGPT' : 'Claude'
   const change = (next: string[]): void => edit({ ids: next, error: '', result: undefined })
 
@@ -213,19 +173,14 @@ export default function Insights({ mode }: { mode: ResearchMode }): JSX.Element 
   }, [result?.id, busy, error])
 
   useEffect(() => {
-    if (!verify && !compareReviews) return
+    if (!compareReviews) return
     let alive = true
     void window.api.listRuns().then(all => {
       if (alive) setRuns(all.filter(r => r.kind === 'review' && (r.projectId ?? 'general') === project.id))
     }).catch(e => { if (alive) edit({ error: errorMessage(e) }) })
     return () => { alive = false }
-  }, [project.id, verify, compareReviews, workspace.claims.length])
+  }, [project.id, compareReviews, workspace.claims.length])
 
-  const choose = (c: Claim): void => {
-    const cited = c.ids.filter(key => articles.some(a => a.id === key))
-    edit({ ids: cited, prompt: c.text, result: undefined, error: cited.length !== c.ids.length || !cited.length ?
-      'Some cited papers are missing from this project. Check your selection in Papers.' : '' })
-  }
   const submit = (): void => {
     if (!valid) return
     void analyses.run({ ...id, provider: choice, ids, prompt: prompt.trim() || tool.hint }, tab)
@@ -242,16 +197,15 @@ export default function Insights({ mode }: { mode: ResearchMode }): JSX.Element 
       <option value="">History ({history.length})</option>
       {history.map(r => <option key={r.id} value={r.id}>{(r.displayTitle ?? r.prompt).slice(0, 74)} · {date(r.createdAt)}</option>)}
     </select></div> : undefined}>
+    {compareReviews && <FolderLinks disabled={busy} onChoose={keys => edit({ ids: keys.slice(0,40),
+      selection: keys, filter: '', result: undefined, error: '' })}/>}
     {!articles.length && loading ? <p role="status">Opening the project library…</p> : !articles.length ? <section className="card empty ri-empty">
       <tool.icon size={28} /><h3>Add papers to {project.name}</h3><p>Import PDFs in Library or run a literature review to get started.</p>
       <button className="btn primary" onClick={() => dispatch({ t: 'screen', screen: 'library' })}>Open Library <ArrowUpRight size={15} /></button>
     </section> : <div className="ri">
       <div className="ri-columns">
         <section className="card ri-selection" aria-label="Sources">
-          {verify && !!run ? <div className="ri-tabs">
-            <button disabled={busy} aria-pressed={showClaims} onClick={() => { edit({ sourceTab: false, filter: '' }) }}>Review claims</button>
-            <button disabled={busy} aria-pressed={!showClaims} onClick={() => { edit({ sourceTab: true, filter: '' }) }}>Papers ({ids.length})</button>
-          </div> : <div className="ri-heading"><h3>Project papers</h3><span>{ids.length} selected</span></div>}
+          <div className="ri-heading"><h3>Project papers</h3><span>{ids.length} selected</span></div>
           {compareReviews && !!reviewed.length && <select className="input" aria-label="Select papers from review"
             disabled={busy} value="" onChange={e => {
               const chosen = readable.filter(a => a.runs.some(r => r.id === e.target.value && r.projectId === project.id))
@@ -262,32 +216,24 @@ export default function Insights({ mode }: { mode: ResearchMode }): JSX.Element 
             <option value="" disabled>Select papers from review…</option>
             {reviewed.map(r => <option key={r.runId} value={r.runId}>{date(r.startedAt)} · {r.title}</option>)}
           </select>}
-          {showClaims && <select aria-label="Choose literature review" className="input" disabled={busy} value={run.runId} onChange={e => { edit({ runId: e.target.value, prompt: '', filter: '', ids: [], result: undefined, error: '' }) }}>
-            {reviewed.map(r => <option key={r.runId} value={r.runId}>{date(r.startedAt)} · {r.title}</option>)}
-          </select>}
-          <div className="ri-search"><Search size={15} /><input type="search" disabled={busy} className="input" aria-label={showClaims ? 'Find a claim' : 'Find a paper'} placeholder={showClaims ? 'Find a claim' : 'Find a paper'} value={filter} onChange={e => setFilter(e.target.value)} /></div>
-          {!showClaims && <div className="ri-bulk">
+          <div className="ri-search"><Search size={15} /><input type="search" disabled={busy} className="input" aria-label="Find a paper" placeholder="Find a paper" value={filter} onChange={e => setFilter(e.target.value)} /></div>
+          <div className="ri-bulk">
             <button className="link" disabled={busy || !visible.length} onClick={() => change(visible.filter(a => a.file || a.abstract).slice(0,40).map(a => a.id))}>Select {visible.length > 40 ? 'first 40' : 'readable'}</button>
             <button className="link" disabled={busy || !ids.length} onClick={() => change([])}>Clear</button>
-          </div>}
+          </div>
           <div className="ri-list">
-            {showClaims ? claims.map((c, i) => <button key={i} disabled={busy} title={c.text} aria-pressed={c.text === prompt} onClick={() => choose(c)}>
-              <span>{c.text}</span><small>{paperCount(c.ids.length)} cited</small></button>)
-              : visible.map(a => <label key={a.id}>
+            {visible.map(a => <label key={a.id}>
                 <input type="checkbox" checked={ids.includes(a.id)} disabled={busy || (!ids.includes(a.id) && ids.length >= 40)} onChange={e => change(e.target.checked ? [...ids, a.id] : ids.filter(id => id !== a.id))} />
-                <div><span title={a.title}>{a.title}</span><small>{[a.year, a.access].filter(Boolean).join(' · ')}</small></div>
+                <div><span title={a.title}>{a.displayTitle || a.title}</span><small>{[a.year, a.access].filter(Boolean).join(' · ')}</small></div>
               </label>)}
-            {!(showClaims ? claims : visible).length && <p className="hint">No matches. Try another search.</p>}
+            {!visible.length && <p className="hint">No matches. Try another search.</p>}
           </div>
         </section>
         <section className="card ri-editor">
           <h3><tool.icon size={19} /><label htmlFor="ri-question">{tool.label}</label></h3>
           <textarea id="ri-question" rows={4} className="input" value={prompt} disabled={busy} placeholder={tool.hint}
             onChange={e => setPrompt(e.target.value)} onKeyDown={e => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') void submit() }} />
-          {verify ? <p className="hint">{run ? 'Choose a review claim to load its cited papers. Switch to Papers to adjust the selection.' : 'No saved review claims here yet. Enter a claim and choose papers to inspect.'}
-            {selected.length > 0 && !!prompt.trim() && <> <button className="link" onClick={() => output.current?.querySelector('.ri-local')?.scrollIntoView({ block: 'start' })}>Inspect passages offline</button></>}
-          </p>
-            : <div className="ri-suggestions">{tool.suggestions.map(s => <button key={s} type="button" disabled={busy} onClick={() => setPrompt(s)}>{s}</button>)}</div>}
+          <div className="ri-suggestions">{tool.suggestions.map(s => <button key={s} type="button" disabled={busy} onClick={() => setPrompt(s)}>{s}</button>)}</div>
           <div className="ri-send">
             <div><strong>{paperCount(ids.length)} selected</strong>{connected ? <p>{provider} receives your question, selected excerpts{project.memory ? ', project notes' : ''}{mode === 'chat' ? ' and recent turns for this selection' : ''}.</p> : <p>{!state.tools ? 'Checking connection…' : <button className="link" onClick={() => dispatch({ t:'screen', screen:'setup' })}>Connect an AI provider in Setup</button>}</p>}</div>
             {busy ? <button className="btn stop" disabled={job?.phase === 'stopping'} onClick={() => void analyses.stop(id)}><Square size={13} />{job?.phase === 'stopping' ? 'Stopping…' : 'Stop'}</button>
@@ -309,9 +255,6 @@ export default function Insights({ mode }: { mode: ResearchMode }): JSX.Element 
         {result && (!busy || mode === 'chat') && <Results key={result.id} result={result} articles={articles} />}
         {!!sameChat.length && <details className="ri-earlier"><summary>Earlier questions for this selection ({sameChat.length})</summary>
           {sameChat.map(r => <Results key={r.id} result={r} articles={articles} />)}</details>}
-        {verify && !!selected.length && !!prompt.trim() && <LocalEvidence articles={selected} claim={prompt}
-          passages={workspace.claims.find(c => c.runId === run?.runId && c.text === prompt && c.ids.length === selected.length &&
-            selected.every(a => c.ids.includes(a.id)))?.passages} />}
       </div>
     </div>}
   </Page>

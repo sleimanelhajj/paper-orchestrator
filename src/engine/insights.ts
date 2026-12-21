@@ -63,7 +63,6 @@ const tasks: Record<ResearchMode, string> = {
     'Quote both existing evidence and the basis for the uncertainty. Abstracts support only explicit statements. Never infer omissions from silence, claim novelty, priority or field-wide absence.'
   ].join(' '),
   matrix: 'Compare methods, datasets or samples, findings and limitations. Give one row per paper. Include its numeric paper number in "paper". Use "Not reported in excerpts" for missing details. The "answer" is the finding. Cite only excerpts from that row’s paper.',
-  verify: 'Test the supplied claim against the excerpts. Use one of the titles "Supported", "Partial support", "Contradicted", "Insufficient evidence". Explain which parts have evidence, which are unsupported, and important caveats. Treat an abstract as evidence only for what it says explicitly. Use one item per linked paper.'
 }
 
 interface Excerpt extends Passage { paper: number }
@@ -82,7 +81,7 @@ function checkedSources(value: unknown, excerpts: Excerpt[], paper?: number): Pa
   return verified
 }
 
-export function checkInsights(data: unknown, mode: ResearchMode, books: Article[], excerpts: Excerpt[]): Insight[] {
+export function checkInsights(data: unknown, mode: ResearchMode | 'verify', books: Article[], excerpts: Excerpt[]): Insight[] {
   const rows = (data as { items?: unknown })?.items
   const checked: Insight[] = []
   const seen = new Set<number>()

@@ -1,5 +1,5 @@
 import {
-  Activity, BookOpenCheck, BookOpenText, Boxes, CircleHelp, FileCheck2, FilePenLine, FileSearch,
+  Activity, BookOpenText, Boxes, CircleHelp, FileCheck2, FilePenLine, FileSearch,
   GraduationCap, LayoutDashboard, LibraryBig, Lightbulb, MessagesSquare, NotebookPen, Plug, Quote, ScrollText,
   Settings2, Sparkles, TableProperties, type LucideIcon
 } from 'lucide-react'
@@ -18,7 +18,7 @@ export const sections: Section[] = [
     ['review', 'Search & synthesis', FileSearch], ['matrix', 'Evidence matrix', TableProperties], ['gaps', 'Gap finder', Lightbulb]
   ] },
   { title: 'Research assistant', pages: [
-    ['copilot', 'Research Copilot', Sparkles], ['chat', 'Ask papers', MessagesSquare], ['verify', 'Citation check', BookOpenCheck]
+    ['copilot', 'Research Copilot', Sparkles], ['chat', 'Ask papers', MessagesSquare]
   ] },
   { title: 'Write paper', pages: [
     ['new', 'New paper', FilePenLine], ['thesis', 'Thesis', GraduationCap], ['writer', 'Manuscript', ScrollText], ['skills', 'Skills', Boxes]
@@ -37,6 +37,7 @@ export function locationFor(screen: Screen) {
 }
 
 const aliases: Partial<Record<Screen, string>> = {
+  writer: 'ai chapter outline edit draft writing revised manuscript',
   thesis: 'lau lebanese american university masters thesis dissertation',
   notebook: 'ai pdf reader',
   copilot: 'contradictions'

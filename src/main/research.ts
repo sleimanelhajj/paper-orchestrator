@@ -28,7 +28,7 @@ let recovering: AbortController | undefined
 export function cancelRecovery(): void { recovering?.abort() }
 export async function updateResearch(action: ResearchAction): Promise<Workspace> {
   const ctl = new AbortController()
-  if (action.type === 'retry' || action.type === 'import' || action.type === 'attach') {
+  if (action.type === 'linkFolders' || action.type === 'retry' || action.type === 'import' || action.type === 'attach') {
     if (recovering) throw new Error('Another paper is being saved.')
     recovering = ctl
   }

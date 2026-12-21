@@ -36,7 +36,27 @@ export interface StudioTurn {
   sources: Passage[]
   createdAt: number
 }
+export interface PlanItem { title: string; brief: string }
+export type OutlineKind = 'thesis' | 'paper'
+export interface WritingIssue {
+  chapterId: string
+  priority: 'major' | 'minor'
+  problem: string
+  suggestion: string
+  quote?: string
+  local?: boolean
+}
+export interface WritingCheck {
+  title: string
+  createdAt: number
+  summary: string
+  chapters: { id: string; title: string; updatedAt: number }[]
+  issues: WritingIssue[]
+  sampled: boolean
+  passages: number
+}
 export interface Chapter {
+  brief?: string
   reviewRunId?: string
   id: string
   projectId: string
@@ -47,6 +67,10 @@ export interface Chapter {
   versions: { title: string; body: string; sources: Passage[]; savedAt: number; reviewRunId?: string }[]
 }
 export interface StudioApi {
+  plan(projectId: string, provider: ProviderId, kind: OutlineKind, topic: string): Promise<PlanItem[]>
+  polish(projectId: string, provider: ProviderId, body: string, instruction: string): Promise<string>
+  checkWriting(projectId: string, provider: ProviderId, chapterId?: string): Promise<WritingCheck>
+  lastThesisCheck(projectId: string): Promise<WritingCheck | undefined>
   reviewChapter(runId: string): Promise<{ body: string; sources: Passage[]; legacy: boolean }>
   exportThesis(projectId: string): Promise<{ file: string; references: number; warnings: string[] } | null>
   thesis(projectId: string, action?: ThesisAction): Promise<ThesisState>

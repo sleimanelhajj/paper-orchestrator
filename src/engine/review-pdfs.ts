@@ -21,7 +21,9 @@ export function reviewPaths(input: ReviewSources): ReviewSources {
     libraryScope, localOnly: localOnly || undefined }
 }
 
-const key = (path: string): string => process.platform === 'win32' ? resolve(path).toLowerCase() : resolve(path)
+export const folderKey = (path: string): string => process.platform === 'win32' ? resolve(path).toLowerCase() : resolve(path)
+
+const key = folderKey
 
 async function regularPath(path: string): Promise<void> {
   const absolute = resolve(path)
@@ -39,28 +41,36 @@ async function candidates(options: ReviewOptions, ctx: EvidenceContext): Promise
   const add = (file: string): void => { files.set(key(file), file) }
   options.localPdfs?.forEach(add)
   if (options.libraryScope) ctx.cache?.libraryPdfs().forEach(s => add(s.file))
-  const roots = new Set(options.pdfFolders?.map(key))
-  const pending = [...(options.pdfFolders ?? [])]
+  for (const file of await scanPdfFolders(options.pdfFolders ?? [], ctx.signal, ctx.runDir, ctx.log)) add(file)
+  return files
+}
+
+/** Both review runs and linked project folders skip nested symlinks and managed output. */
+export async function scanPdfFolders(paths: string[], signal: AbortSignal, exclude: string,
+  log: Pick<EvidenceContext['log'], 'warn' | 'info' | 'checkpoint'>): Promise<string[]> {
+  const files: string[] = []
+  const roots = new Set(paths.map(key))
+  const pending = [...paths]
   const visited = new Set<string>()
   while (pending.length) {
-    throwIfCancelled(ctx.signal)
-    await ctx.log.checkpoint?.()
+    throwIfCancelled(signal)
+    await log.checkpoint?.()
     const dir = pending.pop()!
-    if (visited.has(key(dir)) || key(dir) === key(ctx.runDir)) continue
+    if (visited.has(key(dir)) || key(dir) === key(exclude)) continue
     visited.add(key(dir))
     try {
       await regularPath(dir)
       if (!(await fs.lstat(dir)).isDirectory()) throw new Error('Choose a directory.')
       for (const item of await fs.readdir(dir, { withFileTypes: true })) {
         if (item.isDirectory()) pending.push(join(dir, item.name))
-        else if (item.isFile() && /\.pdf$/i.test(item.name)) add(join(dir, item.name))
+        else if (item.isFile() && /\.pdf$/i.test(item.name)) files.push(join(dir, item.name))
       }
     } catch (e) {
       const message = 'Cannot scan PDF folder ' + dir + '. ' + (e as Error).message
       if (roots.has(key(dir))) throw new Error(message)
-      ctx.log.warn(message)
+      log.warn(message)
     }
-    if (visited.size % 100 === 0) ctx.log.info('Scanned ' + visited.size + ' folders for PDFs.')
+    if (visited.size % 100 === 0) log.info('Scanned ' + visited.size + ' folders for PDFs.')
   }
   return files
 }

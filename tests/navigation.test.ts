@@ -19,7 +19,7 @@ it('keeps primary destinations distinct from utilities and groups each tool once
   ])
   expect(sections.map(section => section.pages.map(([id]) => id))).toEqual([
     ['dashboard', 'runs'], ['library', 'notebook', 'references'], ['review', 'matrix', 'gaps'],
-    ['copilot', 'chat', 'verify'], ['new', 'thesis', 'writer', 'skills'], ['peer']
+    ['copilot', 'chat'], ['new', 'thesis', 'writer', 'skills'], ['peer']
   ])
   expect(utilities.map(([id]) => id)).toEqual(['setup', 'settings', 'help'])
   for (const [id] of utilities) expect(locationFor(id).section).toBeUndefined()
@@ -29,7 +29,8 @@ it('highlights the parent page for details and direct links', () => {
   expect(locationFor('run')).toEqual(locationFor('runs'))
   expect(locationFor('home')).toEqual(locationFor('dashboard'))
   expect(locationFor('notebook').section?.title).toBe('Library')
-  expect(locationFor('verify').section?.title).toBe('Research assistant')
+  expect(locationFor('chat').section?.title).toBe('Research assistant')
+  expect(matchingTools('citation check')).toEqual([])
 })
 
 it('finds both section names and individual tools in quick search', () => {

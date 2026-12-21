@@ -9,7 +9,7 @@ const tasks = {
   chat: 'Answer the research question directly. Use recent exchanges for follow-up context. Separate findings from interpretation and identify uncertainty.',
   contradictions: 'Compare findings across different papers. Distinguish direct conflicts from differences in study populations, measurement, methods or dates. If no direct conflict is shown, say so. Each paragraph must compare and cite at least two different papers.',
   selection: 'Explain the selected passage in context. Answer the question about that passage. Use the selected excerpt in your evidence. Do not infer details absent from this paper.',
-  draft: 'Write the complete revised chapter body in the requested style, without commentary. Preserve the existing argument where supported. Remove any old reference markers. Rebuild the citations from the supplied evidence only.'
+  draft: 'Write the complete revised chapter body in the requested style, without commentary. Preserve the existing argument where supported. Never present literature findings or a planned study as the author’s own methods, experiments, or results. Leave unspecified details for the author. Remove any old reference markers. Rebuild the citations from the supplied evidence only.'
 }
 
 const clean = (v: unknown): string => typeof v === 'string' ? v.replace(/\s+/g, ' ').trim() : ''
