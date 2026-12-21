@@ -220,9 +220,10 @@ export default function RunView(): JSX.Element {
             {run.done.ok ? (
               <>
                 <h3>Finished</h3>
-                <p>{review ? 'Open the report in your browser or edit review.md. Check each reference for its reading status. Open Library for saved PDFs.' : 'The PDF, LaTeX source and evidence.txt are in the run folder. Check every claim, number and citation before you submit.'}</p>
+                <p>{review ? 'Open the report to check citations and passages. Edit the draft in Word or Markdown.' : 'The PDF, LaTeX source and evidence.txt are in the run folder. Check every claim, number and citation before you submit.'}</p>
                 <div className="actions">
                   {run.done.reviewPath && <button className="btn primary" onClick={() => window.api.openPath(run.done!.reviewPath!)}><Icon name="review" />Open review</button>}
+                  {run.done.wordPath && <button className="btn" onClick={() => window.api.openPath(run.done!.wordPath!)}>Open Word draft</button>}
                   {run.done.pdfPath && <button className="btn primary" onClick={() => window.api.openPath(run.done!.pdfPath!)}><Icon name="pdf" />Open PDF</button>}
                   <button className="btn" onClick={() => window.api.openPath(run.done!.runDir)}><Icon name="folder" />Open folder</button>
                 </div>

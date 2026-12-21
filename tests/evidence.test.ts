@@ -65,7 +65,8 @@ beforeEach(async () => {
         if (req.label === 'Prepare research notes') return { idea: 'Test idea', experimentalLog: 'Results missing.' } as T
         if (req.label === 'literature: plan queries') return { queries: ['libraries'] } as T
         if (req.label === 'literature: filter results') return { selected: [1, 2] } as T
-        return { sections: [{ heading: 'Findings', paragraphs: [{ text: 'A small study.', sources: [1] }] }] } as T
+        const quote = JSON.parse(req.prompt).sources[0].passages[0].text.slice(0, 72).trim()
+        return { sections: [{ heading: 'Findings', paragraphs: [{ text: 'A small study.', sources: [1], support: [{ source: 1, quote }] }] }] } as T
       }
     }
   }

@@ -13,7 +13,7 @@ afterEach(() => vi.resetAllMocks())
 describe('Global publication indexes', () => {
   it('normalizes Crossref JATS, date parts and names without assuming TDM links are open', async () => {
     const article = {
-      DOI: '10.1000/study', published: { 'date-parts': [[2024, 2, 1]] }, title: ['Graph <i>methods</i>'],
+      DOI: '10.1000/study', type: 'journal-article', published: { 'date-parts': [[2024, 2, 1]] }, title: ['Graph <i>methods</i>'],
       author: [{ given: 'Iris', family: 'Ng' }, { name: 'Study Group' }], 'container-title': ['A Journal'],
       abstract: '<jats:p>A &amp; B.</jats:p><jats:p>Second paragraph.</jats:p>', 'is-referenced-by-count': 3,
       link: [{ URL: 'http://example.org/review.pdf', 'content-version': 'vor', 'content-type': 'application/pdf' }]
@@ -25,7 +25,7 @@ describe('Global publication indexes', () => {
     expect(url().searchParams.get('query.bibliographic')).toBe('A & B')
     expect(url().searchParams.get('filter')).toContain('until-pub-date:2024-02-29')
     expect(result).toHaveLength(2)
-    expect(result[0]).toMatchObject({ source: 'crossref', title: 'Graph methods', publicationDate: '2024-02-01',
+    expect(result[0]).toMatchObject({ source: 'crossref', journal: 'A Journal', title: 'Graph methods', publicationDate: '2024-02-01',
       authors: ['Iris Ng', 'Study Group'], abstract: 'A & B. Second paragraph.', citationCount: 3, openAccess: false, pdfUrls: [] })
     expect(result[1].pdfUrls).toEqual(['https://example.org/review.pdf'])
     expect(await index('crossref').search('query', { ...options, openAccessOnly: true })).toEqual([result[1]])
@@ -72,6 +72,8 @@ describe('Global publication indexes', () => {
       children: { instance: [
         { accessright: { '@classid': 'OPEN' }, alternateidentifier: { '@classid': 'doi', $: '10.1234/paper' },
           url: { $: 'http://example.edu/article.pdf' }, webresource: [{ url: { $: 'https://example.edu/article.pdf' } }, { url: { $: 'https://example.edu/post' } }] },
+        { accessright: { '@classid': 'OPEN' }, alternateidentifier: { '@classid': 'doi', $: '10.1234/other' },
+          url: { $: 'https://example.edu/other.pdf' } },
         { accessright: { '@classid': 'CLOSED' }, url: { $: 'https://example.edu/paywalled.pdf' } }
       ] }
     }

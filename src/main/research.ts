@@ -19,9 +19,9 @@ export async function addRecords(projectId: string, papers: import('../engine/sc
   return store().addRecords(projectId, papers)
 }
 export const saveResult = (result: ResearchResult) => store().saveResult(result)
-export async function cacheForRun(projectId: string, provider: string, model: string): Promise<ResearchCache> {
+export async function cacheForRun(projectId: string, provider: string, model: string, allProjects = false): Promise<ResearchCache> {
   await getWorkspace()
-  return store().cacheFor(projectId, provider + '/' + model)
+  return store().cacheFor(projectId, provider + '/' + model, allProjects)
 }
 
 let recovering: AbortController | undefined

@@ -3,7 +3,7 @@ import type { LLMRequest } from '../engine/types'
 export const GUIDES = [
   {
     group: 'Research', title: 'How do I check my draft for novelty and find similar papers?',
-    body: 'In Review my draft, choose a PDF, DOCX, LaTeX, Markdown or text file, or paste text. Add a focus. Check the public search terms and remove confidential details, or switch off Search public indexes to compare only with project papers. Run reviewers sends the extracted draft and passages to the selected providers in three separate calls for novelty, methods and evidence. The reviewers may share a model. Click a finding to highlight its passage. Check Search record and sources for coverage and failures. No search can establish novelty. Use Review history to revisit results or Export Markdown to save a copy.',
+    body: 'In Review paper, choose a PDF, DOCX, LaTeX, Markdown or text file, or paste text. Add a focus. Check the public search terms and remove confidential details, or switch off Search public indexes to compare only with project papers. Run reviewers sends the extracted draft and passages to the selected providers in three separate calls for novelty, methods and evidence. The reviewers may share a model. Click a finding to highlight its passage. Check Search record and sources for coverage and failures. No search can establish novelty. Use Review history to revisit results or Export Markdown to save a copy.',
     screen: 'peer', link: 'Review my draft'
   },
   {
@@ -17,9 +17,9 @@ export const GUIDES = [
     screen: 'copilot', link: 'Open Research Copilot'
   },
   {
-    group: 'Research', title: 'How can I screen papers or keep a review up to date?',
-    body: 'In Review manager, set your criteria, review project papers, record exclusion reasons and check possible duplicates. The PRISMA-style counts refer to records. Under Research alerts, save public keywords for OpenAlex and choose manual, daily or weekly checks. Scheduled checks run while the app is open and catch up on launch. Add relevant articles to your project. Use the living review tool to extend a saved review with up to 12 papers per update. The original stays intact.',
-    screen: 'monitor', link: 'Open Review manager'
+    group: 'Start here', title: 'Where did the tools move?',
+    body: 'Home includes Dashboard and Runs. Library includes Notebook & reader and References. Literature review includes Search & synthesis, Evidence matrix and Gap finder. Research assistant includes Research Copilot, Ask papers and Citation check. Write paper includes New paper, Manuscript and Skills. Review paper opens the independent draft reviewers. Setup, Settings and Help Center are at the bottom of the sidebar. Press Ctrl+K to find a tool or paper.',
+    screen: 'dashboard', link: 'Go home'
   },
   {
     group: 'Workspace', title: 'How do I organize references or exchange files with Zotero?',
@@ -63,12 +63,12 @@ export const GUIDES = [
   },
   {
     group: 'Research', title: 'How can I find research gaps?',
-    body: 'Select papers in Library and choose Find gaps. Add an optional research focus and press Find gaps. Review suggested questions and conflicting findings against the quoted evidence. The result covers selected excerpts only. Check the wider literature before claiming novelty.',
+    body: 'Select papers in Library and choose Find gaps. Add an optional research focus and press Find gaps. Use Select papers from review to load a saved review in Gap finder or Evidence matrix. Read the existing evidence, uncertainty, proposed question and test. Check the supporting quotes against nearby text. Reported disagreements require passages from two different papers. The result covers selected excerpts only. Check the wider literature before claiming novelty.',
     screen: 'gaps', link: 'Open Gap finder'
   },
   {
     group: 'Research', title: 'How can I check the evidence for a citation?',
-    body: 'Open Citation check. Select a review and click a claim to load its cited papers. You can also enter a claim and choose Papers yourself. Inspect passages offline ranks text by shared terms. Choose a paper to read matching passages, including PDF page numbers when available. Check claim sends excerpts to your AI provider for an assessment. Quote matching confirms the words occur in the source. Check the surrounding text and decide whether it supports the claim.',
+    body: 'Open Research assistant and select Citation check. Select a review and click a claim to load its cited papers. You can also enter a claim and choose Papers yourself. Inspect passages offline shows the quotations saved with new reviews and ranks other passages by shared terms. Choose a paper to read matching passages, including PDF page numbers when available. Check claim sends excerpts to your AI provider for an assessment. Quote matching confirms the words occur in the source. Check the surrounding text and decide whether it supports the claim.',
     screen: 'verify', link: 'Open Citation check'
   },
   {
@@ -88,7 +88,7 @@ export const GUIDES = [
   },
   {
     group: 'Start here', title: 'How do I run just a literature review?',
-    body: 'Open Literature review. Write the question, focus and exclusions together in Review prompt. There is no fixed character limit. Your provider still limits the total request size. Clear the field to see Use last prompt if you have a completed review. This restores the last saved text only. Optionally paste a path into Context folder or click Browse. Set a start year if needed, an inclusive cutoff month and a maximum of 10, 20 or 40 sources. Choose a provider and save folder, then select Start review. No materials folder, LaTeX or experiment log is required.',
+    body: 'Open Literature review and select Search & synthesis. Write the question, focus and exclusions together in Review prompt. There is no fixed character limit. Your provider still limits the total request size. Clear the field to see Use last prompt if you have a completed review. This restores the last saved text only. Optionally paste a path into Context folder or click Browse. Set a start year if needed, an inclusive cutoff month and a maximum of 10, 20 or 40 sources. Choose a provider and save folder, then select Start review. No materials folder, LaTeX or experiment log is required.',
     screen: 'review', link: 'Start a review'
   },
   {
@@ -107,8 +107,18 @@ export const GUIDES = [
     screen: 'new', link: 'Open New paper'
   },
   {
+    group: 'Writing', title: 'How do I write a thesis literature review or related work section?',
+    body: 'In Literature review, open Search & synthesis. Under Write as, choose Thesis chapter or Paper section. Describe the research question, scope and length in Review prompt. Provide your outline or existing chapter as optional background. A second AI pass checks the draft against the supplied passages. Open Word draft to edit the result. The run folder includes review.tex and references.bib for LaTeX. Open review shows a linked report with source quotations. Verify the interpretation and missing metadata yourself.',
+    screen: 'review', link: 'Open Literature review'
+  },
+  {
+    group: 'Sources', title: 'How do I search multiple folders and use the Library?',
+    body: 'In Literature review under Paper sources, paste one full path per line in PDF folders, or choose Add folders. There is no folder limit. Subfolders are included. Set Find relevant Library PDFs to This project or All projects. Use Add PDFs or From library to prioritize individual files. When combining sources, automatic matches can fill half the places left after attachments. Use local PDFs only skips public searches. Your provider still receives selected text. The draft includes up to 10, 20 or 40 sources. If you attach more, the app ranks the candidates locally.',
+    screen: 'review', link: 'Open Literature review'
+  },
+  {
     group: 'Sources', title: 'How is folder context different from Add PDFs?',
-    body: 'Context folder gives the reviewer background to plan searches, select studies and interpret them. It is optional. Excerpts from up to 30 text, Markdown, CSV, TSV, JSON, YAML, log, TeX, DOCX, RST or PDF files in the folder and its subfolders go to your provider. Check context.json for the files used. Keep secrets outside this folder. To include an article as a source, choose Add PDFs instead. You can attach up to 20 readable PDFs, 75 MB each. Attached papers count toward the review limit and are independent of web date and access filters. Verify their titles, authors and dates.',
+    body: 'Context folder gives the reviewer background to plan searches, select studies and interpret them. It is optional. Excerpts from up to 30 text, Markdown, CSV, TSV, JSON, YAML, log, TeX, DOCX, RST or PDF files in the folder and its subfolders go to your provider. Check context.json for the files used. Keep secrets outside this folder. To include an article as a source, choose Add PDFs instead. Each PDF can be up to 75 MB. New paper accepts up to 20 PDFs. Literature review can screen more. Attached papers count toward the review limit and are independent of web date and access filters. Verify their titles, authors and dates.',
     screen: 'review', link: 'Open Literature review'
   },
   {
@@ -153,7 +163,7 @@ export const GUIDES = [
   },
   {
     group: 'Results', title: 'Where are my results and how can I save a PDF?',
-    body: 'Open Runs and select the folder button beside your run. A full paper contains final_paper.pdf and editable files in final_latex. Open review displays review.html in your browser. Use Print and Save as PDF there. The folder also contains review.md, references.bib, sources.json and search.json. Set your default save folder in Settings.',
+    body: 'Open Runs and select the folder button beside your run. A full paper contains final_paper.pdf and editable files in final_latex. Open review displays review.html in your browser. Use Print and Save as PDF there. Open Word draft opens review.docx. The folder also contains review.md, references.bib for cited works, sources.json and search.json. Paper sections and thesis chapters include review.tex. Set your default save folder in Settings.',
     screen: 'runs', link: 'Open Runs'
   },
   {

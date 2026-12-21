@@ -90,3 +90,46 @@ describe('Research with papers', () => {
     expect(requests).toHaveLength(0)
   })
 })
+
+describe('Gap finder', () => {
+  const gap = {
+    ...row, title: 'Small sample', kind: 'limitation', covered: '28 samples were tested.',
+    answer: 'Precision remains unclear.', question: 'Does precision improve with a larger sample?',
+    test: 'Compare confidence intervals at 28 and 100 samples.'
+  }
+  it('prioritizes caveats, opposing results and future research only in gap mode', () => {
+    const pages = ['We tested 28 samples.', 'Discussion', 'Limitations', 'Future work', 'Contrary to prior findings'].map((text, i) =>
+      ({ ...page, text, location: 'Page ' + i }))
+    expect(rankPassages(pages, 'samples', 1)).toEqual([pages[0]])
+    expect(rankPassages(pages, 'samples', 4, true)).toEqual([pages[2], pages[3], pages[4], pages[1]])
+  })
+
+  it('requires a concrete plan and exact quotes and rejects unsupported priority claims', () => {
+    for (const patch of [{ test: '' }, { covered: '' }, { question: '' }, { kind: 'idea' },
+      { answer: 'No previous studies tested this.' }, { sources: [{ excerpt: 1, quote: 'Only 20 samples were tested.' }] }]) {
+      expect(checkInsights({ items: [{ ...gap, ...patch }] }, 'gaps', [article], excerpts)).toEqual([])
+    }
+  })
+
+  it('requires two distinct cited papers for a conflict even when there are multiple quotes', () => {
+    const sources = [...row.sources, { excerpt: 2, quote: 'The researchers' }]
+    const conflict = { ...gap, kind: 'conflict', sources }
+    const pages = [...excerpts, { ...excerpts[0], location: 'Page 2' }]
+    for (const item of [conflict, { ...gap, title: 'Conflicting results', sources }]) {
+      expect(checkInsights({ items: [item] }, 'gaps', workspace.articles, pages)).toEqual([])
+    }
+    const other = { ...pages[1], articleId: 'c', paper: 3 }
+    const [item] = checkInsights({ items: [conflict] }, 'gaps', workspace.articles, [pages[0], other])
+    expect(item.kind).toBe('conflict')
+    expect(item.sources.map(s => s.articleId)).toEqual(['a', 'c'])
+  })
+
+  it('records actual excerpt coverage and structured evidence in a single call', async () => {
+    const { llm, requests } = fake([gap])
+    const result = await analyzeSelection({ ...q, mode: 'gaps', ids: ['a', 'a', 'c'] }, workspace,
+      async id => id === 'a' ? [page] : [], llm, new AbortController().signal)
+    expect(requests).toHaveLength(1)
+    expect(result.gapCoverage).toEqual({ readable: 2, abstractOnly: 1 })
+    expect(result.items[0]).toMatchObject({ kind: gap.kind, test: gap.test, covered: gap.covered, question: gap.question, sources: [page] })
+  })
+})

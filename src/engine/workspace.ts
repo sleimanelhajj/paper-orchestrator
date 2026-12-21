@@ -6,7 +6,7 @@ import type { RunSummary } from '../shared/ipc'
 import { DEFAULT_PROJECT, type Article, type Claim, type Passage, type ResearchAction, type ResearchResult, type Workspace } from '../shared/research'
 import { pdfFileTitle, resolveCopies, retrieve, type Evidence } from './evidence'
 import { MAX_PDF, readLocalPdf, type PdfText } from './pdf'
-import { normalizeTitle, type ScholarPaper } from './scholar'
+import { canonicalDoi, sameWork, normalizeTitle, type ScholarPaper } from './scholar'
 import { hash, ResearchCache, saveAtomic } from './research-cache'
 import type { Logger } from './types'
 
@@ -22,12 +22,13 @@ interface Catalogue extends Workspace {
 const silent: Logger = { info() {}, warn() {}, stage() {}, error() {} }
 const label = (a: Article): Article['access'] => a.abstract ? 'Abstract only' : 'Missing'
 const clean = (t: unknown): string => typeof t === 'string' ? t.trim() : ''
-const sameDoi = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase()
+const sameDoi = (a: string, b: string): boolean => (canonicalDoi(a) ?? a.trim()).toLowerCase() === (canonicalDoi(b) ?? b.trim()).toLowerCase()
 function match(book: Book, paper: ScholarPaper): boolean {
-  if (book.doi && paper.doi) return sameDoi(book.doi, paper.doi)
-  if (book.year && paper.year && book.year !== paper.year) return false
-  const key = normalizeTitle(paper.title)
-  return key.length > 10 && key === normalizeTitle(book.title)
+  const { doi, title, authors, year } = book
+  // Older web runs stored only a title. Enrich that placeholder once.
+  if (book.origin === 'web' && !doi && !year && !authors.length && !book.abstract && !book.file &&
+      normalizeTitle(title).length > 10 && title === paper.title) return true
+  return sameWork({ ...book.paper, doi, title, authors, year }, paper)
 }
 async function array(file: string): Promise<any[]> {
   try {
@@ -60,14 +61,23 @@ function addProject(b: Book, id: string): void {
 
 async function cited(run: RunSummary, sourceIds: Map<number, string>): Promise<Claim[]> {
   const out: Claim[] = []
-  function record(text: unknown, references: number[]): void {
+  function record(text: unknown, references: number[], support?: unknown): void {
     const ids = Array.from(new Set(references.map(n => sourceIds.get(n)).filter((id): id is string => !!id)))
-    if (clean(text) && ids.length) out.push({ runId: run.runId, text: clean(text), ids })
+    if (!clean(text) || !ids.length) return
+    const passages: Passage[] = []
+    if (Array.isArray(support)) for (const ref of support) {
+      const articleId = sourceIds.get(ref?.source)
+      if (articleId && references.includes(ref.source) && clean(ref.quote) &&
+        /^(?:Page [1-9]\d*|Article text|Abstract)$/.test(clean(ref.location))) {
+        passages.push({ articleId, location: clean(ref.location), text: clean(ref.quote) })
+      }
+    }
+    out.push({ runId: run.runId, text: clean(text), ids, ...(passages.length ? { passages } : {}) })
   }
   const sections = await array(join(run.runDir, 'claims.json'))
   for (const s of sections) {
     if (!Array.isArray(s?.paragraphs)) continue
-    for (const p of s.paragraphs) if (Array.isArray(p?.sources)) record(p.text, p.sources)
+    for (const p of s.paragraphs) if (Array.isArray(p?.sources)) record(p.text, p.sources, p.support)
   }
   if (out.length || run.kind !== 'review') return out
   // Legacy reviews have reference numbers in Markdown. Never infer them from title order.
@@ -175,7 +185,8 @@ export class ResearchStore {
       const e: Evidence = entry?.evidence ?? {}
       if (!clean(entry?.paper?.title)) continue
       const incoming = makeBook(entry.paper, projectId, run.startedAt)
-      let book = db.articles.find(b => match(b, incoming.paper))
+      let book = incoming.doi ? db.articles.find(b => b.doi && sameDoi(b.doi, incoming.doi!) && match(b, incoming.paper)) : undefined
+      book ??= db.articles.find(b => match(b, incoming.paper))
       // Older versions could save a reading before the final report was ready.
       // Only reuse a short title without a shared DOI within the same run.
       if (!book && incoming.origin === 'web' && normalizeTitle(incoming.title).length <= 10) {
@@ -334,12 +345,12 @@ export class ResearchStore {
     })
   }
 
-  async cacheFor(projectId: string, model: string): Promise<ResearchCache> {
+  async cacheFor(projectId: string, model: string, allProjects = false): Promise<ResearchCache> {
     const db = await this.load()
     if (!db.projects.some(p => p.id === projectId)) throw new Error('Choose a project.')
     const sources = []
     for (const b of db.articles) {
-      if (b.projects.includes(projectId) && b.digest && b.file && await this.available(b))
+      if ((allProjects || b.projects.includes(projectId)) && b.digest && b.file && await this.available(b))
         sources.push({ paper: b.paper, file: b.file, digest: b.digest, partial: b.access !== 'Full text' })
     }
     return new ResearchCache(this.root, model, sources)

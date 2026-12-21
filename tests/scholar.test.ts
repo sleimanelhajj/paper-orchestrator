@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  appendPaper,
   buildBibtex,
+  withAccess,
   configureScholarTiming,
   generateCitationKey,
   isPaperAllowed,
@@ -34,12 +36,32 @@ describe('keys and bibtex', () => {
     expect(k).toBe('Muller2021AttentionbasedThings')
     expect(uniqueKeys(['A1', 'A1', 'A1', 'B2'])).toEqual(['A1', 'A1a', 'A1b', 'B2'])
   })
-  it('re-keys S2 bibtex and builds one otherwise', () => {
+  it('builds a single entry using the selected metadata even if S2 BibTeX is stale', () => {
     const base: ScholarPaper = { source: 's2', title: 'A & B_x', authors: ['Ann Lee'], venue: 'ICML', year: 2020, abstract: 'x', citationCount: 1 }
-    expect(buildBibtex({ ...base, bibtex: '@Article{Old,\n title={T}\n}' }, 'Lee2020AB')).toContain('@Article{Lee2020AB,')
+    const cached = buildBibtex({ ...base, bibtex: '@Article{Old,\n title={T}\n}' }, 'Lee2020AB')
+    expect(cached).toEqual(buildBibtex(base, 'Lee2020AB'))
+    expect(generateCitationKey(['Lee, Ann'], NaN, 'A test')).toEqual('LeendTest')
     const built = buildBibtex(base, 'Lee2020AB')
     expect(built).toContain('@inproceedings{Lee2020AB,')
     expect(built).toContain('A \\& B\\_x')
+  })
+})
+
+describe('record identity', () => {
+  const base: ScholarPaper = { source: 's2', title: 'Survey results', authors: ['Ann Lee'], venue: '', year: 2020, abstract: 'x', citationCount: 1 }
+  it('normalizes old resolver URLs and preserves distinct identifiers, authors and years', () => {
+    const list: ScholarPaper[] = []
+    appendPaper(list, { ...base, doi: 'https://doi.org/10.1000/ABC_1?utm=a' })
+    appendPaper(list, { ...base, doi: '10.1000/other' })
+    appendPaper(list, { ...base, doi: '10.1000/abc_1', journal: 'Journal', abstract: 'longer' })
+    appendPaper(list, { ...base, authors: ['Ana Bush'] })
+    appendPaper(list, { ...base, year: 2021 })
+    expect(list).toHaveLength(4)
+    expect(list[0]).toMatchObject({ doi: '10.1000/ABC_1', abstract: 'longer' })
+    expect(list[1].abstract).toBe('x')
+    expect(buildBibtex(list[0], 'Lee')).toContain('doi={10.1000/ABC\\_1}')
+    expect(buildBibtex(list[0], 'Lee')).toContain('journal={Journal}')
+    expect(withAccess(list[0], { ...list[1], pdfUrls: ['https://example.org/other.pdf'] })).toBe(list[0])
   })
 })
 
@@ -76,14 +98,14 @@ describe('searchPapers', () => {
             cited_by_count: 5,
             authorships: [{ author: { display_name: 'Zed Q' } }],
             abstract_inverted_index: { Hello: [0], world: [1] },
-            doi: 'https://doi.org/10.1/x'
+            doi: 'https://doi.org/10.1000/x'
           }
         ]
       })
     })
     vi.stubGlobal('fetch', fetchMock)
     const r = await searchPapers('q', { cutoff: '2024-06' })
-    expect(r.papers[0]).toMatchObject({ title: 'OA Paper', abstract: 'Hello world', doi: '10.1/x', source: 'openalex' })
+    expect(r.papers[0]).toMatchObject({ title: 'OA Paper', abstract: 'Hello world', doi: '10.1000/x', source: 'openalex' })
     expect(r.error).toBeUndefined()
   })
 

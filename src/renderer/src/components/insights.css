@@ -78,3 +78,15 @@
   .ri-columns { grid-template-columns: 1fr; }
   .ri-list { max-height: 180px; }
 }
+
+.ri-gap-coverage { padding: 12px 20px; color: var(--ink-2); font-size: 13px; background: var(--pencil-wash); }
+.ri-gap-coverage strong { margin-right: 14px; color: var(--pencil-ink); }
+.ri-gap-coverage p { margin-top: 4px; }
+.ri-source-name strong { text-transform: capitalize; color: var(--pencil-ink); }
+.ri-gap-plan { display: grid; grid-template-columns: 140px minmax(0, 1fr); gap: 9px 12px; margin: 15px 0; line-height: 1.6; overflow-wrap: anywhere; }
+.ri-gap-plan dt { font-weight: 600; color: var(--ink-2); }
+.ri-gap-plan dd { margin: 0; }
+@container (max-width: 640px) {
+  .ri-gap-plan { grid-template-columns: 1fr; gap: 3px; }
+  .ri-gap-plan dd { margin-bottom: 8px; }
+}

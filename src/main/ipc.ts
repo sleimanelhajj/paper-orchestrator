@@ -12,7 +12,6 @@ import { getWorkspace, updateResearch, cancelRecovery } from './research'
 import { cancelResearch, research, passages } from './insights'
 import { DEFAULT_PROJECT } from '../shared/research'
 import { registerStudio } from './studio'
-import { registerMonitor } from './monitor'
 import { registerReferences } from './references'
 import { registerPeer } from './peer'
 import { pauseRun, continueReview, resumeReview, cancelRun, listRuns, startRun, toolsDir } from './runs'
@@ -25,7 +24,6 @@ async function overrides(): Promise<ToolOverrides> {
 export function registerIpc(getWindow: () => BrowserWindow | null): void {
   registerStudio()
   registerReferences()
-  registerMonitor()
   registerPeer()
   ipcMain.handle(IPC.getSettings, () => loadSettings())
   ipcMain.handle(IPC.saveSettings, (_e, s: AppSettings) => saveSettings(s))
@@ -61,6 +59,12 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
       const saved = JSON.parse(await fs.readFile(join(latest.runDir, 'search.json'), 'utf8'))
       return [saved.topic, saved.focus].filter(value => typeof value === 'string' && value.trim()).join('\n\n')
     } catch { return '' }
+  })
+  ipcMain.handle(IPC.pickPdfFolders, async () => {
+    const win = getWindow()
+    const opts: Electron.OpenDialogOptions = { title: 'Add PDF folders', properties: ['openDirectory', 'multiSelections'] }
+    const result = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts)
+    return result.canceled ? [] : result.filePaths
   })
   ipcMain.handle(IPC.pickPdfs, async () => {
     const win = getWindow()

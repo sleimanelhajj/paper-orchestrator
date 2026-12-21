@@ -5,7 +5,7 @@ import { validateReview } from '../engine/agents/review'
 
 const invalid = 'This review cannot be resumed. The original folder or recovery data has changed.'
 const outputs = new Set(['run.log', 'context.json', 'search.json', 'excluded.json', 'sources.json', 'evidence.json',
-  'evidence.txt', 'references.bib', 'claims.json', 'review.md', 'review.html', 'papers'])
+  'evidence.txt', 'references.bib', 'claims.json', 'review.md', 'review.docx', 'review.tex', 'review.html', 'papers'])
 
 /** Recovery data belongs to this profile, never the shareable report folder. */
 export function recoveryDir(profile: string, id: string): string {

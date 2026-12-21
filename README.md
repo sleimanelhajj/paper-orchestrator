@@ -16,11 +16,20 @@ Run the installer, get a desktop shortcut, and updates arrive automatically.
 
 ## What it does
 
-### Research workspace in 0.8
+### Research workspace in 0.9
+
+| Section | Tools |
+| --- | --- |
+| Home | Dashboard and Runs |
+| Library | Saved papers, Notebook & reader, and References with Zotero-compatible imports and exports |
+| Literature review | Search & synthesis, Evidence matrix and Gap finder |
+| Research assistant | Research Copilot, Ask papers and Citation check |
+| Write paper | New paper, Manuscript and Skills |
+| Review paper | Independent reviews of a draft’s originality, methods and evidence |
+
+Setup, Settings and Help Center stay at the bottom of the sidebar.
 
 **Review my draft** runs three separate AI reviews of novelty, methods and evidence. Inspect the highlighted text, source comparisons and search coverage. Review the proposed public queries before submitting. The panel can identify possible overlap, but it cannot certify novelty.
-
-Use the reader and notebook to save passages, Research Copilot to compare sources, Review manager to screen papers and track new work, References for file exchange and Manuscript for chapter drafts and revisions.
 
 On the first launch after upgrading, the library indexes your earlier runs. Your original run folders stay in place. Allow disk space for local copies of the papers.
 
@@ -36,9 +45,11 @@ Two built-in writing skills are enabled by default. [Thesis Writing](https://git
 
 ## Standalone literature review
 
-Enter your question, priorities and exclusions in one prompt. Optionally paste or browse to a context folder. Choose dates and a maximum of 10, 20 or 40 sources. Only the researcher runs. **Search sources** offers 20 options across 17 search services, including separate Europe PMC filters for bioRxiv, medRxiv and other preprints. All start enabled. **Thorough review** uses additional searches and checks the draft against its evidence. Include OpenAlex to check the last six months and follow references and citations. Clear the option for a quicker review. Prompts have no app-imposed character limit. Provider context limits still apply. You can run it without a materials folder, Python or LaTeX.
+Under **Literature review → Search & synthesis**, choose **Standalone review**, **Paper section** or **Thesis chapter**. Enter your question, priorities and exclusions in one prompt. Optionally paste or browse to a context folder. Choose dates and a maximum of 10, 20 or 40 sources. Only the researcher runs. **Search sources** offers 20 options across 17 search services, including separate Europe PMC filters for bioRxiv, medRxiv and other preprints. All start enabled. **Thorough review** uses additional searches and checks the draft against its evidence. Include OpenAlex to check the last six months and follow references and citations. Clear the option for a quicker review. Prompts have no app-imposed character limit. Provider context limits still apply. You can run it without a materials folder, Python or LaTeX.
 
-Open `review.html` in a browser to read or print the review. Edit `review.md`, import `references.bib`, or inspect the selected sources and search record in `sources.json` and `search.json`. Check the original papers before relying on a claim. Search coverage is selective.
+In **PDF folders**, paste one path per line or select multiple folders, including subfolders. You can include PDFs from this project’s Library or all projects. **Use local PDFs only** skips public searches. Selected papers still go to the AI provider. Context folders provide background and cannot be cited.
+
+Open `review.html` to inspect the quotes behind a paragraph and follow numbered references. A quotation must match the named source. Check the interpretation, figures and missing metadata before submission. Paper sections and thesis chapters get a second AI evidence check and an editable `review.tex` file. All formats include `review.docx`, `review.md` and `references.bib` for cited works. `sources.json` and `search.json` document the selected records and searches.
 
 ## Papers and evidence
 

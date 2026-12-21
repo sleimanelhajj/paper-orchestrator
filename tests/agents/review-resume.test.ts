@@ -14,13 +14,13 @@ let checkpointDir: string
 const options: ReviewOptions = {
   topic: 'Compare studies', indexes: ['s2'], researchCutoff: '2025-03', maxSources: 10, downloadPdfs: true
 }
-const draft = { sections: [{ heading: 'Findings', paragraphs: [{ text: 'The results agree.', sources: [1] }] }] }
+const draft = { sections: [{ heading: 'Findings', paragraphs: [{ text: 'The results agree.', sources: [1], support: [{ source: 1, quote: 'The results agree across the sampled groups.' }] }] }] }
 beforeEach(async () => {
   root = await fs.mkdtemp(join(tmpdir(), 'review-resume-'))
   runDir = join(root, 'report')
   checkpointDir = join(root, 'private')
   await fs.mkdir(runDir)
-  vi.spyOn(pdf, 'extractPdf').mockResolvedValue({ title: 'Study', author: 'Author', pages: ['A study.'], total: 1, clipped: false })
+  vi.spyOn(pdf, 'extractPdf').mockResolvedValue({ title: 'Study', author: 'Author', pages: ['The results agree across the sampled groups.'], total: 1, clipped: false })
 })
 afterEach(async () => {
   vi.restoreAllMocks()
@@ -35,7 +35,7 @@ function setup(count: number) {
     collection: state => progress.push(state) }
   const papers = Array.from({ length: count }, (_, i) => ({
     title: 'Paper ' + i, source: 's2' as const, year: 2024, venue: 'Journal', authors: ['Ada'], citationCount: 1,
-    abstract: 'Summary', pdfUrls: ['https://example.org/' + i]
+    abstract: 'The results agree across the sampled groups.', pdfUrls: ['https://example.org/' + i]
   }))
   const search = vi.fn(async () => ({ papers }))
   const download = vi.fn(async (_url: string, _signal: AbortSignal) => Buffer.from('%PDF-test'))

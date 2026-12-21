@@ -1,10 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import {
-  Activity, ArrowRight, BookOpenCheck, BookOpenText, Boxes, Check, ChevronDown, ChevronRight,
-  FileCheck2, NotebookPen, Quote, ScrollText, Sparkles, ListFilter,
-  CircleHelp, FilePenLine, FileSearch, Folder, FolderPlus, LayoutDashboard, LibraryBig,
-  Lightbulb, MessagesSquare, PanelLeftClose, PanelLeftOpen, Pause, PencilLine, Plug, Plus,
-  Search, Settings2, TableProperties, X, type LucideIcon
+  Activity, ArrowRight, BookOpenText, Check, ChevronDown, ChevronRight, CircleHelp, FileCheck2,
+  Folder, FolderPlus, PanelLeftClose, PanelLeftOpen, Pause, PencilLine, Plus, Search, X
 } from 'lucide-react'
 import { StoreProvider, useStore, hasApi, type Screen } from './store'
 import { inProgress } from './analysis-sessions'
@@ -29,21 +26,10 @@ import Notebook from './components/Notebook'
 import PeerReview from './components/PeerReview'
 import Writer from './components/Writer'
 import References from './components/References'
-import Monitor from './components/Monitor'
+import { locationFor, matchingTools, navigation, sections, utilities } from './navigation'
 import Copilot from './components/Copilot'
 import type { PeerStatus } from '../../shared/peer'
 
-type Entry = [Screen, string, LucideIcon]
-const sections: [string, Entry[]][] = [
-  ['Workspace', [['dashboard', 'Dashboard', LayoutDashboard], ['copilot', 'Research Copilot', Sparkles],
-    ['library', 'Library', LibraryBig], ['notebook', 'Notebook & reader', NotebookPen], ['references', 'References', Quote], ['runs', 'Runs', Activity]]],
-  ['Research', [['review', 'Literature review', FileSearch], ['peer', 'Review my draft', FileCheck2],
-    ['monitor', 'Review manager', ListFilter], ['matrix', 'Evidence matrix', TableProperties],
-    ['gaps', 'Gap finder', Lightbulb], ['verify', 'Citation check', BookOpenCheck], ['chat', 'Ask papers', MessagesSquare]]],
-  ['Writing', [['new', 'New paper', FilePenLine], ['writer', 'Manuscript', ScrollText], ['skills', 'Skills', Boxes]]],
-  ['Application', [['setup', 'Setup', Plug], ['settings', 'Settings', Settings2], ['help', 'Help Center', CircleHelp]]]
-]
-const navigation: Entry[] = [...sections.flatMap(([, rows]) => rows), ['home', 'Getting started', BookOpenText]]
 const insights: Screen[] = ['matrix', 'chat', 'gaps', 'verify']
 
 function Popup({ title, children, close }: { title: string; children: ReactNode; close: () => void }): JSX.Element {
@@ -109,7 +95,7 @@ function Palette({ close, go }: { close: () => void; go: (id: Screen) => void })
   const { articles, setSearch } = useResearch()
   const [value, query] = useState('')
   const q = value.trim().toLowerCase()
-  const pages = navigation.filter(([, label]) => label.toLowerCase().includes(q))
+  const pages = matchingTools(q)
   const papers = q ? articles.filter(p => [p.title, p.doi, ...p.authors].join(' ').toLowerCase().includes(q)).slice(0, 7) : []
   function show(title: string): void { setSearch(title); go('library'); close() }
   return <Popup title="Find in project" close={close}>
@@ -144,6 +130,11 @@ function Shell(): JSX.Element {
   const [helpOpen, setHelpOpen] = useState(false)
   const [popup, pop] = useState<'projects' | 'edit' | 'new' | 'palette' | null>(null)
   const screen = state.screen
+  const { section, page } = locationFor(screen)
+  const lastScreen = useRef(new Map<string, Screen>())
+  useLayoutEffect(() => {
+    if (section && screen !== 'home') lastScreen.current.set(section.title, screen)
+  }, [section, screen])
   const peerActive = peer && !['done','failed'].includes(peer.phase)
   useEffect(() => {
     const jump = (event: Event) => {
@@ -193,21 +184,29 @@ function Shell(): JSX.Element {
           {!collapsed && <span>Paper Orchestrator</span>}
         </button>
         <nav aria-label="Main">
-          {sections.map(([group, rows]) => <div key={group} role="group" aria-label={group} className="nav-section">
-            {!collapsed && <div className="nav-caption">{group}</div>}
-            {rows.map(([id, title, Icon]) => {
-              const current = screen === id || (id === 'runs' && screen === 'run')
-              return <button key={id} className={'navbtn' + (current ? ' on' : '')} aria-label={title}
-                aria-current={current ? 'page' : undefined} title={collapsed ? title : undefined} onClick={() => go(id)}>
-                <Icon size={17} aria-hidden />
-                {!collapsed && <>{title}
-                  {id === 'library' && !!articles.length && <span className="rail-total">{articles.length}</span>}
-                  {id === 'setup' && state.tools && !providerReady && <span className="rail-status">!</span>}</>}
-                {((id === 'runs' && running) || (id === 'peer' && peerActive && peer.projectId === project.id) || (job?.projectId === project.id && job.mode === id && inProgress(job))) &&
-                  <i className="rail-live" aria-label="In progress"/>}
-              </button>
-            })}
-          </div>)}
+          {sections.map(group => {
+            const [first, , Icon] = group.pages[0]
+            const current = group === section
+            const live = (first === 'dashboard' && running) || (first === 'peer' && peerActive && peer.projectId === project.id) ||
+              (job?.projectId === project.id && inProgress(job) && group.pages.some(([id]) => id === job.mode))
+            return <button key={first} className={'navbtn' + (current ? ' on' : '')} aria-label={group.title}
+              aria-current={current ? 'page' : undefined} title={collapsed ? group.title : undefined}
+              onClick={() => dispatch({ t: 'screen', screen: lastScreen.current.get(group.title) ?? first })}>
+              <Icon size={18} aria-hidden />
+              {!collapsed && <>{group.title}
+                {first === 'library' && !!articles.length && <span className="rail-total">{articles.length}</span>}</>}
+              {live && <i className="rail-live" aria-label="In progress"/>}
+            </button>
+          })}
+        </nav>
+        <nav aria-label="Utilities" className="utilities">
+          {utilities.map(([id, title, Icon]) => <button key={id} className={'navbtn' + (screen === id ? ' on' : '')}
+            aria-label={title} aria-current={screen === id ? 'page' : undefined} title={collapsed ? title : undefined}
+            onClick={() => go(id)}>
+            <Icon size={16} aria-hidden />
+            {!collapsed && <>{title}
+              {id === 'setup' && state.tools && !providerReady && <span className="rail-status">!</span>}</>}
+          </button>)}
         </nav>
         <div className="rail-foot">
           <ThemeSwitch />
@@ -223,7 +222,7 @@ function Shell(): JSX.Element {
           <button className="project-switch" title="Switch or edit projects" onClick={() => pop('projects')} disabled={loading || !!error}>
             <Folder size={16} /><span>{project.name}</span><ChevronDown size={14} />
           </button>
-          <ChevronRight size={14} className="crumb-arrow" /><span className="crumb-title">{label}</span>
+          <ChevronRight size={14} className="crumb-arrow" /><span className="crumb-title">{section?.title ?? label}</span>
           <div className="desk-spacer" />
           {peer && (screen !== 'peer' || peer.projectId !== project.id) &&
             <button className="live-switch" onClick={() => {
@@ -243,6 +242,12 @@ function Shell(): JSX.Element {
           </button>
           <button className="desk-icon" title="New project" aria-label="New project" disabled={loading || !!error} onClick={() => pop('new')}><Plus /></button>
         </header>
+        {section && section.pages.length > 1 && <nav aria-label="Pages" className="desk-pages">
+          {section.pages.map(([id, title, Icon]) => <button key={id} aria-label={title}
+            aria-current={page === id ? 'page' : undefined} onClick={() => go(id)}>
+            <Icon size={15} aria-hidden />{title}
+          </button>)}
+        </nav>}
         <main className="main" ref={main}>
           {error && <div className="alert desk-error" role="alert">{error} <button className="link" onClick={() => void refresh()}>Retry</button></div>}
           {screen === 'dashboard' && <Dashboard key={project.id} edit={() => pop('edit')} />}
@@ -258,7 +263,6 @@ function Shell(): JSX.Element {
           {(visited.peer || screen === 'peer') && <div hidden={screen !== 'peer'} key={'peer-'+project.id}><PeerReview /></div>}
           {(visited.writer || screen === 'writer') && <div hidden={screen !== 'writer'} key={'writer-'+project.id}><Writer /></div>}
           {(visited.copilot || screen === 'copilot') && <div hidden={screen !== 'copilot'} key={'copilot-'+project.id}><Copilot /></div>}
-          {(visited.monitor || screen === 'monitor') && <div hidden={screen !== 'monitor'} key={'monitor-'+project.id}><Monitor /></div>}
           {insights.includes(screen) && loading && <div className="page" role="status">Loading papers…</div>}
           {insights.includes(screen) && !loading && <Insights key={project.id + '/' + screen} mode={screen as ResearchMode} />}
           {screen === 'setup' && <SetupScreen />}

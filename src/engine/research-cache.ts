@@ -39,6 +39,10 @@ export class ResearchCache {
     return text
   }
 
+  libraryPdfs(): CachedSource[] {
+    return this.sources.filter(s => /\.pdf$/i.test(s.file))
+  }
+
   attached(file: string, digest: string): ScholarPaper | undefined {
     return this.sources.find(s => s.digest === digest && s.file === file)?.paper
   }

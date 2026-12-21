@@ -1,21 +1,29 @@
 # Paper Orchestrator user guide
 
-Start on **Dashboard**. Choose **Literature review** to explore a question, **Library** to work with saved papers or **New paper** to write from your own results. Collapse the sidebar to make room for your work. Expand it to see the section labels.
+Use the sidebar to choose a section and the tabs across the top to switch tools. Setup, Settings and Help Center are at the bottom of the sidebar.
 
-## Research tools in 0.8
+| Section | Tools |
+| --- | --- |
+| Home | Dashboard and Runs |
+| Library | Saved papers, Notebook & reader, and References with Zotero-compatible imports and exports |
+| Literature review | Search & synthesis, Evidence matrix and Gap finder |
+| Research assistant | Research Copilot, Ask papers and Citation check |
+| Write paper | New paper, Manuscript and Skills |
+| Review paper | Independent reviews of a draft’s originality, methods and evidence |
+
+## Research tools in 0.9
 
 ### Get an independent draft review
 
-Choose **Review my draft**. Upload a PDF, DOCX, TeX, Markdown or text file, or paste the draft. Check the extracted text and optionally add a review focus. Review the public search terms before submitting, especially for unpublished work. Turn off **Search public indexes** to restrict comparisons to project papers.
+Choose **Review paper**. Upload a PDF, DOCX, TeX, Markdown or text file, or paste the draft. Check the extracted text and optionally add a review focus. Review the public search terms before submitting, especially for unpublished work. Turn off **Search public indexes** to restrict comparisons to project papers.
 
 Choose a connected provider for each reviewer and select **Run reviewers**. The selected providers receive extracted draft text, your focus and comparison passages in separate calls. The three reviewers assess novelty, methods and support for claims without seeing each other’s answers. They can use the same model. The draft text and report are saved locally in this project.
 
 Select a finding to highlight its source in the draft and read the overlap or difference. Inspect **Search record and sources** for public terms, papers compared and failed searches. Check the original sources. A limited search can miss relevant prior work. **Review history** reopens past reports and **Export Markdown** saves a copy.
 
-### Read, screen and write
+### Read and write
 
 - **Notebook & reader** saves highlights and notes alongside source pages. Ask **Research Copilot** about the evidence and check the passages it cites.
-- **Review manager** records screening decisions, possible duplicates and reasons for exclusion. Its PRISMA-style flow counts project records. Check study-level duplicates yourself. Optional OpenAlex searches use public keywords and run manually, daily or weekly while the app is open. Add new papers and extend a saved review in batches of up to 12 while preserving its original version.
 - **References** organizes tags and collections and exchanges BibTeX or RIS files with Zotero. Repeat the export and import to transfer later changes.
 - **Manuscript** saves chapter edits automatically. Review proposed changes before applying them and save versions to restore earlier work.
 
@@ -48,6 +56,8 @@ Each project keeps its own draft inputs until the app closes. Press **Ctrl+K** t
 
 ### Work with evidence
 
+In **Literature review → Evidence matrix** or **Gap finder**, use **Select papers from review** to choose the readable papers from a previous review in the current project. Adjust the selection before starting the analysis.
+
 Select up to 40 papers in **Library** and choose the action that fits your question. You can change the selection inside each tool.
 
 You can switch tabs while an analysis runs. Keep the app open. The top bar shows which tool is working. Click it to return to the original project and view progress or stop the request. One analysis runs at a time. The result appears automatically when ready. Evidence matrix also opens your latest saved comparison after restarting. Use **History** for earlier results.
@@ -56,8 +66,8 @@ You can switch tabs while an analysis runs. Keep the app open. The top bar shows
 |---|---|
 | Ask a question | Choose **Ask papers**, enter a question and press **Ask papers**. Keep the same selection to continue a discussion. |
 | Compare papers | Choose **Compare**, optionally narrow the focus, then select **Build matrix**. Use **Copy table** to paste the methods, datasets, findings, limitations and evidence into a spreadsheet. |
-| Explore research gaps | Choose **Find gaps**, set an optional focus and press **Find gaps**. Check proposed gaps against a wider literature search before claiming novelty. |
-| Inspect a citation | Open **Citation check** from the sidebar. Choose a review and click a claim to load its cited papers. Alternatively, enter your own claim and select papers. Choose **Inspect passages offline** to read locally ranked excerpts. Use **Check claim** for an AI assessment. |
+| Explore research gaps | Choose **Find gaps**, set an optional focus and press **Find gaps**. Compare the existing evidence, uncertainty, proposed question and test. Disagreements require quotes from two different papers. Check the wider literature before claiming novelty. |
+| Inspect a citation | Open **Research assistant → Citation check**. Choose a review and click a claim to load its cited papers. Alternatively, enter your own claim and select papers. Choose **Inspect passages offline** to see the saved quotations from new reviews alongside locally ranked excerpts. Click a page link to read the passage in context. Use **Check claim** for an AI assessment. |
 
 **Inspect passages offline** finds passages by shared terms. Page labels refer to positions in the PDF. Abstracts and unpaginated text are labeled separately. Check the original paper to decide whether the evidence supports the argument. An exact quotation confirms the wording only.
 
@@ -73,13 +83,24 @@ On **New paper** or **Literature review**, click a skill name to change it for t
 
 ## 3. Run a literature review
 
+Open **Literature review → Search & synthesis**. Under **Write as**, select **Standalone review** for a focused answer, **Paper section** for related work, or **Thesis chapter** for an extended thematic chapter. The latter two formats always get a second AI evidence check. A prompt such as “Write the literature review for my thesis on public transit reliability” suggests the chapter format. A manual selection takes precedence.
+
 1. In **Review prompt**, write your question, scope and exclusions together. For example, “Which evaluation methods work best for small datasets? Compare studies since 2020 and exclude simulations.”
 2. Optionally paste a path into **Context folder** or use **Browse**. Set a start year if needed and an inclusive cutoff month. Dates apply to web results.
-3. Select up to 10, 20 or 40 sources, a provider and a save folder. Select **Start review**. No experiment files are required.
-4. Follow the search plan, search results, retrieval, reading, synthesis, optional verification and report stages. **Stop run** preserves files already written.
-5. In **Runs**, select **Open review**. Click a citation number to jump to its reference. A title opens the DOI or arXiv page when available, or a title search. Print from the browser to save a PDF.
+3. Choose your sources below. Set a maximum of 10, 20 or 40 papers, a provider and a save folder. Select **Start review**. No experiment files are required.
+4. Follow the search plan, search results, retrieval, reading, synthesis, citation checks and report stages. **Stop run** preserves files already written.
+5. In **Home → Runs**, select **Open review**. Expand **Source passages** below a paragraph to inspect the quotes and links. Click a citation number to jump to its reference. A title opens the DOI or arXiv page when available, or a title search. Print from the browser to save a PDF.
 
 Open **Paper sources → Search sources** to choose where to search. Web records need a date and either an abstract or a link to usable article text. The source count is a maximum. Verify claims against primary sources. Use a separately documented protocol for systematic reviews.
+
+### Use local papers and the Library
+
+- Under **Paper sources → PDF folders**, paste full paths on separate lines or choose **Add folders**. There is no folder-count limit. The app scans subfolders, skips symbolic links and screens readable PDFs locally. Scanning many files can take time.
+- Set **Find relevant Library PDFs** to **This project** or **All projects** to include saved PDFs automatically. The default is **Off**. You can also choose **From library** or **Add PDFs** to prioritize individual files.
+- Choose **Use local PDFs only** to skip public searches. Your AI provider still receives selected papers and any background you supply. Only choose files you can share.
+- In a mixed review, individual attachments take priority. Automatic matches can fill up to half the remaining places, rounded up. If individual attachments fill the limit, web search stops. If they exceed the limit, the app ranks the local candidates against your prompt.
+
+Each paragraph needs a matching quote for every reference. The report labels abstracts, article text and page numbers. A matching quote cannot establish whether a conclusion follows from the source. Read the surrounding text and check missing metadata, especially on local PDFs. Selected papers outside the draft appear in **Additional reading** in the report.
 
 ### Search depth and prompts
 
@@ -87,7 +108,7 @@ The app accepts long review prompts and displays the character count. Your provi
 
 **Deep research** adds up to four follow-up searches for missing terms, comparisons or opposing evidence. It includes **Thorough review** and uses more of your plan. Leave room for web results in the source limit. When attachments fill the limit, the review uses the attached papers alone.
 
-**Thorough review** is on by default. It searches more terms. When OpenAlex is selected, it checks a separate six-month window ending at your cutoff or the current date and follows references and citations of up to four selected studies with DOIs. It rechecks the draft against the supplied evidence. This can take more time and more AI calls. Clear it for a shorter search and one synthesis pass. Check `search.json` for the actual queries, coverage and failed searches.
+**Thorough review** is on by default. It searches more terms. When OpenAlex is selected, it checks a separate six-month window ending at your cutoff or the current date and follows references and citations of up to four selected studies with DOIs. It rechecks the draft against the supplied evidence. This can take more time and more AI calls. Clear it for a shorter search. Standalone reviews then use one synthesis pass. Check `search.json` for the actual queries, coverage and failed searches.
 
 **Require full text for every source** excludes abstracts and partial texts. The agent tries additional relevant studies when available. Check `excluded.json` and `run.log` for gaps. A full-text restriction can reduce coverage and introduce availability bias. It applies to attachments, too. **Only open-access web results** filters discovery based on what the indexes report.
 
@@ -108,19 +129,20 @@ Search choices control keyword queries. When downloads are enabled the app can a
 
 - Leave **Download and analyze open papers** checked to read open copies of selected papers. The app checks article links, publisher PDF metadata, OpenAlex, Europe PMC and PubMed Central. It can read a repository text file if a PDF is unavailable. Turn it off to use web abstracts only. PDF reading can use several additional model calls per paper.
 - Select **Only open-access web results** to filter web records. An open record can lack a usable PDF. The app uses an available abstract if the PDF cannot be read. It skips web results with neither.
-- Use **Add PDFs** for up to 20 local papers, including papers obtained through your institution that you can share with your AI provider. They count toward the review limit. They are included independently of web dates and access filters. Verify their title, authors and other citation details. Provide searchable copies of scanned or password-protected documents.
+- Use **Add PDFs** for individual papers (up to 20 in **New paper**), including papers obtained through your institution that you can share with your AI provider. They count toward the review limit. They are included independently of web dates and access filters. Verify their title, authors and other citation details. Provide searchable copies of scanned or password-protected documents.
 - In **Library**, search for a paper or run title. Choose **Open PDF** or **Open text**. Copies are stored under `papers` in the run folder. The filename uses the title, with Windows-incompatible characters removed and long names shortened to fit the path. Duplicate names get a number. Attached papers use the PDF title or original filename.
 - Check `evidence.txt` for reading notes and coverage next to each citation key. **Full text** means the researcher received extracted text from every page or the complete repository text. **Partial text** means some pages had no text or the reader reached its 100-page or 220,000-character limit. **Abstract only** means only the abstract and metadata were used. Each PDF can be up to 75 MB. Verify visual content separately, including figures, scans and image-based tables.
 
 ### Folder context
 
-Use **Context folder** for background. To make a PDF a citable source, use **Add PDFs**. The review and automatic materials options read excerpts from up to 30 files, 48,000 characters total, including subfolders. Supported formats include Markdown, plain text, CSV, TSV, JSON, YAML, RST, TeX, logs, DOCX and text-based PDFs. Check `context.json` for filenames and excerpt sizes. Only select folders whose contents you can share with your provider. Keep credentials and sensitive material out of the folder. Search terms derived from the project go to academic search services.
+Use **Context folder** for background. To cite a PDF in a review, use **Paper sources**. The review and automatic materials options read excerpts from up to 30 files, 48,000 characters total, including subfolders. Supported formats include Markdown, plain text, CSV, TSV, JSON, YAML, RST, TeX, logs, DOCX and text-based PDFs. Check `context.json` for filenames and excerpt sizes. Only select folders whose contents you can share with your provider. Keep credentials and sensitive material out of the folder. Search terms derived from the project go to academic search services.
 
 | Review file | Use |
 |---|---|
 | `review.html` | Read or print the linked report |
-| `review.md` | Revise the text in an editor |
-| `references.bib` | Import selected references |
+| `review.docx`, `review.md` | Edit the draft and references in Word or Markdown |
+| `review.tex` | Include the paper section or thesis chapter in a LaTeX project using the supplied BibTeX keys |
+| `references.bib` | Import the works cited in the draft |
 | `sources.json` | Match source numbers to citation keys and records |
 | `search.json` | Inspect queries, filters and the screened candidates |
 | `claims.json` | Inspect review paragraphs and their source numbers |

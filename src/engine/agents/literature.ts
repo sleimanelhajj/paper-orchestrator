@@ -15,8 +15,8 @@ import { mapLimit, readJSON, readTextIfExists, stripCodeFence, writeJSON, writeT
 import {
   buildBibtex,
   generateCitationKey,
-  normalizeTitle,
-  withAccess,
+  appendPaper,
+  sameWork,
   uniqueKeys,
   type ScholarPaper
 } from '../scholar'
@@ -156,26 +156,8 @@ function describeCandidates(cands: ScholarPaper[]): string {
 }
 
 function dedupe(papers: ScholarPaper[]): ScholarPaper[] {
-  const seen = new Map<string, ScholarPaper>()
   const out: ScholarPaper[] = []
-  for (const p of papers) {
-    const title = normalizeTitle(p.title)
-    const doi = p.doi?.trim().toLowerCase()
-    if (!title) continue
-    const existing = (doi && seen.get(doi)) || seen.get(title)
-    if (existing) {
-      if (doi && existing.doi && existing.doi.toLowerCase() !== doi) continue
-      Object.assign(existing, withAccess(existing, p))
-      existing.doi ||= p.doi
-      if (existing.abstract.length < p.abstract.length) existing.abstract = p.abstract
-      if (doi) seen.set(doi, existing)
-      continue
-    }
-    const copy = { ...p }
-    seen.set(title, copy)
-    if (doi) seen.set(doi, copy)
-    out.push(copy)
-  }
+  for (const paper of papers) appendPaper(out, paper)
   return out
 }
 
@@ -342,11 +324,11 @@ export async function runLiteratureAgent(ctx: RunContext): Promise<void> {
   })
 
   let term = 0
-  const screened = new Set<string>()
+  const screened: ScholarPaper[] = []
   const track = (papers: ScholarPaper[]): void => {
-    const before = screened.size
-    for (const paper of papers) screened.add(normalizeTitle(paper.title))
-    log.count?.('screened', screened.size - before)
+    const before = screened.length
+    for (const paper of papers) appendPaper(screened, paper)
+    log.count?.('screened', screened.length - before)
   }
   const results = await mapLimit(unique, Math.max(1, settings.concurrency), async (task) => {
     await log.checkpoint?.()
@@ -376,29 +358,26 @@ export async function runLiteratureAgent(ctx: RunContext): Promise<void> {
 
   const reader: EvidenceContext = { ...ctx, runDir: paths.baseDir, question: problem + '\n' + idea, stage: 'literature' }
   const local = await importPdfs(settings.sources?.localPdfs ?? [], reader)
-  const registry = new Map<string, PaperData>()
-  const byTitle = new Map<string, PaperData>()
+  const candidates: PaperData[] = []
   for (const [i, { paper }] of local.entries()) {
     const record: PaperData = {
       citation_key: 'AttachedPDF' + (i + 1), title: paper.title, authors: paper.authors, year: paper.year, venue: paper.venue,
       abstract: paper.abstract, citation_count: 0, found_in_section: 'Introduction', reason: 'User-provided reference. Cite only if relevant.',
       source: paper, sections: new Set(['Introduction'])
     }
-    registry.set('local:' + i, record)
-    byTitle.set(normalizeTitle(paper.title), record)
+    candidates.push(record)
   }
   for (let i = 0; i < unique.length; i++) {
     const task = unique[i]
     for (const { paper, reason } of results[i].selected) {
-      const norm = normalizeTitle(paper.title)
-      const existing = registry.get(norm) ?? byTitle.get(norm)
+      const existing = candidates.find(item => sameWork(item.source, paper))
       if (existing) {
         existing.sections.add(task.section)
         continue
       }
       let abstract = paper.abstract
       if (abstract.length > 1500) abstract = abstract.slice(0, 1500) + '... [Truncated]'
-      registry.set(norm, {
+      candidates.push({
         citation_key: generateCitationKey(paper.authors, paper.year, paper.title),
         title: paper.title,
         authors: paper.authors,
@@ -417,11 +396,15 @@ export async function runLiteratureAgent(ctx: RunContext): Promise<void> {
       })
     }
   }
-  const candidates = [...registry.values()]
-  log.count?.('excluded', screened.size - (candidates.length - local.length))
-  const bySource = new Map(candidates.slice(local.length).map(item => [item.title, item]))
-  const studies = await studyPapers(local, candidates.slice(local.length).map(p => p.source), !!settings.sources?.downloadPdfs, reader)
-  const papers = studies.map(({ paper }, i) => i < local.length ? candidates[i] : bySource.get(paper.title)!)
+  log.count?.('excluded', screened.length - (candidates.length - local.length))
+  const online = candidates.slice(local.length)
+  const studies = await studyPapers(local, online.map(p => p.source), !!settings.sources?.downloadPdfs, reader)
+  const papers = studies.map(({ paper }, i) => {
+    if (i < local.length) return candidates[i]
+    const record = online.find(item => item.source === paper) ?? online.find(item => sameWork(item.source, paper))
+    if (!record) throw new Error('Could not match reading notes to a citation for ' + paper.title)
+    return record
+  })
   const keys = uniqueKeys(papers.map((p) => p.citation_key))
   papers.forEach((p, i) => (p.citation_key = keys[i]))
   log.info(`Literature: ${papers.length} sources with usable evidence`)

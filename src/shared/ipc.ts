@@ -85,7 +85,14 @@ export interface SourceOptions {
   localPdfs?: string[]
 }
 
-export interface ReviewOptions extends SourceOptions {
+export interface ReviewSources extends SourceOptions {
+  pdfFolders?: string[]
+  libraryScope?: 'project' | 'all'
+  localOnly?: boolean
+}
+
+export interface ReviewOptions extends ReviewSources {
+  reviewFormat?: 'review' | 'paper' | 'thesis'
   deep?: boolean
   thorough?: boolean
   fullTextOnly?: boolean
@@ -149,7 +156,7 @@ export type RunEvent =
   | { type: 'stage'; runId: string; stage: StageId; status: StageStatus; detail?: string }
   | { type: 'log'; runId: string; level: 'info' | 'warn' | 'error'; message: string; time: number }
   | { type: 'llm'; runId: string; label: string; role: Role; model: string; phase: 'start' | 'end'; ms?: number }
-  | { type: 'done'; runId: string; ok: boolean; pdfPath?: string; reviewPath?: string; runDir: string; error?: string }
+  | { type: 'done'; runId: string; ok: boolean; pdfPath?: string; reviewPath?: string; wordPath?: string; runDir: string; error?: string }
 
 export interface RunSummary {
   resumable?: boolean
@@ -158,6 +165,7 @@ export interface RunSummary {
   metrics?: import('./research').Metrics
   kind?: 'review' | 'paper'
   reviewPath?: string
+  wordPath?: string
   runId: string
   title: string
   runDir: string
@@ -178,7 +186,6 @@ export interface PaperApi {
   studio: import('./studio').StudioApi
   peer: import('./peer').PeerApi
   references: import('./references').ReferenceApi
-  monitor: import('./monitor').MonitorApi
   workspace(): Promise<import('./research').Workspace>
   updateResearch(action: import('./research').ResearchAction): Promise<import('./research').Workspace>
   research(query: import('./research').ResearchQuery): Promise<import('./research').ResearchResult>
@@ -197,6 +204,7 @@ export interface PaperApi {
   signIn(id: 'claude' | 'codex'): Promise<void>
   listTemplates(): Promise<TemplateInfo[]>
   pickFolder(title: string): Promise<string | null>
+  pickPdfFolders(): Promise<string[]>
   pickPdfs(): Promise<string[]>
   listLibrary(): Promise<LibraryItem[]>
   lastReviewPrompt(projectId?: string): Promise<string>
@@ -235,6 +243,7 @@ export const IPC = {
   signIn: 'tools:signin',
   listTemplates: 'templates:list',
   pickFolder: 'dialog:pickFolder',
+  pickPdfFolders: 'dialog:pickPdfFolders',
   pickPdfs: 'dialog:pickPdfs',
   listLibrary: 'library:list',
   lastReviewPrompt: 'review:lastPrompt',

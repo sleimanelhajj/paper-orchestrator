@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { promises as fs } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { runReview, validateReview, citedSections } from '../../src/engine/agents/review'
+import { runReview, validateReview } from '../../src/engine/agents/review'
+import { checkDraft } from '../../src/engine/agents/review-grounding'
 import { type ScholarPaper } from '../../src/engine/scholar'
 import type { LLMRequest, Logger } from '../../src/engine/types'
 import type { ReviewOptions } from '../../src/shared/ipc'
@@ -17,14 +18,14 @@ const paper: ScholarPaper = {
   authors: ['A Researcher'], venue: 'Journal', doi: '10.1000/example', citationCount: 10
 }
 const draft = { sections: [{ heading: 'Findings', paragraphs: [
-  { text: 'A <b>structured</b> comparison', sources: [1, 1] },
+  { text: 'A <b>structured</b> comparison', sources: [1, 1], support: [{source: 1, quote: 'Study summary.'}] },
   { text: 'Invalid citation', sources: [42] }
 ] }] }
 let dir: string
 beforeEach(async () => { dir = await fs.mkdtemp(join(tmpdir(), 'po-review-')) })
 afterEach(async () => { await fs.rm(dir, { recursive: true, force: true }) })
 
-function setup(answers: unknown[] = [{ queries: ['query', 'QUERY', 'second'] }, { selected: [1, 1, 2, 90] }, draft]) {
+function setup(answers: unknown[] = [{ queries: ['query', 'QUERY', 'second'] }, { selected: [1, 1, 3, 90] }, draft]) {
   const calls: LLMRequest[] = []
   const ctl = new AbortController()
   const llm = {
@@ -67,16 +68,40 @@ describe('standalone narrative review', () => {
     const sources = JSON.parse(await read('sources.json'))
     expect(sources.map((s: {paper: ScholarPaper}) => s.paper.title)).toEqual([paper.title, 'Other article'])
     expect(await read('references.bib')).toContain(sources[0].key)
-    expect(JSON.parse(await read('search.json')).records).toHaveLength(2)
+    expect(JSON.parse(await read('search.json')).records).toHaveLength(3)
     expect(await read('search.json')).not.toContain(ctx.apiKey)
     expect((await fs.readdir(dir)).sort()).toEqual([
-      'claims.json', 'evidence.json', 'evidence.txt', 'references.bib', 'review.html', 'review.md', 'search.json', 'sources.json'
+      'claims.json', 'evidence.json', 'evidence.txt', 'references.bib', 'review.docx', 'review.html', 'review.md', 'search.json', 'sources.json'
     ])
     expect(JSON.parse(await read('claims.json'))).toEqual([
-      { heading: 'Findings', paragraphs: [{ text: 'A <b>structured</b> comparison', sources: [1] }] }
+      { heading: 'Findings', paragraphs: [{ text: 'A <b>structured</b> comparison', sources: [1], support: [{source: 1, location: 'Abstract', quote: 'Study summary.'}] }] }
     ])
     expect(await read('evidence.txt')).toContain('Abstract only')
     expect(ctx.log.stage).toHaveBeenCalledWith('finalize', 'done', expect.any(String))
+  })
+
+  it.each(['paper','thesis'] as const)('writes and audits an editable %s draft with cited references only', async format => {
+    const response = { sections: [{ heading: 'Findings & evidence', paragraphs: [{
+      text: 'The studies agree.', sources: [2], support: [{ source: 2, quote: paper.abstract }]
+    }] }] }
+    const ctx = setup([{ queries: ['question'] }, { selected: [1,3] }, draft, response])
+    await runReview({ ...options, topic: 'Write a literature review for my thesis.', reviewFormat: format }, ctx)
+    expect(ctx.calls[2].system).toContain(format === 'thesis' ? 'chapter for a thesis' : 'Related Work section')
+    expect(JSON.parse(ctx.calls[3].prompt).draft[0].paragraphs[0].sources).toEqual([1])
+    const read = (name: string) => fs.readFile(join(dir, name), 'utf8')
+    const articles = JSON.parse(await read('sources.json'))
+    expect(articles[0]).toMatchObject({ id: 1, paper: { title: 'Other article' } })
+    expect(JSON.parse(await read('claims.json'))[0].paragraphs[0].support[0].source).toBe(1)
+    const latex = await read('review.tex')
+    expect(latex).toContain(format === 'thesis' ? '\\chapter{Literature review}' : '\\section{Related work}')
+    expect(latex).toContain('Findings \\& evidence')
+    expect(latex).toContain('~\\cite{' + articles[0].key + '}.')
+    expect(await read('references.bib')).toContain(articles[0].key)
+    expect(await read('references.bib')).not.toContain(articles[1].key)
+    expect(await read('review.md')).toContain('The studies agree. [1]')
+    expect(await read('review.md')).not.toContain('Additional reading')
+    expect(await read('review.html')).toContain('Source passages (1)')
+    expect((await fs.readFile(join(dir, 'review.docx'))).subarray(0,2).toString()).toBe('PK')
   })
 
   it('refuses to synthesize from empty or unavailable sources', async () => {
@@ -105,7 +130,9 @@ describe('standalone narrative review', () => {
   it('rejects mismatched IDs, missing citations and inline model references', () => {
     const paragraphs = [{ text: 'One', sources: [] }, { text: 'Two', sources: [0] }, { text: 'Bad [77]', sources: [1] },
       { text: '\\cite{Fake}', sources: [1] }, { text: 'X', sources: [1,2] }, { text: 'Y', sources: ['1'] }]
-    expect(citedSections({sections:[{ heading: 'Check', paragraphs }]}, 1)).toEqual([])
+    const items = paragraphs.map(p => ({ ...p, support: [{source: 1, quote: paper.abstract}] }))
+    expect(checkDraft({sections:[{ heading: 'Check', paragraphs: items }]},
+      [{ passages: [{ text: paper.abstract, location: 'Abstract' }] }]).sections).toEqual([])
   })
 
   it('validates all filters before any model call', () => {

@@ -75,7 +75,9 @@ export class ReviewCheckpoint {
     if (!state) return
     const plan = state.plan
     if (state.request !== this.state.request || !plan || !Array.isArray(plan.local) ||
-      plan.local.length > (options.localPdfs?.length ?? 0) || !Array.isArray(plan.queries) ||
+      plan.local.length > options.maxSources ||
+      (!options.pdfFolders?.length && !options.libraryScope && plan.local.length > (options.localPdfs?.length ?? 0)) ||
+      !Array.isArray(plan.queries) || (options.localOnly && (plan.queries.length || state.selection?.picked?.length)) ||
       !Number.isInteger(state.queued) || state.queued < plan.local.length ||
       state.queued > options.maxSources * 2 || (state.selection &&
         (!Array.isArray(state.selection.picked) || !Array.isArray(state.selection.searches) ||

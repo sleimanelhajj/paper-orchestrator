@@ -66,6 +66,7 @@ export default function RunsScreen(): JSX.Element {
           {runs.map((r) => {
             const live = state.runs[r.runId]
             const status: RunSummary['status'] = live ? (live.done ? (live.done.ok ? 'done' : /^Run cancelled/i.test(live.done.error ?? '') ? 'cancelled' : 'failed') : 'running') : r.status
+            const word = r.wordPath ?? live?.done?.wordPath
             const review = r.reviewPath ?? live?.done?.reviewPath
             const pdf = r.pdfPath ?? live?.done?.pdfPath
             const resumable = canResumeReview(r) && (status === 'failed' || status === 'cancelled')
@@ -90,6 +91,7 @@ export default function RunsScreen(): JSX.Element {
                     {resuming === r.runId ? 'Resuming…' : 'Resume review'}
                   </button>}
                   {review && <button className="btn sm primary" onClick={() => window.api.openPath(review)}><Icon name="review" />Open review</button>}
+                  {word && <button className="btn sm" onClick={() => window.api.openPath(word)}>Open Word draft</button>}
                   {pdf && <button className="btn sm primary" onClick={() => window.api.openPath(pdf)}><Icon name="pdf" />Open PDF</button>}
                   {status === 'running' && (
                     <button className="btn sm stop" disabled={!!live?.stopping} onClick={() => stop(r.runId)} style={{ marginRight: 8 }}>

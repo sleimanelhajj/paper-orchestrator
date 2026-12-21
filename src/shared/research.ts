@@ -25,6 +25,7 @@ export interface Article {
   runs: { id: string; title: string; projectId: string; notes?: string }[]
 }
 export interface Claim {
+  passages?: Passage[]
   text: string
   runId: string
   ids: string[]
@@ -36,6 +37,10 @@ export interface Passage {
   text: string
 }
 export interface Insight {
+  kind?: 'limitation' | 'conflict' | 'future work'
+  covered?: string
+  question?: string
+  test?: string
   title: string
   answer: string
   method?: string
@@ -44,6 +49,7 @@ export interface Insight {
   sources: Passage[]
 }
 export interface ResearchResult {
+  gapCoverage?: { readable: number; abstractOnly: number }
   id: string
   projectId: string
   mode: ResearchMode

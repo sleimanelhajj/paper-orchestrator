@@ -62,7 +62,7 @@ export interface RunState {
   logs: LogLine[]
   agents: AgentCall[]
   callsDone: number
-  done?: { ok: boolean; pdfPath?: string; reviewPath?: string; runDir: string; error?: string }
+  done?: { ok: boolean; pdfPath?: string; reviewPath?: string; wordPath?: string; runDir: string; error?: string }
   /** Stop was clicked; waiting for the run to wind down. */
   stopping?: boolean
   /** What was chosen on New paper (only for runs started in this session). */
@@ -78,7 +78,7 @@ export interface RunMeta {
   outputDir: string
 }
 
-export type Screen = 'peer' | 'notebook' | 'references' | 'monitor' | 'copilot' | 'writer' | 'dashboard' | 'matrix' | 'gaps' | 'verify' | 'chat' | 'home' | 'review' | 'help' | 'new' | 'runs' | 'library' | 'setup' | 'settings' | 'run' | 'skills'
+export type Screen = 'peer' | 'notebook' | 'references' | 'copilot' | 'writer' | 'dashboard' | 'matrix' | 'gaps' | 'verify' | 'chat' | 'home' | 'review' | 'help' | 'new' | 'runs' | 'library' | 'setup' | 'settings' | 'run' | 'skills'
 
 export interface AppState {
   screen: Screen
@@ -215,7 +215,7 @@ export function reduce(s: AppState, a: Action): AppState {
         const stages = Object.fromEntries(
           Object.entries(prev.stages).map(([id, st]) => [id, st.status === 'running' && !e.ok ? { ...st, status: 'failed' as StageStatus, changedAt: Date.now() } : st])
         ) as RunState['stages']
-        run = { ...prev, stages, agents: [], stopping: false, done: { ok: e.ok, pdfPath: e.pdfPath, reviewPath: e.reviewPath, runDir: e.runDir, error: e.error } }
+        run = { ...prev, stages, agents: [], stopping: false, done: { ok: e.ok, pdfPath: e.pdfPath, reviewPath: e.reviewPath, wordPath: e.wordPath, runDir: e.runDir, error: e.error } }
       }
       return { ...s, runs: { ...s.runs, [e.runId]: run } }
     }

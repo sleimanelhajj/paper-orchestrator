@@ -136,7 +136,7 @@ async function prepareRun(req: StartRunRequest, wc: WebContents, previous?: RunS
     if (!wc.isDestroyed()) wc.send(IPC.runEvent, e)
   }
 
-  const sources = checkSources(req)
+  const sources = checkSources(req, req.kind === 'review')
   let templateDir: string | DraftVenue | null = null
   let engine: 'pdflatex' | undefined
   if (req.kind === 'review') {
@@ -241,7 +241,8 @@ async function prepareRun(req: StartRunRequest, wc: WebContents, previous?: RunS
         onCall: (e) => emit({ type: 'llm', runId, label: e.label, role: e.role, model: e.model, phase: e.phase, ms: e.ms }),
         onNotice: (m) => log.warn(m)
       })
-      const cache = await cacheForRun(projectId, req.provider, settings.models[req.provider].researcher)
+      const cache = await cacheForRun(projectId, req.provider, settings.models[req.provider].researcher,
+        req.kind === 'review' && req.libraryScope === 'all')
       const skills = await loadSkillsForRun(skillsDir(), req.skillIds)
       await progress.checkpoint()
       if (skills.length) log.info(`Writing skills: ${skills.map(s => s.name).join(', ')}`)
@@ -250,6 +251,7 @@ async function prepareRun(req: StartRunRequest, wc: WebContents, previous?: RunS
         summary.reviewPath = await runReview(req, { llm, log, cache, skills, signal: ctl.signal, runDir,
           resume: !!previous, checkpointDir, continueWithCollected: progress.continueWithCollected,
           apiKey: settings.semanticScholarApiKey || undefined })
+        summary.wordPath = join(runDir, 'review.docx')
         summary.status = 'done'
         summary.resumable = false
         return
@@ -317,7 +319,7 @@ async function prepareRun(req: StartRunRequest, wc: WebContents, previous?: RunS
         if (summary.status === 'done' && req.kind === 'review') await discardRecovery(checkpointDir)
       }).catch(() => {})
       active = null
-      emit({ type: 'done', runId, ok: summary.status === 'done', pdfPath, reviewPath: summary.reviewPath, runDir, error })
+      emit({ type: 'done', runId, ok: summary.status === 'done', pdfPath, reviewPath: summary.reviewPath, wordPath: summary.wordPath, runDir, error })
     }
   })()
 

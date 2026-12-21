@@ -5,7 +5,8 @@ import type { LibraryItem, RunSummary, SourceOptions } from '../shared/ipc'
 import { selectedIndexes } from '../shared/indexes'
 import { downloadPdf, extractPdf, publicFile, readLocalPdf, type PdfText } from './pdf'
 import { ATTEMPT_MS, DownloadHosts, PAPER_MS, Slots, within } from './download-control'
-import { findAccess, withAccess, type ScholarPaper } from './scholar'
+import { headerDoi, matchesDownloadedPaper, reviewPassages, type ReviewPassage } from './agents/review-grounding'
+import { canonicalDoi, findAccess, withAccess, type ScholarPaper } from './scholar'
 import { plosPdf, preprintCopy, readPreprint } from './preprint'
 import { pmcCopy, articleText, type OpenCopy } from './repositories'
 import { CancelledError, throwIfCancelled, type LLMClient, type Logger } from './types'
@@ -21,6 +22,7 @@ export interface Evidence {
   attempts?: string[]
 }
 export interface Study {
+  passages?: ReviewPassage[]
   paper: ScholarPaper
   evidence: Evidence
 }
@@ -47,10 +49,10 @@ export interface Document {
   text: PdfText
 }
 
-export function checkSources(opts: SourceOptions): SourceOptions {
+export function checkSources(opts: SourceOptions, review = false): SourceOptions {
   const { localPdfs = [], downloadPdfs = false, openAccessOnly = false } = opts
-  if (!Array.isArray(localPdfs) || localPdfs.length > 20 || localPdfs.some(f =>
-    typeof f !== 'string' || !isAbsolute(f) || !/\.pdf$/i.test(f))) throw new Error('Choose up to 20 PDF files.')
+  if (!Array.isArray(localPdfs) || (!review && localPdfs.length > 20) || localPdfs.some(f =>
+    typeof f !== 'string' || f.includes('\0') || !isAbsolute(f) || !/\.pdf$/i.test(f))) throw new Error(review ? 'Choose valid PDF paths.' : 'Choose up to 20 PDF files.')
   if (typeof downloadPdfs !== 'boolean' || typeof openAccessOnly !== 'boolean') throw new Error('Check the source options.')
   return { localPdfs: [...new Set(localPdfs)], downloadPdfs, openAccessOnly, indexes: selectedIndexes(opts.indexes) }
 }
@@ -87,6 +89,16 @@ async function saveArticle(dir: string, data: Buffer, title: string, extension: 
   throw new Error('Too many PDF files with the same title.')
 }
 
+export function localPaper(file: string, text: PdfText, known?: ScholarPaper): ScholarPaper {
+  if (known) {
+    if (!matchesDownloadedPaper(known, text)) throw new Error('The PDF does not match its Library record. Check the file and citation details.')
+    return { ...known, doi: canonicalDoi(known.doi) ?? headerDoi(text), source: 'local' }
+  }
+  const title = text.title && !/^(?:untitled|Microsoft Word)/i.test(text.title) ? text.title : basename(file).slice(0, -4)
+  return { source: 'local', title, doi: headerDoi(text), authors: text.author ? [text.author] : [], venue: 'User-provided PDF',
+    year: null, citationCount: 0, abstract: '' }
+}
+
 export async function importPdfs(files: string[], ctx: EvidenceContext): Promise<Document[]> {
   const docs: Document[] = []
   const seen = new Set<string>()
@@ -101,11 +113,7 @@ export async function importPdfs(files: string[], ctx: EvidenceContext): Promise
       seen.add(digest)
       const text = ctx.cache ? await ctx.cache.extract(data, ctx.signal) : await extractPdf(data, ctx.signal)
       const known = ctx.cache?.attached(file, digest)
-      const title = text.title && !/^(?:untitled|Microsoft Word)/i.test(text.title) ? text.title : basename(file).slice(0, -4)
-      const paper: ScholarPaper = known ? { ...known, source: 'local' } : {
-        source: 'local', title, authors: text.author ? [text.author] : [], venue: 'User-provided PDF',
-        year: null, citationCount: 0, abstract: ''
-      }
+      const paper = localPaper(file, text, known)
       docs.push({ paper, text, file: await savePdf(ctx.runDir, data, paper.title) })
     } catch (e) {
       throwIfCancelled(ctx.signal)
@@ -156,7 +164,7 @@ function failure(error: unknown): string {
   if (error instanceof Error && error.name === 'TimeoutError') return 'Timed out'
   const message = error instanceof Error ? error.message : ''
   const code = (error as NodeJS.ErrnoException)?.code
-  if (/^(HTTP \d+|Host cooling down|No PDF data|Timed out|Response too large|Unsupported PDF address|Publisher DOI mismatch|Non-public destination|Too many redirects|PDF exceeds 75 MB|No public PMC files|No matching open PMC version|No readable repository text|Landing page without a readable PDF)$/.test(message)) return message
+  if (/^(HTTP \d+|Host cooling down|No PDF data|Timed out|Response too large|Unsupported PDF address|Publisher DOI mismatch|Downloaded paper mismatch|Non-public destination|Too many redirects|PDF exceeds 75 MB|No public PMC files|No matching open PMC version|No readable repository text|Landing page without a readable PDF)$/.test(message)) return message
   if (message.startsWith('PDF text unavailable')) return 'No extractable text'
   return code && /^[A-Z_0-9]+$/.test(code) ? code : 'Retrieval failed'
 }
@@ -223,6 +231,7 @@ async function prepareCopy(paper: ScholarPaper, ctx: RetrievalContext, budget: A
         ? await within(signal, ATTEMPT_MS, s => hosts.run(host, s, () => ctx.download!(url, s, paper.doi)))
         : await downloadPdf(url, signal, paper.doi, hosts)
       const text = await cpu.run(budget, () => extractPdf(data, budget))
+      if (!matchesDownloadedPaper(paper, text)) throw new Error('Downloaded paper mismatch')
       return { data, text, source }
     } catch (e) {
       throwIfCancelled(signal)
@@ -314,7 +323,7 @@ export async function studyPapers(local: Document[], online: ScholarPaper[], dow
     if (ctx.cache) {
       const stored = await cpu.run(signal, () => ctx.cache!.existing(paper, signal))
       throwIfCancelled(signal)
-      if (stored) {
+      if (stored && matchesDownloadedPaper(paper, stored.text)) {
         const file = await savePdf(ctx.runDir, stored.data, paper.title)
         return { paper, document: { paper, file, text: stored.text }, attempts: ['Reused project PDF'] }
       }
@@ -361,7 +370,8 @@ export async function studyPapers(local: Document[], online: ScholarPaper[], dow
     evidence.attempts = attempts
     done++
     if (document || paper.abstract.trim()) log.info(evidence.label + ' · ' + paper.title.slice(0, 140))
-    const study = { paper, evidence }
+    const study: Study = { paper, evidence }
+    if (review && document) study.passages = reviewPassages(document, ctx.question, evidence.notes)
     await review?.complete(i, study, reused)
     return study
   })

@@ -52,8 +52,8 @@ export default function Home(): JSX.Element {
         <section className="card choice">
           <Manuscript review />
           <h2>Review the literature</h2>
-          <p>Ask a question and optionally share a folder for context. Compare open papers and your own PDFs with links to each source.</p>
-          <span>Browser report, Markdown and BibTeX</span>
+          <p>Draft a review, a related work section or a thesis chapter. Search the web, your PDF folders and the Library. Open source passages to check claims.</p>
+          <span>Word, Markdown, BibTeX and a linked report</span>
           <button className="btn big" onClick={() => dispatch({ t: 'screen', screen: 'review' })}>Literature review <Icon name="arrow" /></button>
         </section>
       </div>

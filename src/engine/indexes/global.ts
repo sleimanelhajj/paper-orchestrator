@@ -1,5 +1,5 @@
 import { Parser } from 'htmlparser2'
-import { isPaperAllowed, pmcId, type ScholarPaper } from '../scholar'
+import { appendPaper, canonicalDoi, isPaperAllowed, pmcId, type ScholarPaper } from '../scholar'
 import type { IndexOptions, PaperIndex } from './types'
 import { getJson } from './request'
 
@@ -20,8 +20,7 @@ function plain(node: unknown): string {
 }
 
 function identifier(input: unknown): string | undefined {
-  const doi = value(input).replace(/^https?:\/\/(?:dx\.)?doi\.org\/|^doi:\s*/i, '')
-  return /^10\.\d{4,9}\/\S+$/i.test(doi) ? doi : undefined
+  return canonicalDoi(value(input))
 }
 
 function dates(input: string): Pick<ScholarPaper, 'year' | 'publicationDate'> {
@@ -36,15 +35,13 @@ function until(cutoff?: string): string {
 }
 
 function select(papers: ScholarPaper[], opts: IndexOptions): ScholarPaper[] {
-  const seen = new Set<string>()
-  return papers.filter(p => {
-    if (!p.title || !p.year || (opts.fromYear && p.year < opts.fromYear) || !isPaperAllowed(p, opts.cutoff)) return false
-    if (opts.openAccessOnly && !p.openAccess) return false
-    const key = (p.doi || p.title).toLowerCase()
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  }).slice(0, opts.limit)
+  const records: ScholarPaper[] = []
+  for (const p of papers) {
+    if (!p.title || !p.year || (opts.fromYear && p.year < opts.fromYear) || !isPaperAllowed(p, opts.cutoff)) continue
+    if (opts.openAccessOnly && !p.openAccess) continue
+    appendPaper(records, p, opts.limit)
+  }
+  return records
 }
 
 const creativeCommons = /^https?:\/\/creativecommons\.org\/(?:licenses\/by(?:-nc)?(?:-sa|-nd)?|publicdomain\/(?:zero|mark))\/\d/i
@@ -83,7 +80,8 @@ async function crossref(query: string, options: IndexOptions): Promise<ScholarPa
       open.some(lic => !lic['content-version'] || lic['content-version'] === l['content-version'])).map(l => l.URL))
     return {
       source: 'crossref', title: plain(list(r.title)[0]), abstract: plain(r.abstract), doi: identifier(r.DOI),
-      venue: plain(list(r['container-title'])[0]), ...dates(date), volume: raw(r.volume), pages: raw(r.page),
+      journal: r.type === 'journal-article' ? plain(list(r['container-title'])[0]) : undefined,
+      conference: r.type === 'proceedings-article', venue: plain(list(r['container-title'])[0]), ...dates(date), volume: raw(r.volume), pages: raw(r.page),
       authors: list(r.author).map(a => [plain(a.given), plain(a.family)].filter(Boolean).join(' ') || plain(a.name)).filter(Boolean),
       openAccess: !!open.length, pdfUrls, citationCount: count(r['is-referenced-by-count'])
     }
@@ -122,7 +120,8 @@ async function datacite(query: string, options: IndexOptions): Promise<ScholarPa
     const arxiv = raw(list(a.identifiers).find(i => /^arxiv$/i.test(i.identifierType))?.identifier)
     return {
       source: 'datacite', title: plain(list(a.titles).find(t => !t.titleType)?.title ?? a.titles?.[0]?.title),
-      doi: identifier(a.doi || id), ...dates(issued), venue: plain(a.container?.title) || plain(a.publisher?.name ?? a.publisher),
+      journal: a.types.resourceTypeGeneral === 'JournalArticle' ? plain(a.container?.title) : undefined,
+      conference: a.types.resourceTypeGeneral === 'ConferencePaper', doi: identifier(a.doi || id), ...dates(issued), venue: plain(a.container?.title) || plain(a.publisher?.name ?? a.publisher),
       authors: list(a.creators).map(c => [plain(c.givenName), plain(c.familyName)].filter(Boolean).join(' ') || plain(c.name)).filter(Boolean),
       abstract: plain(list(a.descriptions).find(d => d.descriptionType === 'Abstract')?.description),
       citationCount: count(a.citationCount), openAccess, pdfUrls: urls.filter(directPdf), landingUrls: urls.filter(u => !directPdf(u)),
@@ -142,7 +141,11 @@ async function openaire(query: string, options: IndexOptions): Promise<ScholarPa
   return select(rows.map((r): ScholarPaper => {
     const titles = list(r.title)
     const journal = list(r.journal)[0]
-    const instances = list(r.children?.instance)
+    const copies = list(r.children?.instance)
+    const doiOf = (node: any) => [...list(node.pid), ...list(node.alternateidentifier)]
+      .filter(p => raw(p['@classid']).toLowerCase() === 'doi').map(identifier).find(Boolean)
+    const doi = doiOf(r) || copies.map(doiOf).find(Boolean)
+    const instances = copies.filter(i => !doiOf(i) || doiOf(i)?.toLowerCase() === doi?.toLowerCase())
     const ids = [...list(r.pid), ...instances.flatMap(i => [...list(i.pid), ...list(i.alternateidentifier)])]
     const find = (kind: string) => value(ids.find(p => raw(p['@classid']).toLowerCase() === kind))
     // Open and closed instances of the same record often coexist. Only follow explicitly open copies.
@@ -151,9 +154,9 @@ async function openaire(query: string, options: IndexOptions): Promise<ScholarPa
     const published = value(r.dateofacceptance) || value(instances.find(i => i.dateofacceptance)?.dateofacceptance)
     return {
       source: 'openaire', title: plain(titles.find(t => t['@classid'] === 'main title') ?? titles[0]),
-      ...dates(published), doi: identifier(find('doi')), pmcid: pmcId(find('pmc') || find('pmcid')),
+      ...dates(published), doi, pmcid: pmcId(find('pmc') || find('pmcid')),
       authors: list(r.creator).map(c => [raw(c['@name']), raw(c['@surname'])].filter(Boolean).join(' ') || plain(c)).filter(Boolean),
-      venue: plain(journal) || plain(r.publisher), volume: raw(journal?.['@vol']),
+      journal: plain(journal) || undefined, venue: plain(journal) || plain(r.publisher), volume: raw(journal?.['@vol']),
       pages: [raw(journal?.['@sp']), raw(journal?.['@ep'])].filter(Boolean).join('-'),
       abstract: list(r.description).map(plain).sort((a,b) => b.length - a.length)[0] || '',
       openAccess: !!open.length || r.bestaccessright?.['@classid'] === 'OPEN',

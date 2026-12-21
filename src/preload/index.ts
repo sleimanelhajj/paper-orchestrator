@@ -1,11 +1,10 @@
 import { contextBridge, ipcRenderer } from 'electron'
 import { IPC, type PaperApi, type RunEvent } from '../shared/ipc'
 import { studio, peer } from './studio'
-import { monitor } from './monitor'
 import { references } from './references'
 
 const api: PaperApi = {
-  studio, peer, monitor, references,
+  studio, peer, references,
   workspace: () => ipcRenderer.invoke(IPC.workspace),
   updateResearch: action => ipcRenderer.invoke(IPC.updateResearch, action),
   research: query => ipcRenderer.invoke(IPC.research, query),
@@ -22,6 +21,7 @@ const api: PaperApi = {
   signIn: (id) => ipcRenderer.invoke(IPC.signIn, id),
   listTemplates: () => ipcRenderer.invoke(IPC.listTemplates),
   pickFolder: (title) => ipcRenderer.invoke(IPC.pickFolder, title),
+  pickPdfFolders: () => ipcRenderer.invoke(IPC.pickPdfFolders),
   pickPdfs: () => ipcRenderer.invoke(IPC.pickPdfs),
   listLibrary: () => ipcRenderer.invoke(IPC.listLibrary),
   lastReviewPrompt: projectId => ipcRenderer.invoke(IPC.lastReviewPrompt, projectId),

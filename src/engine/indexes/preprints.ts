@@ -1,6 +1,6 @@
 import { DomUtils, parseDocument } from 'htmlparser2'
 import { pdfUrl } from '../pdf'
-import { isPaperAllowed, type ScholarPaper } from '../scholar'
+import { appendPaper, isPaperAllowed, type ScholarPaper } from '../scholar'
 import type { PaperIndex, IndexOptions } from './types'
 import { getJson, getText } from './request'
 
@@ -24,16 +24,12 @@ function collect(rows: unknown, options: IndexOptions, parse: (row: any) => Scho
   options.signal.throwIfAborted()
   if (!Array.isArray(rows)) throw new Error('Unexpected search response')
   const papers: ScholarPaper[] = []
-  const seen = new Set<string>()
   for (const row of rows) {
     if (papers.length >= options.limit) break
     const paper = row && parse(row)
     if (!paper?.title || !paper.year || (options.fromYear && paper.year < options.fromYear) ||
       !isPaperAllowed(paper, options.cutoff) || (options.openAccessOnly && !paper.openAccess)) continue
-    const key = (paper.doi ?? paper.arxivId ?? paper.title).toLowerCase()
-    if (seen.has(key)) continue
-    seen.add(key)
-    papers.push(paper)
+    appendPaper(papers, paper)
   }
   return papers
 }

@@ -79,14 +79,18 @@ describe('research workspace', () => {
       { id: 9, paper: { ...paper, title: 'Other study', doi: '10.1234/other' }, evidence: { label: 'Abstract only' } }
     ])
     await save('excluded.json', [{ paper: { ...paper, title: 'Excluded record', doi: '10.1234/extra' }, evidence: { reason: 'No open link' } }])
-    await save('claims.json', [{ paragraphs: [{ text: 'A comparison.', sources: [9, 5, 9, 404] }] }])
+    await save('claims.json', [{ paragraphs: [{ text: 'A comparison.', sources: [9, 5, 9, 404], support: [
+      { source: 9, location: 'Abstract', quote: 'Cited passage from the second paper.' },
+      { source: 404, location: 'Page 1', quote: 'A missing document.' }
+    ] }] }])
     expect((await store.sync([{ ...run, status: 'running' }])).articles).toEqual([])
     const { articles, claims } = await store.sync([run, run])
     expect(articles).toHaveLength(3)
     const [book, second, excluded] = articles
     expect(book.runs).toEqual([{ id: run.runId, title: run.title, notes: 'Comparison notes', projectId: DEFAULT_PROJECT }])
     expect(excluded.reason).toBe('No open link')
-    expect(claims).toEqual([{ runId: run.runId, text: 'A comparison.', ids: [second.id, book.id] }])
+    expect(claims).toEqual([{ runId: run.runId, text: 'A comparison.', ids: [second.id, book.id],
+      passages: [{ articleId: second.id, location: 'Abstract', text: 'Cited passage from the second paper.' }] }])
     expect(basename(book.file!)).toBe('The catalogue study.txt')
     expect(relative(library, book.file!).startsWith('..')).toBe(false)
     await fs.rename(run.runDir, join(sandbox, 'moved'))

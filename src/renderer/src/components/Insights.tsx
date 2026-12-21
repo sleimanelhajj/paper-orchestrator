@@ -4,6 +4,7 @@ import { inProgress, newTab, type AnalysisTab } from '../analysis-sessions'
 import { ArrowUpRight, BookOpen, CheckCheck, Copy, FileSearch, History, Lightbulb, LoaderCircle, MessageSquareText, Search, Send, Square, Table2, TextQuote } from 'lucide-react'
 import type { Article, Claim, Insight, Passage, ResearchMode, ResearchResult } from '../../../shared/research'
 import type { RunSummary } from '../../../shared/ipc'
+import { openReader } from '../reader-link'
 import { useResearch } from '../research'
 import { useStore } from '../store'
 import { Page } from './ui'
@@ -25,7 +26,7 @@ const tools = {
   },
   gaps: {
     title: 'Gap finder', icon: Lightbulb, action: 'Find gaps',
-    lead: 'Explore questions left open by the selected papers and inspect the evidence behind each suggestion.',
+    lead: 'Compare study limitations and conflicting findings. Each question includes a proposed test and source quotes.',
     label: 'Research focus (optional)', hint: 'Which questions are unresolved, and what evidence would help answer them?',
     suggestions: ['Find conflicting results.', 'Identify untested assumptions.', 'Which settings are underrepresented?']
   },
@@ -43,14 +44,42 @@ const paperCount = (n: number): string => n + (n === 1 ? ' paper' : ' papers')
 function Quote({ source, paper }: { source: Passage; paper?: Article }): JSX.Element {
   const [error, setError] = useState(false)
   const file = documentPath(paper?.file)
+  const page = /^Page (\d+)$/i.exec(source.location)?.[1]
   return <div className="ri-quote">
     <div><strong>{source.location}</strong> <span>{paper?.title ?? 'Source unavailable'}</span></div>
     <blockquote>{source.text}</blockquote>
+    {paper && file?.toLowerCase().endsWith('.pdf') && page &&
+      <button className="link" onClick={() => openReader(paper.id, Number(page))}>Open page {page} in reader <BookOpen size={13} /></button>}
     {file && <button className="link" onClick={() => void window.api.openPath(file).catch(() => setError(true))}>
       {file.toLowerCase().endsWith('.pdf') ? 'Open PDF' : 'Open article text'} <ArrowUpRight size={13} />
     </button>}
     {error && <p role="alert">Could not open this copy. Check the file in Library.</p>}
   </div>
+}
+
+function GapCoverage({ result }: { result: ResearchResult }): JSX.Element {
+  const counts = result.gapCoverage
+  const cited = new Set(result.items.flatMap(i => i.sources.map(s => s.articleId))).size
+  return <div className="ri-gap-coverage">
+    <strong>Quoted {cited} of {paperCount(result.scope.length)} selected</strong>
+    {counts && <span>{counts.readable} readable · {counts.abstractOnly} abstract only · {result.scope.length - counts.readable} unavailable</span>}
+    <p>These questions reflect only the selected excerpts. Check the wider literature before claiming novelty.
+      {!!counts?.abstractOnly && ' Abstracts can omit methods and limitations. Check the full texts.'}</p>
+  </div>
+}
+
+function GapPlan({ item }: { item: Insight }): JSX.Element {
+  const distinct = new Set(item.sources.map(s => s.articleId)).size
+  return <>
+    <p className="ri-source-name">{item.kind && <strong>{item.kind} · </strong>}{paperCount(distinct)} quoted
+      {item.sources.some(s => s.location === 'Abstract') && ' · Includes abstract evidence'}</p>
+    {item.question ? <dl className="ri-gap-plan">
+      <dt>Existing evidence</dt><dd>{item.covered}</dd>
+      <dt>Uncertainty</dt><dd>{item.answer}</dd>
+      <dt>Research question</dt><dd>{item.question}</dd>
+      <dt>Proposed test</dt><dd>{item.test}</dd>
+    </dl> : <p>{item.answer}</p>}
+  </>
 }
 
 function Results({ result, articles }: { result: ResearchResult; articles: Article[] }): JSX.Element {
@@ -78,6 +107,7 @@ function Results({ result, articles }: { result: ResearchResult; articles: Artic
     <header><div><span>{date(result.createdAt)} · {paperCount(result.scope.length)}</span><h3>{result.prompt}</h3></div>
       {matrix && <button className="btn sm" onClick={() => void copyTable()}><Copy size={14} />{copied || 'Copy table'}</button>}
     </header>
+    {result.mode === 'gaps' && <GapCoverage result={result} />}
     {matrix ? <div className="ri-table-scroll" tabIndex={0} aria-label="Evidence comparison">
       <table><thead><tr>{['Paper', 'Method', 'Dataset or sample', 'Finding', 'Limitation'].map(h => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{result.items.map((i, index) => <tr key={index}>
@@ -87,7 +117,7 @@ function Results({ result, articles }: { result: ResearchResult; articles: Artic
     </div> : result.items.map((i, index) => <article key={index}>
       <h4>{i.title}</h4>
       {verified && <p className="ri-source-name">{byId.get(i.sources[0]?.articleId)?.title}</p>}
-      <p>{i.answer}</p>
+      {result.mode === 'gaps' ? <GapPlan item={i} /> : <p>{i.answer}</p>}
       {quotes(i)}
     </article>)}
     {!!missing.length && <details className="ri-missing"><summary>{paperCount(missing.length)} without a verified quotation</summary>
@@ -96,11 +126,12 @@ function Results({ result, articles }: { result: ResearchResult; articles: Artic
   </section>
 }
 
-function LocalEvidence({ articles, claim }: { articles: Article[]; claim: string }): JSX.Element {
+function LocalEvidence({ articles, claim, passages }: { articles: Article[]; claim: string; passages?: Passage[] }): JSX.Element {
   const [id, setId] = useState('')
   const [pages, setPages] = useState<Passage[]>()
   const [error, setError] = useState('')
   const paper = articles.find(a => a.id === id) ?? articles[0]
+  const saved = passages?.filter(s => s.articleId === paper?.id) ?? []
   useEffect(() => {
     let alive = true
     setPages(undefined)
@@ -114,10 +145,12 @@ function LocalEvidence({ articles, claim }: { articles: Article[]; claim: string
   }, [paper?.id, claim])
   return <section className="card ri-local">
     <h3><BookOpen size={17} />Source passages</h3>
-    <p className="hint">Ranked by shared terms on this computer. Check context and meaning in the original source.</p>
     <select aria-label="Inspect cited paper" className="input" value={paper?.id} onChange={e => setId(e.target.value)}>
       {articles.map(a => <option key={a.id} value={a.id}>{a.title}</option>)}
     </select>
+    {!!saved.length && <><h4>Quoted in this review</h4>
+      {saved.map((s, i) => <Quote key={i} source={s} paper={paper} />)}</>}
+    <p className="hint">Related passages ranked by shared terms. Check the context and meaning in the original source.</p>
     {error ? <p className="alert" role="alert">{error}</p> : !pages ? <p role="status">Finding passages…</p> :
       pages.length ? pages.map((s, i) => <Quote key={i} source={s} paper={paper} />) : <p>No readable passages found. Attach the original PDF in Library.</p>}
   </section>
@@ -128,6 +161,7 @@ export default function Insights({ mode }: { mode: ResearchMode }): JSX.Element 
   const { state, dispatch } = useStore()
   const tool = tools[mode]
   const verify = mode === 'verify'
+  const compareReviews = mode === 'matrix' || mode === 'gaps'
   const readable = articles.filter(a => a.file || a.abstract?.trim())
   const id = { projectId: project.id, mode }
   const job = useSyncExternalStore(analyses.subscribe, analyses.status)
@@ -149,7 +183,8 @@ export default function Insights({ mode }: { mode: ResearchMode }): JSX.Element 
   const matches = (s: string): boolean => s.toLowerCase().includes(filter.trim().toLowerCase())
   const visible = articles.filter(a => matches([a.title, a.year, ...a.authors].join(' ')))
     .sort((a,b) => Number(selection.includes(b.id)) - Number(selection.includes(a.id)))
-  const reviewed = runs.filter(r => workspace.claims.some(c => c.runId === r.runId))
+  const reviewIds = new Set(workspace.claims.map(c => c.runId))
+  const reviewed = runs.filter(r => reviewIds.has(r.runId))
   const run = reviewed.find(r => r.runId === runId) ?? reviewed[0]
   const claims = workspace.claims.filter(c => c.runId === run?.runId && matches(c.text))
   const showClaims = verify && !sourceTab && !!run
@@ -171,13 +206,13 @@ export default function Insights({ mode }: { mode: ResearchMode }): JSX.Element 
   }, [result?.id, busy, error])
 
   useEffect(() => {
-    if (!verify) return
+    if (!verify && !compareReviews) return
     let alive = true
     void window.api.listRuns().then(all => {
       if (alive) setRuns(all.filter(r => r.kind === 'review' && (r.projectId ?? 'general') === project.id))
     }).catch(e => { if (alive) edit({ error: errorMessage(e) }) })
     return () => { alive = false }
-  }, [project.id, verify])
+  }, [project.id, verify, compareReviews, workspace.claims.length])
 
   const choose = (c: Claim): void => {
     const cited = c.ids.filter(key => articles.some(a => a.id === key))
@@ -210,6 +245,16 @@ export default function Insights({ mode }: { mode: ResearchMode }): JSX.Element 
             <button disabled={busy} aria-pressed={showClaims} onClick={() => { edit({ sourceTab: false, filter: '' }) }}>Review claims</button>
             <button disabled={busy} aria-pressed={!showClaims} onClick={() => { edit({ sourceTab: true, filter: '' }) }}>Papers ({ids.length})</button>
           </div> : <div className="ri-heading"><h3>Project papers</h3><span>{ids.length} selected</span></div>}
+          {compareReviews && !!reviewed.length && <select className="input" aria-label="Select papers from review"
+            disabled={busy} value="" onChange={e => {
+              const chosen = readable.filter(a => a.runs.some(r => r.id === e.target.value && r.projectId === project.id))
+                .slice(0, 40).map(a => a.id)
+              edit({ ids: chosen, selection: chosen, filter: '', result: undefined,
+                error: chosen.length ? '' : 'No readable papers from that review are available in this project.' })
+            }}>
+            <option value="" disabled>Select papers from review…</option>
+            {reviewed.map(r => <option key={r.runId} value={r.runId}>{date(r.startedAt)} · {r.title}</option>)}
+          </select>}
           {showClaims && <select aria-label="Choose literature review" className="input" disabled={busy} value={run.runId} onChange={e => { edit({ runId: e.target.value, prompt: '', filter: '', ids: [], result: undefined, error: '' }) }}>
             {reviewed.map(r => <option key={r.runId} value={r.runId}>{date(r.startedAt)} · {r.title}</option>)}
           </select>}
@@ -257,7 +302,9 @@ export default function Insights({ mode }: { mode: ResearchMode }): JSX.Element 
         {result && (!busy || mode === 'chat') && <Results key={result.id} result={result} articles={articles} />}
         {!!sameChat.length && <details className="ri-earlier"><summary>Earlier questions for this selection ({sameChat.length})</summary>
           {sameChat.map(r => <Results key={r.id} result={r} articles={articles} />)}</details>}
-        {verify && !!selected.length && !!prompt.trim() && <LocalEvidence articles={selected} claim={prompt} />}
+        {verify && !!selected.length && !!prompt.trim() && <LocalEvidence articles={selected} claim={prompt}
+          passages={workspace.claims.find(c => c.runId === run?.runId && c.text === prompt && c.ids.length === selected.length &&
+            selected.every(a => c.ids.includes(a.id)))?.passages} />}
       </div>
     </div>}
   </Page>

@@ -21,6 +21,7 @@ export interface ScholarPaper {
   year: number | null
   abstract: string
   citationCount: number
+  conference?: boolean
   journal?: string
   volume?: string
   pages?: string
@@ -28,7 +29,7 @@ export interface ScholarPaper {
   publicationDate?: string
   doi?: string
   arxivId?: string
-  /** BibTeX entry supplied by Semantic Scholar (citationStyles.bibtex), if any. */
+  /** Legacy Semantic Scholar cache field. Never emitted as trusted markup. */
   bibtex?: string
 }
 
@@ -179,7 +180,7 @@ export function isPaperAllowed(paper: { publicationDate?: string; year?: number 
 
 const S2_BASE = 'https://api.semanticscholar.org/graph/v1'
 const S2_FIELDS =
-  'title,authors,venue,year,abstract,citationCount,journal,publicationDate,externalIds,citationStyles,isOpenAccess,openAccessPdf'
+  'title,authors,venue,year,abstract,citationCount,journal,publicationDate,externalIds,isOpenAccess,openAccessPdf'
 
 export function pmcId(value: unknown): string | undefined {
   if (typeof value !== 'string' && typeof value !== 'number') return undefined
@@ -196,7 +197,6 @@ function pdfLinks(urls: unknown[]): string[] {
 function fromS2(r: any): ScholarPaper | null {
   if (!r || typeof r.title !== 'string' || !r.title.trim()) return null
   const j = r.journal || {}
-  const bib = r.citationStyles?.bibtex
   const arxiv = r.externalIds?.ArXiv
   const arxivUrl = typeof arxiv === 'string' && /^(?:[\w.-]+\/)?\d{4}(?:\.\d{4,5}|\d{3})(?:v\d+)?$/.test(arxiv)
     ? 'https://arxiv.org/pdf/' + arxiv : undefined
@@ -208,7 +208,7 @@ function fromS2(r: any): ScholarPaper | null {
     pdfUrls,
     title: r.title.trim(),
     authors: Array.isArray(r.authors) ? r.authors.map((a: any) => String(a?.name ?? '')).filter(Boolean) : [],
-    venue: r.venue || '',
+    venue: j.name || r.venue || '',
     year: typeof r.year === 'number' ? r.year : null,
     abstract: typeof r.abstract === 'string' ? r.abstract : '',
     citationCount: typeof r.citationCount === 'number' ? r.citationCount : 0,
@@ -216,9 +216,9 @@ function fromS2(r: any): ScholarPaper | null {
     volume: j.volume || undefined,
     pages: j.pages || undefined,
     publicationDate: r.publicationDate || undefined,
-    doi: r.externalIds?.DOI || undefined,
-    arxivId: r.externalIds?.ArXiv || undefined,
-    bibtex: typeof bib === 'string' && bib.trim().startsWith('@') ? bib.trim() : undefined
+    doi: canonicalDoi(r.externalIds?.DOI),
+    pmid: String(r.externalIds?.PubMed ?? '').match(/^\d+$/)?.[0],
+    arxivId: arxivUrl ? arxiv : undefined
   }
 }
 
@@ -249,7 +249,7 @@ function invertedIndexToText(idx: Record<string, number[]> | null | undefined): 
 function fromOpenAlex(r: any): ScholarPaper | null {
   const title = r?.title ?? r?.display_name
   if (typeof title !== 'string' || !title.trim()) return null
-  const doi = typeof r.doi === 'string' ? r.doi.replace(/^https?:\/\/doi\.org\//i, '') : undefined
+  const doi = canonicalDoi(r.doi)
   const bib = r.biblio || {}
   const pages = bib.first_page ? (bib.last_page && bib.last_page !== bib.first_page ? `${bib.first_page}--${bib.last_page}` : bib.first_page) : undefined
   const src = r.primary_location?.source
@@ -291,8 +291,47 @@ export interface Discovery {
   errors: string[]
 }
 
+export function canonicalDoi(input: unknown): string | undefined {
+  if (typeof input !== 'string') return undefined
+  let doi = input.trim().replace(/^doi:\s*/i, '')
+  if (/^https?:\/\/(?:dx\.)?doi\.org\//i.test(doi)) {
+    try {
+      doi = decodeURIComponent(new URL(doi).pathname.slice(1))
+    } catch { return undefined }
+  }
+  return /^10\.\d{4,9}\/[^\s{}"\\]+$/i.test(doi) ? doi : undefined
+}
+
+function surname(name: string): string {
+  const first = name.trim().split(',')[0]
+  return name.includes(',') ? first : first.split(/\s+/).at(-1) ?? ''
+}
+
+/** Reject conflicting identifiers before falling back to title, date and author. */
+export function sameWork(a: ScholarPaper, b: ScholarPaper): boolean {
+  if (a === b) return true
+  let shared = false
+  for (const key of ['doi', 'pmid', 'pmcid', 'arxivId', 'ericId', 'openAlexId'] as const) {
+    const left = key === 'doi' ? canonicalDoi(a.doi) ?? a.doi : a[key]
+    const right = key === 'doi' ? canonicalDoi(b.doi) ?? b.doi : b[key]
+    if (!left || !right) continue
+    if (String(left).trim().toLowerCase() !== String(right).trim().toLowerCase()) return false
+    shared = true
+  }
+  if (shared) return true
+  const yearA = a.year || Number(a.publicationDate?.slice(0, 4))
+  const yearB = b.year || Number(b.publicationDate?.slice(0, 4))
+  if (yearA && yearB && yearA !== yearB) return false
+  const title = normalizeTitle(a.title)
+  if (!title || title !== normalizeTitle(b.title)) return false
+  const authorA = normalizeTitle(surname(a.authors[0] ?? ''))
+  const authorB = normalizeTitle(surname(b.authors[0] ?? ''))
+  if (authorA && authorB) return authorA === authorB
+  return !!yearA && yearA === yearB && (title.length > 10 || (!!a.venue && a.venue === b.venue))
+}
+
 function usableDoi(input?: string): string | undefined {
-  const doi = input?.toLowerCase().trim()
+  const doi = canonicalDoi(input)?.toLowerCase()
   return doi && /^10\.\d{4,9}\/[-._;()/:a-z0-9+]{1,160}$/.test(doi) ? doi : undefined
 }
 
@@ -362,13 +401,39 @@ export async function findAccess(papers: ScholarPaper[], signal: AbortSignal, fo
 }
 
 export function withAccess(paper: ScholarPaper, details?: ScholarPaper): ScholarPaper {
-  if (!details) return paper
+  if (!details || !sameWork(paper, details)) return paper
   return { ...paper, openAccess: paper.openAccess || details.openAccess,
     foundIn: [...new Set([...(paper.foundIn ?? [paper.source]), ...(details.foundIn ?? [])])],
+    openAlexId: paper.openAlexId || details.openAlexId,
     arxivId: paper.arxivId || details.arxivId, pmid: paper.pmid || details.pmid, ericId: paper.ericId || details.ericId,
     pmcid: paper.pmcid || details.pmcid,
     pdfUrls: pdfLinks([...(paper.pdfUrls ?? []), ...(details.pdfUrls ?? [])]),
     landingUrls: pdfLinks([...(paper.landingUrls ?? []), ...(details.landingUrls ?? [])]) }
+}
+
+// Prefer exact DOI matches over weaker title matches, including cached resolver URLs.
+export function appendPaper(records: ScholarPaper[], paper: ScholarPaper, limit = Infinity): void {
+  if (!normalizeTitle(paper.title)) return
+  const doi = canonicalDoi(paper.doi)
+  const matches = records.filter(r => sameWork(r, paper))
+  // A title-only result can describe several editions. Keep it separate if ambiguous.
+  const existing = matches.length === 1 ? matches[0] :
+    matches.find(r => r.doi?.toLowerCase() === doi?.toLowerCase())
+  if (!existing) {
+    if (records.length < limit) records.push({ ...paper, doi, year: paper.year || Number(paper.publicationDate?.slice(0, 4)) || null })
+    return
+  }
+  if (normalizeTitle(existing.title) !== normalizeTitle(paper.title)) return
+  Object.assign(existing, withAccess(existing, paper))
+  existing.doi ||= doi
+  if (existing.abstract.length < paper.abstract.length) existing.abstract = paper.abstract
+  if (!existing.authors.length) existing.authors = paper.authors
+  existing.year ||= paper.year
+  existing.venue ||= paper.venue
+  existing.journal ||= paper.journal
+  existing.conference ||= paper.conference
+  existing.volume ||= paper.volume
+  existing.pages ||= paper.pages
 }
 
 export async function recentOpenAlex(query: string, since: string, until: string, signal: AbortSignal, openOnly?: boolean): Promise<ScholarPaper[]> {
@@ -430,7 +495,7 @@ export function normalizeTitle(title: string): string {
 
 /** Port of _generate_key: AuthorYearTitleWords, ASCII letters/digits only (LaTeX/BibTeX safe). */
 export function generateCitationKey(authors: string[], year: number | null | undefined, title: string): string {
-  const first = authors[0] ? authors[0].trim().split(/\s+/).pop() ?? '' : 'Unknown'
+  const first = surname(authors[0] ?? '')
   const cleanAuthor = asciiFold(first).replace(/[^a-zA-Z]/g, '')
   const author = cleanAuthor ? cleanAuthor[0].toUpperCase() + cleanAuthor.slice(1).toLowerCase() : 'Unknown'
   const words = asciiFold(title)
@@ -439,7 +504,7 @@ export function generateCitationKey(authors: string[], year: number | null | und
     .split(/\s+/)
     .filter((w) => w && !STOPWORDS.has(w))
   const titlePart = words.slice(0, 2).map((w) => w[0].toUpperCase() + w.slice(1)).join('') || 'Paper'
-  return `${author}${year ?? 2024}${titlePart}`
+  return `${author}${year && Number.isInteger(year) ? year : 'nd'}${titlePart}`
 }
 
 /** Makes keys unique by appending a, b, c... (upstream behaviour). Returns the final key per input, in order. */
@@ -468,8 +533,8 @@ function suffixFor(n: number): string {
   return s
 }
 
-function escapeBib(s: string): string {
-  return s
+export function escapeBib(s: string): string {
+  return String(s)
     .replace(/\\/g, ' ')
     .replace(/([&%$#_])/g, '\\$1')
     .replace(/[{}]/g, '')
@@ -477,28 +542,24 @@ function escapeBib(s: string): string {
     .trim()
 }
 
-/**
- * BibTeX entry for a paper under the given (already unique) key. Uses Semantic Scholar's own
- * entry when present (re-keyed), otherwise constructs one as upstream did.
- */
+// Build from the same fields as the review. Cached provider BibTeX may describe
+// a different version or contain additional entries and arbitrary TeX.
 export function buildBibtex(p: ScholarPaper, key: string): string {
-  if (p.bibtex) {
-    const m = p.bibtex.match(/^@\w+\s*\{[^,]*,/)
-    if (m && p.bibtex.trim().endsWith('}')) return p.bibtex.replace(/^(@\w+\s*\{)[^,]*,/, `$1${key},`)
-  }
-  if (p.source === 'local') {
-    const local = ['  title={{' + escapeBib(p.title) + '}}', '  note={User-provided PDF. Check bibliographic details}']
-    if (p.authors.length) local.push('  author={' + p.authors.map(escapeBib).join(' and ') + '}')
-    return '@misc{' + key + ',\n' + local.join(',\n') + '\n}'
-  }
-  const authors = p.authors.length ? p.authors.map(escapeBib).join(' and ') : 'Unknown'
-  const type = p.journal ? 'article' : 'inproceedings'
-  const fields = [`  title={{${escapeBib(p.title)}}}`, `  author={${authors}}`]
-  if (p.journal) fields.push(`  journal={${escapeBib(p.journal)}}`)
-  else fields.push(`  booktitle={${escapeBib(p.venue || (p.arxivId ? 'arXiv preprint' : 'Preprint'))}}`)
-  if (p.year) fields.push(`  year={${p.year}}`)
-  if (p.volume) fields.push(`  volume={${escapeBib(p.volume)}}`)
-  if (p.pages) fields.push(`  pages={${escapeBib(p.pages)}}`)
-  if (p.doi) fields.push(`  doi={${p.doi.replace(/[{}\s]/g, '')}}`)
-  return `@${type}{${key},\n${fields.join(',\n')}\n}`
+  const local = p.source === 'local'
+  const venue = p.venue === 'User-provided PDF' ? '' : p.venue
+  const conference = !local && venue && (/\b(conference|symposium|proceedings|workshop|ICML|ICLR|NeurIPS|CVPR|ACL)\b/i.test(venue) || p.conference)
+  const type = p.journal ? 'article' : conference ? 'inproceedings' : 'misc'
+  const fields = ['  title={{' + escapeBib(p.title) + '}}']
+  if (p.authors.length) fields.push('  author={' + p.authors.map(escapeBib).join(' and ') + '}')
+  if (p.journal) fields.push('  journal={' + escapeBib(p.journal) + '}')
+  else if (venue) fields.push('  ' + (conference ? 'booktitle' : 'howpublished') + '={' + escapeBib(venue) + '}')
+  const year = p.year || Number(p.publicationDate?.slice(0, 4))
+  if (Number.isInteger(year) && year > 0) fields.push('  year={' + year + '}')
+  if (p.volume) fields.push('  volume={' + escapeBib(p.volume) + '}')
+  if (p.pages) fields.push('  pages={' + escapeBib(p.pages) + '}')
+  const doi = canonicalDoi(p.doi)
+  if (doi) fields.push('  doi={' + escapeBib(doi) + '}')
+  if (p.arxivId) fields.push('  archivePrefix={arXiv}', '  eprint={' + escapeBib(p.arxivId) + '}')
+  if (local && !doi) fields.push('  note={User-provided PDF. Check bibliographic details}')
+  return '@' + type + '{' + key + ',\n' + fields.join(',\n') + '\n}'
 }
