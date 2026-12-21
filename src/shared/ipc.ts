@@ -48,7 +48,7 @@ export const DEFAULT_MODELS: Record<ProviderId, RoleModels> = {
 export type CheckState = 'ok' | 'missing' | 'not-signed-in' | 'error' | 'checking'
 
 export interface ToolCheck {
-  id: 'claude' | 'codex' | 'latex' | 'python'
+  id: 'claude' | 'codex' | 'latex' | 'python' | 'pdflatex'
   label: string
   state: CheckState
   /** e.g. version string, path, or error text */

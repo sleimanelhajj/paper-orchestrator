@@ -85,7 +85,7 @@ export interface RunPaths {
 
 export interface Toolchain {
   /** Absolute path to tectonic.exe or pdflatex/latexmk. Null if none found. */
-  latex: { kind: 'tectonic' | 'pdflatex'; path: string } | null
+  latex: { kind: 'tectonic' | 'pdflatex'; path: string; bibtex?: string } | null
   /** Python with matplotlib, needed only for the plotting agent. */
   python: string | null
 }

@@ -3,6 +3,7 @@ import type { StudioApi } from '../shared/studio'
 import type { PeerApi, PeerStatus } from '../shared/peer'
 
 export const studio: StudioApi = {
+  thesis: (project,action) => ipcRenderer.invoke('studio:thesis',project,action),
   pages: (project,id) => ipcRenderer.invoke('studio:pages',project,id),
   pdf: (project,id) => ipcRenderer.invoke('studio:pdf',project,id),
   notes: id => ipcRenderer.invoke('studio:notes',id),

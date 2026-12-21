@@ -1,9 +1,8 @@
-## Paper Orchestrator 0.9.0
+## Paper Orchestrator 0.9.1
 
-- The sidebar now has six sections. Find Runs under Home, the reader and References under Library, and paper questions and citation checking under Research assistant. Review manager and its scheduled searches have been removed. Existing projects, PDFs, notes and reviews stay on disk.
-- Literature review can write a standalone review, a related work section or a thesis chapter. Edit the result in Word or Markdown. Paper and thesis drafts also include LaTeX and receive a second evidence check.
-- Add any number of PDF folders, include Library PDFs from the current project or all projects, and optionally skip web search. The 10, 20 or 40 paper limit applies to the review. Selected text still goes to your AI provider.
-- Inspect the quotations behind each paragraph in the HTML report or Citation check. The app checks source IDs, matching text and selected numerical values, separates conflicting publication records, and exports cited works to BibTeX. Check the interpretation and missing metadata before submitting.
-- Gap finder now explains what the selected papers cover, what remains uncertain and how to test a proposed question. A conflicting finding requires quotes from two papers.
+- Open **Setup** to install missing tools. Choose Codex for ChatGPT or Claude Code for Claude, then sign in with your own account. Setup checks the installation and shows how to retry if it fails.
+- Install Tectonic with built-in BibTeX, or MiKTeX for templates that require pdfLaTeX and standalone BibTeX. New paper checks the compiler before calling AI. Optional charts use Python and matplotlib.
+- Open **Write paper → Thesis** to get the official [LAU Libraries Word template](https://libraries.lau.edu.lb/research-support/research-basics/thesis-support.php), link your local copy and track ten submission checks per project.
+- Create a six-chapter outline in Manuscript or add missing chapters without replacing existing text. Start a thesis literature review from the same tab. Transfer reviewed text into Word yourself to preserve LAU’s forms and layout.
 
-Let active reviews finish before restarting to apply this update. The Windows x64 installer is unsigned.
+Let active runs finish before restarting to apply this update. The Windows x64 installer is unsigned.

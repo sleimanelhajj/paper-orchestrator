@@ -9,7 +9,7 @@ import { contextPath, draftMaterials } from '../engine/context'
 import { checkSources } from '../engine/evidence'
 import { randomUUID } from 'crypto'
 import { IPC, type RunEvent, type RunSummary, type StartRunRequest } from '../shared/ipc'
-import type { Logger, RunContext } from '../engine/types'
+import type { Logger, RunContext, Toolchain } from '../engine/types'
 import { CancelledError } from '../engine/types'
 import { RunProgress } from '../engine/run-progress'
 import { saveAtomic } from '../engine/research-cache'
@@ -138,7 +138,7 @@ async function prepareRun(req: StartRunRequest, wc: WebContents, previous?: RunS
 
   const sources = checkSources(req, req.kind === 'review')
   let templateDir: string | DraftVenue | null = null
-  let engine: 'pdflatex' | undefined
+  let toolchain: Toolchain | undefined
   if (req.kind === 'review') {
     const review = validateReview(req)
     if (review.contextDir && !previous) await contextPath(review.contextDir)
@@ -147,15 +147,19 @@ async function prepareRun(req: StartRunRequest, wc: WebContents, previous?: RunS
     if (!templateDir) throw new Error(`Template "${req.templateId}" was not found.`)
     const templateMeta = typeof templateDir === 'string'
       ? parseTemplateMeta(await fs.readFile(join(templateDir, 'template.json'), 'utf8').catch(() => null)) : null
-    engine = templateMeta?.engine === 'pdflatex' ? ('pdflatex' as const) : undefined
-    if (engine) {
-      // fail before any model call: this venue's official style refuses to build without pdfLaTeX
-      const probe = await detectToolchain({ latexPath: settings.latexPath || undefined, toolsDir: toolsDir(), engine })
-      if (!probe.latex) {
-        throw new Error(
-          `${templateMeta?.name ?? req.templateId} needs pdfLaTeX: its official style file does not build with the built-in LaTeX engine (tectonic). Install MiKTeX (miktex.org) or TeX Live, or pick another venue.`
-        )
-      }
+    const engine = templateMeta?.engine === 'pdflatex' ? 'pdflatex' : undefined
+    // Check the compiler before charging any model calls.
+    toolchain = await detectToolchain({
+      latexPath: settings.latexPath || undefined,
+      pythonPath: settings.pythonPath || undefined,
+      toolsDir: toolsDir(),
+      engine
+    })
+    if (!toolchain.latex) {
+      throw new Error(
+        engine ? (templateMeta?.name ?? req.templateId) + ' needs pdfLaTeX and BibTeX. Open Setup and install MiKTeX.'
+          : 'Full papers need LaTeX and BibTeX. Open Setup and install Tectonic.'
+      )
     }
     req.materialsDir = await contextPath(req.materialsDir)
     if (!req.generateMaterials && [req.ideaFile, req.experimentalLogFile].some(f => !f || /[\\/:]/.test(f) || f === '.' || f === '..'))
@@ -256,7 +260,7 @@ async function prepareRun(req: StartRunRequest, wc: WebContents, previous?: RunS
         summary.resumable = false
         return
       }
-      if (!templateDir) throw new Error('Choose a template.')
+      if (!templateDir || !toolchain) throw new Error('Choose a template.')
       log.stage('setup', 'running', 'Preparing files')
       const raw = join(runDir, 'raw_materials')
       if (req.generateMaterials) {
@@ -268,12 +272,6 @@ async function prepareRun(req: StartRunRequest, wc: WebContents, previous?: RunS
       } else {
         await copyMaterials(req.materialsDir, raw, m => log.warn(m))
       }
-      const toolchain = await detectToolchain({
-        latexPath: settings.latexPath || undefined,
-        pythonPath: settings.pythonPath || undefined,
-        toolsDir: toolsDir(),
-        engine
-      })
       const ctx: RunContext = {
         cache,
         llm,

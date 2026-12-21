@@ -175,9 +175,10 @@ export async function compileLatex(texPath: string, toolchain: Toolchain, opts: 
       [bin, '-interaction=nonstopmode', file],
       [bin, '-interaction=nonstopmode', file]
     ]
-    // bibtex lives next to pdflatex
+    // Respect an independently detected BibTeX, including TeX Live on PATH.
     const dir = path.dirname(bin)
-    if (dir && dir !== '.') steps[1][0] = path.join(dir, process.platform === 'win32' ? 'bibtex.exe' : 'bibtex')
+    if (toolchain.latex.bibtex) steps[1][0] = toolchain.latex.bibtex
+    else if (dir && dir !== '.') steps[1][0] = path.join(dir, process.platform === 'win32' ? 'bibtex.exe' : 'bibtex')
     for (const [cmd, ...args] of steps) {
       if (opts.signal?.aborted) break
       const r = await run(cmd, args, cwd, opts)

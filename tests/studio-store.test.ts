@@ -25,6 +25,23 @@ beforeEach(async () => {
 afterEach(async () => { await fs.rm(dir, { recursive: true, force: true }) })
 
 describe('project studio', () => {
+  it('keeps LAU progress and linked documents per project across restarts without changing the original', async () => {
+    const file = join(dir, 'My thesis.docx')
+    await fs.writeFile(file, 'unchanged')
+    await store.thesis('general', { type: 'link' }, file)
+    await Promise.all(['title', 'abstract', 'title'].map(key =>
+      store.thesis('general', { type: 'check', key: key as 'title' | 'abstract', checked: true })))
+    expect(await store.thesis(other)).toEqual({ checked: [] })
+    const again = new StudioStore(dir)
+    const state = await again.thesis('general')
+    expect(state.file).toBe(file)
+    expect(state.checked.sort()).toEqual(['abstract', 'title'])
+    await again.thesis('general', { type: 'check', key: 'title', checked: false })
+    await expect(again.thesis('general', { type: 'link' }, join(dir, 'wrong.exe'))).rejects.toThrow(/Word document/)
+    expect(await again.thesis('general', { type: 'unlink' })).toEqual({ checked: ['abstract'] })
+    expect(await fs.readFile(file, 'utf8')).toBe('unchanged')
+    await expect(again.thesis('../other')).rejects.toThrow(/valid project/)
+  })
   it('serializes concurrent edits and preserves source highlights across reload', async () => {
     const [first, second] = await Promise.all([store.saveNote(note), store.saveNote({ ...note, body: 'Second' })])
     expect(first.id).not.toBe(second.id)

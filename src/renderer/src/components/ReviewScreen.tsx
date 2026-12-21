@@ -17,6 +17,11 @@ export default function ReviewScreen(): JSX.Element {
   const [topic, setTopic] = useProjectField('review.topic', '')
   const [format, setFormat] = useProjectField<ReviewFormat | undefined>('review.format', undefined)
   const reviewFormat = format ?? suggestedFormat(topic)
+  useEffect(() => {
+    if (state.thesisRequest?.target !== 'review') return
+    if (state.thesisRequest.projectId === project.id) setFormat('thesis')
+    dispatch({ t: 'fromThesis' })
+  }, [state.thesisRequest, dispatch, project.id, setFormat])
   const [previous, setPrevious] = useState('')
   const [thorough, setThorough] = useProjectField('review.thorough', true)
   const [deep, setDeep] = useProjectField('review.deep', false)

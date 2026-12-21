@@ -24,7 +24,7 @@ Run the installer, get a desktop shortcut, and updates arrive automatically.
 | Library | Saved papers, Notebook & reader, and References with Zotero-compatible imports and exports |
 | Literature review | Search & synthesis, Evidence matrix and Gap finder |
 | Research assistant | Research Copilot, Ask papers and Citation check |
-| Write paper | New paper, Manuscript and Skills |
+| Write paper | New paper, Thesis, Manuscript and Skills |
 | Review paper | Independent reviews of a draft’s originality, methods and evidence |
 
 Setup, Settings and Help Center stay at the bottom of the sidebar.
@@ -70,11 +70,11 @@ Pick a provider per run (and a default in Settings). Everything counts against *
 
 ## First-run setup
 
-The app has a Setup screen that checks each requirement and guides you:
+In **Setup**, choose **Install Codex** for ChatGPT or **Install Claude Code** for Claude. Sign in to one account to start research.
 
-1. **Claude Code** and/or **Codex**: install and sign in (the app shows the exact steps and checks your login).
-2. **LaTeX**: click the one-click install of [tectonic](https://tectonic-typesetting.github.io/), a small LaTeX engine.
-3. **Python + matplotlib** (optional): only needed for auto-generated plots.
+For full papers, install [Tectonic](https://tectonic-typesetting.github.io/) with built-in BibTeX, or choose MiKTeX for templates that require pdfLaTeX. Setup can also install Python and matplotlib for optional plots. See the [user guide](docs/USER_GUIDE.md#2-first-run-setup) for details.
+
+For a Lebanese American University master’s thesis, open **Write paper → Thesis** to get the [official Word template](https://libraries.lau.edu.lb/research-support/research-basics/thesis-support.php), track the project checklist and draft chapters in Manuscript. Copy your reviewed text to Word for final formatting.
 
 ## Preparing a materials folder for a full paper
 

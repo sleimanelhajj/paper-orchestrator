@@ -1,4 +1,5 @@
 import type { ProviderId } from './ipc'
+import type { ThesisAction, ThesisState } from './thesis'
 import type { Passage } from './research'
 
 export interface NoteSource {
@@ -44,6 +45,7 @@ export interface Chapter {
   versions: { title: string; body: string; sources: Passage[]; savedAt: number }[]
 }
 export interface StudioApi {
+  thesis(projectId: string, action?: ThesisAction): Promise<ThesisState>
   pages(projectId: string, id: string): Promise<Passage[]>
   pdf(projectId: string, id: string): Promise<Uint8Array>
   notes(projectId: string): Promise<StudioNote[]>

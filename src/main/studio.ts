@@ -1,4 +1,5 @@
 import { app, dialog, ipcMain } from 'electron'
+import type { ThesisAction } from '../shared/thesis'
 import { promises as fs } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -100,6 +101,16 @@ async function exportChapters(id: string): Promise<string | null> {
 }
 
 export function registerStudio(): void {
+  ipcMain.handle('studio:thesis', async (_, id: string, action?: ThesisAction) => {
+    await projectContext(id)
+    if (action?.type !== 'link') return store().thesis(id, action)
+    const choice = await dialog.showOpenDialog({
+      title: 'Link the LAU template or your working thesis', properties: ['openFile'],
+      filters: [{ name: 'Word document', extensions: ['docx'] }]
+    })
+    if (choice.canceled || !choice.filePaths.length) return store().thesis(id)
+    return store().thesis(id, action, choice.filePaths[0])
+  })
   app.on('before-quit', () => active.forEach(c => c.abort()))
   ipcMain.handle('studio:pages',async (_,projectId,id) => {
     const { verify } = await projectContext(projectId)

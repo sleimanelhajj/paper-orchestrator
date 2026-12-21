@@ -7,7 +7,7 @@ const ROLES: Role[] = ['planner', 'critic', 'writer', 'researcher', 'plotter', '
 import { available, chooseProvider, PROVIDERS, providerStatus } from '../../../shared/providers'
 
 export default function SettingsScreen(): JSX.Element {
-  const { state, reloadSettings } = useStore()
+  const { state, reloadSettings, recheck } = useStore()
   const [s, setS] = useState<AppSettings | null>(state.settings)
   const [version, setVersion] = useState('')
   const [saved, setSaved] = useState<'' | 'saving' | 'saved' | string>('')
@@ -48,6 +48,9 @@ export default function SettingsScreen(): JSX.Element {
     try {
       setS(await window.api.saveSettings(s))
       await reloadSettings()
+      if (s.latexPath !== state.settings?.latexPath || s.pythonPath !== state.settings?.pythonPath) {
+        void recheck().catch(() => setSaved('Could not verify your tool paths. Select Check again in Setup.'))
+      }
       setSaved('saved')
     } catch (e) {
       setSaved('Could not save: ' + (e instanceof Error ? e.message : String(e)))

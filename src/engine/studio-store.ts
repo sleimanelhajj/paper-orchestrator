@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
-import { join } from 'node:path'
+import { isAbsolute, join } from 'node:path'
+import { validKey, type ThesisAction, type ThesisState } from '../shared/thesis'
 import { saveAtomic } from './research-cache'
 import type { Passage } from '../shared/research'
 import type { Chapter, NoteSource, StudioNote, StudioTurn } from '../shared/studio'
@@ -56,6 +57,29 @@ export class StudioStore {
       throw new Error('This project file is invalid. The original file is unchanged.')
     }
     return data
+  }
+
+  thesis(id: string, action?: ThesisAction, chosenFile?: string): Promise<ThesisState> {
+    return this.run(id, async dir => {
+      const file = join(dir, 'lau-thesis.json')
+      const saved = (await this.read<ThesisState & { id: string; projectId: string }>(file, id))[0]
+      const state: ThesisState = { checked: saved?.checked?.filter(validKey) ?? [] }
+      const isDocx = (path: unknown): path is string => typeof path === 'string' && isAbsolute(path) && /\.docx$/i.test(path)
+      if (isDocx(saved?.file)) state.file = saved.file
+      if (!action) return state
+      if (action.type === 'check' && validKey(action.key) && typeof action.checked === 'boolean') {
+        state.checked = state.checked.filter(k => k !== action.key)
+        if (action.checked) state.checked.push(action.key)
+      } else if (action.type === 'link') {
+        if (!isDocx(chosenFile) || !(await fs.lstat(chosenFile)).isFile())
+          throw new Error('Choose an existing Word document (.docx).')
+        state.file = chosenFile
+      } else if (action.type === 'unlink') {
+        delete state.file
+      } else throw new Error('Unknown thesis action.')
+      await saveAtomic(file, [{ ...state, id: 'lau', projectId: id }])
+      return state
+    })
   }
 
   notes(id: string): Promise<StudioNote[]> {

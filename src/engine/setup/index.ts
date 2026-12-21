@@ -1,3 +1,4 @@
+import { installPackage, installPlots, installTectonic, isFile, packages, plottingPython, type Progress } from './installers'
 import { spawn } from 'child_process'
 import { promises as fs } from 'fs'
 import os from 'os'
@@ -117,7 +118,7 @@ export async function findCli(id: 'claude' | 'codex'): Promise<string | null> {
   const appData = process.env.APPDATA ?? path.join(home, 'AppData', 'Roaming')
   const local = process.env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local')
   const found = (await whereAll(id)).filter((p) => /\.(exe|cmd|bat)$/i.test(p)).sort((a, b) => CLI_PREF(a) - CLI_PREF(b))
-  for (const p of found) if (await exists(p)) return p
+
   const known =
     id === 'claude'
       ? [
@@ -127,15 +128,31 @@ export async function findCli(id: 'claude' | 'codex'): Promise<string | null> {
           path.join(home, '.claude', 'local', 'claude.exe')
         ]
       : [path.join(appData, 'npm', 'codex.cmd'), path.join(appData, 'npm', 'codex.exe'), path.join(home, '.local', 'bin', 'codex.exe')]
-  for (const p of known) if (await exists(p)) return p
-  // Bundled with the Claude / Codex desktop apps (not on PATH).
-  return id === 'claude' ? findDesktopClaude(local, appData) : findDesktopCodex(local)
+  const winget = path.join(local, 'Microsoft', 'WinGet')
+  const executable = id + '.exe'
+  known.push(path.join(winget, 'Links', executable))
+  // A running Electron process does not receive later PATH changes. Portable
+  // WinGet packages can also work without a generated link.
+  const folder = path.join(winget, 'Packages')
+  for (const dir of await listDirs(folder)) {
+    if (!dir.toLowerCase().startsWith(packages[id].toLowerCase() + '_')) continue
+    const root = path.join(folder, dir)
+    known.push(path.join(root, executable))
+    if (id === 'codex') known.push(path.join(root, 'codex-x86_64-pc-windows-msvc.exe'))
+  }
+  let first: string | null = null
+  for (const p of new Set([...found, ...known])) {
+    if (!await exists(p)) continue
+    first ??= p
+    if (await cliVersion(p)) return p
+  }
+  return (id === 'claude' ? await findDesktopClaude(local, appData) : await findDesktopCodex(local)) ?? first
 }
 
 async function cliVersion(cli: string): Promise<string | null> {
   const r = await run(cli, ['--version'])
   if (!r || r.code !== 0) return null
-  return r.stdout.trim().split(/\r?\n/)[0] || null
+  return (r.stdout.trim() || r.stderr.trim()).split(/\r?\n/)[0] || null
 }
 
 /** Signed-in check that spends no usage. */
@@ -154,188 +171,166 @@ async function isSignedIn(id: 'claude' | 'codex', cli: string): Promise<boolean>
   return exists(path.join(os.homedir(), '.claude', '.credentials.json'))
 }
 
-async function findTectonic(o: ToolOverrides): Promise<string | null> {
-  const cands: string[] = []
-  if (o.latexPath) cands.push(o.latexPath)
-  try {
-    const walk = async (dir: string, depth: number): Promise<void> => {
-      for (const e of await fs.readdir(dir, { withFileTypes: true })) {
-        const p = path.join(dir, e.name)
-        if (e.isFile() && e.name.toLowerCase() === 'tectonic.exe') cands.push(p)
-        else if (e.isDirectory() && depth < 3) await walk(p, depth + 1)
-      }
-    }
-    await walk(o.toolsDir, 0)
-  } catch {
-    /* no toolsDir yet */
-  }
-  cands.push(...(await whereAll('tectonic')), path.join(os.homedir(), 'bin', 'tectonic.exe'))
-  for (const p of cands) if (/tectonic/i.test(path.basename(p)) && (await exists(p))) return p
+async function firstRunnable(paths: string[]): Promise<string | null> {
+  for (const p of new Set(paths)) if (await isFile(p) && await cliVersion(p)) return p
   return null
 }
 
-async function findPdflatex(o: ToolOverrides): Promise<string | null> {
-  const cands: string[] = []
-  if (o.latexPath && /pdflatex|latexmk/i.test(path.basename(o.latexPath))) cands.push(o.latexPath)
-  cands.push(...(await whereAll('pdflatex')))
-  const local = process.env.LOCALAPPDATA ?? ''
-  cands.push(
-    path.join(local, 'Programs', 'MiKTeX', 'miktex', 'bin', 'x64', 'pdflatex.exe'),
+type Latex = NonNullable<Toolchain['latex']>
+async function texTools(o: ToolOverrides): Promise<{ latex: Latex | null; pdf: Latex | null; missingBib: boolean }> {
+  const home = os.homedir()
+  const local = process.env.LOCALAPPDATA ?? path.join(home, 'AppData', 'Local')
+  const [tectonic, pdfs, bibs] = await Promise.all(['tectonic.exe','pdflatex.exe','bibtex.exe'].map(whereAll))
+  const prefer = o.latexPath ?? ''
+  const tectonicPaths = [
+    ...(/tectonic/i.test(path.basename(prefer)) ? [prefer] : []),
+    path.join(o.toolsDir, 'tectonic', 'tectonic.exe'), path.join(o.toolsDir, 'tectonic.exe'),
+    ...tectonic, path.join(home, 'bin', 'tectonic.exe')
+  ]
+  const pdfPaths = [
+    ...(/pdflatex/i.test(path.basename(prefer)) ? [prefer] : []),
+    ...pdfs, path.join(local, 'Programs', 'MiKTeX', 'miktex', 'bin', 'x64', 'pdflatex.exe'),
     'C:\\Program Files\\MiKTeX\\miktex\\bin\\x64\\pdflatex.exe',
     'C:\\Program Files (x86)\\MiKTeX\\miktex\\bin\\pdflatex.exe'
-  )
-  for (const p of cands) if (await exists(p)) return p
-  return null
-}
-
-async function findLatex(o: ToolOverrides): Promise<Toolchain['latex']> {
-  if (o.engine === 'pdflatex') {
-    const p = await findPdflatex(o)
-    return p ? { kind: 'pdflatex', path: p } : null
-  }
-  // An explicit override that exists wins; otherwise prefer tectonic over pdflatex.
-  if (o.latexPath && (await exists(o.latexPath))) {
-    return { kind: /tectonic/i.test(path.basename(o.latexPath)) ? 'tectonic' : 'pdflatex', path: o.latexPath }
-  }
-  const t = await findTectonic(o)
-  if (t) return { kind: 'tectonic', path: t }
-  const p = await findPdflatex(o)
-  if (p) return { kind: 'pdflatex', path: p }
-  return null
-}
-
-async function findPython(o: ToolOverrides): Promise<string | null> {
-  const cands: Array<{ cmd: string; pre: string[]; label: string }> = []
-  if (o.pythonPath) cands.push({ cmd: o.pythonPath, pre: [], label: o.pythonPath })
-  cands.push({ cmd: 'python', pre: [], label: 'python' }, { cmd: 'py', pre: ['-3'], label: 'py -3' })
-  for (const c of cands) {
-    const r = await run(c.cmd, [...c.pre, '-c', 'import sys, matplotlib; print(sys.executable)'])
-    if (r && r.code === 0) {
-      const exe = r.stdout.trim().split(/\r?\n/).pop()?.trim()
-      if (exe) return exe
+  ]
+  let missingBib = false
+  const pdfPair = async (): Promise<Latex | null> => {
+    for (const p of new Set(pdfPaths)) {
+      if (!await isFile(p) || !await cliVersion(p)) continue
+      const bibtex = await firstRunnable([path.join(path.dirname(p), 'bibtex.exe'), ...bibs])
+      if (bibtex) return { kind: 'pdflatex', path: p, bibtex }
+      missingBib = true
     }
+    return null
   }
-  return null
+  const [t, pdf] = await Promise.all([firstRunnable(tectonicPaths), pdfPair()])
+  const latex: Latex | null = o.engine === 'pdflatex' || pdf?.path === prefer || !t ? pdf : { kind: 'tectonic', path: t }
+  return { latex, pdf, missingBib }
+}
+
+interface PyProbe { base: string | null; python: string | null }
+
+async function pythonTools(o: ToolOverrides): Promise<PyProbe> {
+  const local = process.env.LOCALAPPDATA ?? path.join(os.homedir(), 'AppData', 'Local')
+  const programs = path.join(local, 'Programs', 'Python')
+  const [dirs, aliases, launchers] = await Promise.all([listDirs(programs), whereAll('python.exe'), whereAll('py.exe')])
+  const privateExe = plottingPython(o.toolsDir)
+  const paths = [o.pythonPath, privateExe,
+    ...aliases.filter(p => !/\\WindowsApps\\python\.exe$/i.test(p)),
+    ...dirs.filter(d => /^Python3\d+$/i.test(d)).sort(compareVersionsDesc).map(d => path.join(programs, d, 'python.exe')),
+    ...launchers]
+  let base: string | null = null
+  // Match the isolated interpreter used to draw plots. A global pip command may
+  // target an unrelated interpreter, and user-site packages disappear with -I.
+  const probe = [
+    'import sys, json',
+    'if sys.version_info < (3, 9): sys.exit(1)',
+    'try:',
+    ' import matplotlib.pyplot',
+    ' ok = True',
+    'except Exception:',
+    ' ok = False',
+    'print(json.dumps([sys.executable, ok]))'
+  ].join('\n')
+  for (const cmd of new Set(paths)) {
+    if (!cmd) continue
+    const launcher = /^py\.exe$/i.test(path.basename(cmd))
+    if (!launcher && !await isFile(cmd)) continue
+    const r = await run(cmd, [...(launcher ? ['-3'] : []), '-I', '-X', 'utf8', '-c', probe], 30000)
+    if (r?.code !== 0) continue
+    try {
+      const [exe, plots] = JSON.parse(r.stdout.trim().split(/\r?\n/).at(-1)!)
+      if (typeof exe !== 'string' || !path.isAbsolute(exe)) continue
+      if (plots === true) return { base: exe, python: exe }
+      base ??= exe
+    } catch { /* A launcher or unrelated shim did not identify itself as Python. */ }
+  }
+  return { base, python: null }
 }
 
 export async function detectToolchain(o: ToolOverrides): Promise<Toolchain> {
-  const [latex, python] = await Promise.all([findLatex(o), findPython(o)])
+  const [{ latex }, { python }] = await Promise.all([texTools(o), pythonTools(o)])
   return { latex, python }
 }
 
 async function checkCli(id: 'claude' | 'codex'): Promise<ToolCheck> {
-  const label = id === 'claude' ? 'Claude Code (Claude account)' : 'Codex CLI (ChatGPT account)'
+  const label = id === 'claude' ? 'Claude Code' : 'ChatGPT (Codex CLI)'
   const base = { id, label, installable: true, canSignIn: true } as const
   const cli = await findCli(id)
   if (!cli) return { ...base, state: 'missing', detail: 'Not installed.' }
   const version = await cliVersion(cli)
-  if (!version) return { ...base, state: 'error', detail: `Found ${cli} but it did not run.` }
+  if (!version) return { ...base, state: 'error', detail: 'Could not run ' + cli + '.' }
   const signed = await isSignedIn(id, cli)
-  if (!signed) return { ...base, state: 'not-signed-in', detail: `${version} installed. Not signed in.` }
-  return { ...base, state: 'ok', detail: `${version} (${cli})` }
+  return signed ? { ...base, state: 'ok', detail: version + ' · ' + cli }
+    : { ...base, state: 'not-signed-in', detail: version + ' installed. Sign in to connect your account.' }
 }
 
-export async function checkTools(o: ToolOverrides): Promise<ToolCheck[]> {
-  const [claude, codex, latex, python] = await Promise.all([checkCli('claude'), checkCli('codex'), findLatex(o), findPython(o)])
+async function checkTex(o: ToolOverrides): Promise<ToolCheck[]> {
+  const { latex, pdf, missingBib } = await texTools(o)
   return [
-    claude,
-    codex,
-    latex
-      ? { id: 'latex', label: 'LaTeX compiler', state: 'ok', detail: `${latex.kind}: ${latex.path}`, installable: true, canSignIn: false }
-      : { id: 'latex', label: 'LaTeX compiler', state: 'missing', detail: 'No tectonic or pdflatex found. The app can download tectonic.', installable: true, canSignIn: false },
-    python
-      ? { id: 'python', label: 'Python + matplotlib (for figures)', state: 'ok', detail: python, installable: false, canSignIn: false }
-      : {
-          id: 'python',
-          label: 'Python + matplotlib (for figures)',
-          state: 'missing',
-          detail: 'Optional, only for generated plots. Install Python from https://www.python.org/downloads/ then run: pip install matplotlib',
-          installable: false,
-          canSignIn: false
-        }
+    { id: 'latex', label: 'LaTeX + BibTeX', state: latex ? 'ok' : 'missing', installable: true, canSignIn: false,
+      detail: latex ? latex.kind === 'tectonic' ? 'BibTeX is built into Tectonic · ' + latex.path : 'pdfLaTeX · ' + latex.bibtex
+        : 'Install Tectonic to compile PDFs and process BibTeX references.' },
+    { id: 'pdflatex', label: 'pdfLaTeX', state: pdf ? 'ok' : 'missing', installable: true, canSignIn: false,
+      detail: pdf ? pdf.path + ' · ' + pdf.bibtex : missingBib ? 'pdfLaTeX was found without a working BibTeX. Install MiKTeX for both.'
+        : 'Only required by certain templates, including AAAI. MiKTeX includes standalone BibTeX.' }
   ]
 }
 
-/** Spawns a command and forwards each output line to log(). Resolves with the exit code. */
-function streamCommand(cmd: string, args: string[], log: (m: string) => void, shell = false): Promise<number> {
-  return new Promise((resolve) => {
-    const child = spawn(cmd, args, { windowsHide: true, shell, env: cleanEnv() })
-    const pipe = (d: Buffer): void => {
-      for (const line of d.toString('utf8').split(/\r?\n/)) if (line.trim()) log(line.trim())
-    }
-    child.stdout?.on('data', pipe)
-    child.stderr?.on('data', pipe)
-    child.on('error', (e) => {
-      log('Error: ' + e.message)
-      resolve(-1)
-    })
-    child.on('close', (c) => resolve(c ?? -1))
-  })
+async function checkPython(o: ToolOverrides): Promise<ToolCheck> {
+  const { python, base } = await pythonTools(o)
+  return { id: 'python', label: 'Python + matplotlib', state: python ? 'ok' : 'missing', canSignIn: false, installable: true,
+    detail: python || (base ? 'Python is installed. Set up matplotlib in a private environment for plots.' :
+      'Install Python 3 and a private plotting environment for this app.') }
 }
 
-async function installTectonic(o: ToolOverrides, log: (m: string) => void): Promise<void> {
-  log('Looking up the latest tectonic release...')
-  const rel = await fetch('https://api.github.com/repos/tectonic-typesetting/tectonic/releases/latest', {
-    headers: { 'User-Agent': 'paper-orchestrator', Accept: 'application/vnd.github+json' }
-  })
-  if (!rel.ok) throw new Error(`GitHub releases lookup failed (HTTP ${rel.status}).`)
-  const json = (await rel.json()) as { tag_name: string; assets: Array<{ name: string; browser_download_url: string }> }
-  const asset = json.assets.find((a) => /x86_64-pc-windows-msvc\.zip$/i.test(a.name))
-  if (!asset) throw new Error('No Windows build found in the latest tectonic release.')
-  log(`Downloading ${asset.name} (${json.tag_name})...`)
-  const res = await fetch(asset.browser_download_url, { headers: { 'User-Agent': 'paper-orchestrator' } })
-  if (!res.ok) throw new Error(`Download failed (HTTP ${res.status}).`)
-  const dest = path.join(o.toolsDir, 'tectonic')
-  await fs.mkdir(dest, { recursive: true })
-  const zip = path.join(dest, asset.name)
-  await fs.writeFile(zip, Buffer.from(await res.arrayBuffer()))
-  log('Unpacking...')
-  const ps = `Expand-Archive -LiteralPath '${zip.replace(/'/g, "''")}' -DestinationPath '${dest.replace(/'/g, "''")}' -Force`
-  const code = await streamCommand('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps], log)
-  await fs.rm(zip, { force: true })
-  if (code !== 0) throw new Error('Could not unpack the tectonic archive.')
-  log('tectonic installed.')
+export async function checkTools(o: ToolOverrides): Promise<ToolCheck[]> {
+  const [codex, claude, latex, python] = await Promise.all([checkCli('codex'), checkCli('claude'), checkTex(o), checkPython(o)])
+  return [codex, claude, latex[0], python, latex[1]]
 }
 
 async function singleCheck(id: ToolCheck['id'], o: ToolOverrides): Promise<ToolCheck> {
-  return (await checkTools(o)).find((c) => c.id === id)!
+  if (id === 'claude' || id === 'codex') return checkCli(id)
+  if (id === 'python') return checkPython(o)
+  return (await checkTex(o))[id === 'latex' ? 0 : 1]
 }
 
-export async function installTool(id: ToolCheck['id'], o: ToolOverrides, log: (msg: string) => void): Promise<ToolCheck> {
+let installing = false
+export async function installTool(id: ToolCheck['id'], o: ToolOverrides, log: Progress): Promise<ToolCheck> {
+  if (!['claude', 'codex', 'latex', 'pdflatex', 'python'].includes(id)) throw new Error('Unknown tool.')
+  if (installing) throw new Error('Another installation is already running.')
+  installing = true
   try {
-    if (id === 'claude') {
-      log('Running the official Claude Code installer (irm https://claude.ai/install.ps1 | iex)...')
-      const code = await streamCommand(
-        'powershell.exe',
-        ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', 'irm https://claude.ai/install.ps1 | iex'],
-        log
-      )
-      if (code !== 0) log(`Installer exited with code ${code}.`)
-    } else if (id === 'codex') {
-      const npm = (await whereAll('npm')).find((p) => /\.cmd$/i.test(p)) ?? (await whereAll('npm'))[0]
-      if (!npm) {
-        const c = await singleCheck('codex', o)
-        return { ...c, detail: 'npm was not found. Install Node.js from https://nodejs.org/ (LTS), then click Install again.' }
-      }
-      log('Running: npm install -g @openai/codex')
-      const code = await streamCommand(`"${npm}"`, ['install', '-g', '@openai/codex'], log, true)
-      if (code !== 0) log(`npm exited with code ${code}.`)
-    } else if (id === 'latex') {
-      await installTectonic(o, log)
-    } else {
-      const c = await singleCheck('python', o)
-      return { ...c, installable: false, detail: 'Install Python 3 from https://www.python.org/downloads/ then run: pip install matplotlib' }
+    const before = await singleCheck(id, o)
+    if (before.state === 'ok' || before.state === 'not-signed-in') return before
+    try {
+      if (id === 'latex') await installTectonic(o.toolsDir, log)
+      else if (id === 'python') {
+        let { base } = await pythonTools(o)
+        if (!base) {
+          await installPackage(id, o.toolsDir, log)
+          base = (await pythonTools(o)).base
+        }
+        if (!base) throw new Error('Python was not detected after installation. Select python.exe in Settings and retry.')
+        await installPlots(o.toolsDir, base, log)
+      } else await installPackage(id, o.toolsDir, log)
+      log('Checking ' + before.label + '…')
+      const result = await singleCheck(id, o)
+      if (result.state !== 'ok' && result.state !== 'not-signed-in')
+        throw new Error('Setup could not verify ' + before.label + '. ' + result.detail + ' Restart the app and check again.')
+      log(result.state === 'ok' ? before.label + ' is ready.' : before.label + ' installed. Sign in to continue.')
+      return result
+    } catch (error) {
+      const detail = (error as Error).message || 'Installation failed. Check your connection and try again.'
+      log('Install failed. ' + detail)
+      return { ...before, state: 'error', detail }
     }
-  } catch (e) {
-    log('Install failed: ' + (e as Error).message)
-    const c = await singleCheck(id, o)
-    return { ...c, state: c.state === 'ok' ? 'ok' : 'error', detail: 'Install failed: ' + (e as Error).message }
-  }
-  return singleCheck(id, o)
+  } finally { installing = false }
 }
 
 /** Opens a visible console where the user signs in. */
 export async function signIn(id: 'claude' | 'codex'): Promise<void> {
+  if (id !== 'codex' && id !== 'claude') throw new Error('Unknown account provider.')
   const cli = await findCli(id)
   if (!cli) throw new Error(`${id} is not installed yet. Install it first.`)
   const inner = id === 'claude' ? `"${cli}" auth login` : `"${cli}" login`

@@ -25,6 +25,7 @@ import './desktop.css'
 import Notebook from './components/Notebook'
 import PeerReview from './components/PeerReview'
 import Writer from './components/Writer'
+import Thesis from './components/Thesis'
 import References from './components/References'
 import { locationFor, matchingTools, navigation, sections, utilities } from './navigation'
 import Copilot from './components/Copilot'
@@ -261,11 +262,12 @@ function Shell(): JSX.Element {
               page={reader?.project === project.id ? reader.page : undefined} />
           </div>}
           {(visited.peer || screen === 'peer') && <div hidden={screen !== 'peer'} key={'peer-'+project.id}><PeerReview /></div>}
+          {screen === 'thesis' && <Thesis key={project.id}/>}
           {(visited.writer || screen === 'writer') && <div hidden={screen !== 'writer'} key={'writer-'+project.id}><Writer /></div>}
           {(visited.copilot || screen === 'copilot') && <div hidden={screen !== 'copilot'} key={'copilot-'+project.id}><Copilot /></div>}
           {insights.includes(screen) && loading && <div className="page" role="status">Loading papers…</div>}
           {insights.includes(screen) && !loading && <Insights key={project.id + '/' + screen} mode={screen as ResearchMode} />}
-          {screen === 'setup' && <SetupScreen />}
+          {(visited.setup || screen === 'setup') && <div hidden={screen !== 'setup'}><SetupScreen /></div>}
           {(visited.new || screen === 'new') && <div key={'new-' + project.id} hidden={screen !== 'new'}><NewPaper /></div>}
           {screen === 'run' && <RunView />}
           {screen === 'runs' && <RunsScreen />}

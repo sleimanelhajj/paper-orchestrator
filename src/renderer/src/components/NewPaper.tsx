@@ -65,10 +65,11 @@ export default function NewPaper(): JSX.Element {
     if (p) setOutDir(p)
   }
 
-  const providerOk = setupReady(state.tools, prov)
+  const needsPdfLatex = selected?.engine === 'pdflatex' && !state.tools?.some(t => t.id === 'pdflatex' && t.state === 'ok')
+  const providerOk = setupReady(state.tools, prov) && !needsPdfLatex
   const missing = [!title.trim() && 'a title', !dir && 'a materials folder', dir && !generate && !idea && 'an idea file', dir && !generate && !log && 'an experimental log'].filter(Boolean) as string[]
   const active = Object.values(state.runs).some(run => !run.done)
-  const canStart = available(state.tools, prov) && !active && missing.length === 0 && !!tpl && !!out && /^\d{4}-\d{2}$/.test(cutoff) && !busy
+  const canStart = providerOk && !active && missing.length === 0 && !!tpl && !!out && /^\d{4}-\d{2}$/.test(cutoff) && !busy
 
   const start = async (): Promise<void> => {
     if (!canStart) return
@@ -151,6 +152,9 @@ export default function NewPaper(): JSX.Element {
           </Field>
           <Field label="Figures">
             <Switch checked={usePlots} onChange={setPlots} label="Draw plots from the experiment data" />
+            {usePlots && state.tools?.some(t => t.id === 'python' && t.state !== 'ok') &&
+              <p className="hint">For generated plots, install Python and matplotlib in{' '}
+                <button className="link" onClick={() => dispatch({ t: 'screen', screen: 'setup' })}>Setup</button>.</p>}
           </Field>
         </section>
 
@@ -159,7 +163,8 @@ export default function NewPaper(): JSX.Element {
             <ProviderPicker value={prov} onChange={setProvider} />
             {state.tools && !providerOk && (
               <p className="hint" style={{ color: 'var(--warn)' }}>
-                {prov === 'claude' ? 'Claude Code' : 'Codex'} or LaTeX isn't ready yet.{' '}
+                {needsPdfLatex ? 'This template requires pdfLaTeX and BibTeX. Install MiKTeX.' : available(state.tools, prov)
+                  ? 'Install LaTeX and BibTeX to compile your paper.' : 'Connect an AI account to write your paper.'}{' '}
                 <button className="link" onClick={() => dispatch({ t: 'screen', screen: 'setup' })}>Open Setup</button>
               </p>
             )}

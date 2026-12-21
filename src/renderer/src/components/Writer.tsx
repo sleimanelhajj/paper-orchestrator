@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BookOpen, Check, Download, FilePenLine, History, Plus, Save, Sparkles, Square, X } from 'lucide-react'
 import { available, chooseProvider, providerStatus, PROVIDERS } from '../../../shared/providers'
 import type { Chapter, StudioTurn } from '../../../shared/studio'
+import { missingChapters } from '../../../shared/thesis'
 import type { ProviderId } from '../../../shared/ipc'
 import { useStore } from '../store'
 import { errorMessage, useResearch } from '../research'
@@ -56,7 +57,7 @@ export default function Writer(): JSX.Element {
 
 function ProjectWriter(): JSX.Element {
   const { project } = useResearch()
-  const { state } = useStore()
+  const { state, dispatch } = useStore()
   const [writes] = useState(() => new ChapterWrites((item, snapshot) => window.api.studio.saveChapter(item, snapshot)))
   const [chapters, setChapters] = useState<Chapter[]>([])
   const [draft, setDraft] = useState<Chapter>()
@@ -138,6 +139,27 @@ function ProjectWriter(): JSX.Element {
     }
     setPanel('draft')
   }
+  useEffect(() => {
+    if (state.thesisRequest?.target !== 'writer' || loading || busy) return
+    dispatch({ t: 'fromThesis' })
+    if (state.thesisRequest.projectId !== project.id || loadFailed) return
+    void action(async () => {
+      const current = draft ? await save(draft) : undefined
+      const titles = chapters.map(c => c.id === current?.id ? current.title : c.title)
+      const missing = missingChapters(titles)
+      let first: Chapter | undefined
+      for (const heading of missing) {
+        const item = await save({ id: crypto.randomUUID(), projectId: project.id, title: heading,
+          body: '', sources: [], versions: [], updatedAt: 0 })
+        first ??= item
+      }
+      if (first) assign(first)
+      setPanel('draft')
+      setNotice(missing.length ? 'Added ' + missing.length + ' thesis ' + (missing.length === 1 ? 'chapter.' : 'chapters.') :
+        'The suggested thesis chapters are already in this manuscript.')
+    })
+  }, [state.thesisRequest, project.id, loading, busy, loadFailed])
+
   async function suggest(base: Chapter): Promise<void> {
     if (!prompt.trim() || asking) return
     setAsking(base.id); setError(''); setNotice('')

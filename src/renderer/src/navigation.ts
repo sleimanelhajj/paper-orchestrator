@@ -1,6 +1,6 @@
 import {
   Activity, BookOpenCheck, BookOpenText, Boxes, CircleHelp, FileCheck2, FilePenLine, FileSearch,
-  LayoutDashboard, LibraryBig, Lightbulb, MessagesSquare, NotebookPen, Plug, Quote, ScrollText,
+  GraduationCap, LayoutDashboard, LibraryBig, Lightbulb, MessagesSquare, NotebookPen, Plug, Quote, ScrollText,
   Settings2, Sparkles, TableProperties, type LucideIcon
 } from 'lucide-react'
 import type { Screen } from './store'
@@ -21,7 +21,7 @@ export const sections: Section[] = [
     ['copilot', 'Research Copilot', Sparkles], ['chat', 'Ask papers', MessagesSquare], ['verify', 'Citation check', BookOpenCheck]
   ] },
   { title: 'Write paper', pages: [
-    ['new', 'New paper', FilePenLine], ['writer', 'Manuscript', ScrollText], ['skills', 'Skills', Boxes]
+    ['new', 'New paper', FilePenLine], ['thesis', 'Thesis', GraduationCap], ['writer', 'Manuscript', ScrollText], ['skills', 'Skills', Boxes]
   ] },
   { title: 'Review paper', pages: [['peer', 'Review my draft', FileCheck2]] }
 ]
@@ -37,13 +37,17 @@ export function locationFor(screen: Screen) {
 }
 
 const aliases: Partial<Record<Screen, string>> = {
+  thesis: 'lau lebanese american university masters thesis dissertation',
   notebook: 'ai pdf reader',
   copilot: 'contradictions'
 }
 
 export function matchingTools(query: string) {
-  return navigation.filter(([id, label]) => {
+  const term = query.trim().toLowerCase()
+  const matches = navigation.filter(([id, label]) => {
     const section = sections.find(group => group.pages[0][0] === id)
-    return [label, section?.title, aliases[id]].some(value => value?.toLowerCase().includes(query))
+    return [label, section?.title, aliases[id]].some(value => value?.toLowerCase().includes(term))
   })
+  // A search for “Thesis” also matches the end of “synthesis”.
+  return matches.sort((a, b) => Number(b[1].toLowerCase() === term) - Number(a[1].toLowerCase() === term))
 }

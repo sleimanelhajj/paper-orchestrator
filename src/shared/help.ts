@@ -18,13 +18,18 @@ export const GUIDES = [
   },
   {
     group: 'Start here', title: 'Where did the tools move?',
-    body: 'Home includes Dashboard and Runs. Library includes Notebook & reader and References. Literature review includes Search & synthesis, Evidence matrix and Gap finder. Research assistant includes Research Copilot, Ask papers and Citation check. Write paper includes New paper, Manuscript and Skills. Review paper opens the independent draft reviewers. Setup, Settings and Help Center are at the bottom of the sidebar. Press Ctrl+K to find a tool or paper.',
+    body: 'Home includes Dashboard and Runs. Library includes Notebook & reader and References. Literature review includes Search & synthesis, Evidence matrix and Gap finder. Research assistant includes Research Copilot, Ask papers and Citation check. Write paper includes New paper, Thesis, Manuscript and Skills. Review paper opens the independent draft reviewers. Setup, Settings and Help Center are at the bottom of the sidebar. Press Ctrl+K to find a tool or paper.',
     screen: 'dashboard', link: 'Go home'
   },
   {
     group: 'Workspace', title: 'How do I organize references or exchange files with Zotero?',
     body: 'In References, organize papers with tags and collections. Exchange BibTeX or RIS files with a reference manager such as Zotero. Changes in one app need a new export and import to appear in the other.',
     screen: 'references', link: 'Open References'
+  },
+  {
+    group: 'Writing', title: 'How do I prepare an LAU master’s thesis?',
+    body: 'Under Write paper, choose Thesis and Get Word template. Save a copy from Lebanese American University Libraries, then select Link Word file. Create outline adds six suggested chapters in Manuscript. If you have chapters, Add missing chapters keeps your existing work. Write literature review chapter opens Literature review in thesis mode. Check the evidence, transfer your text to Word and verify each checklist item. Linking saves a local path. The app does not fill out the Word file or submit your thesis.',
+    screen: 'thesis', link: 'Open Thesis'
   },
   {
     group: 'Writing', title: 'How do I write a manuscript one chapter at a time?',
@@ -83,7 +88,7 @@ export const GUIDES = [
   },
   {
     group: 'Start here', title: 'What do I need to install?',
-    body: 'ChatGPT is the default. Open Setup to connect Codex or Claude Code. Unavailable options are disabled. The app selects the only connected account if just one is ready. Use Settings to save another default. A literature review and Ask AI need just one connected provider. For full papers, install LaTeX from Setup. Python with matplotlib is optional for drawing charts. Recheck after installing or signing in.',
+    body: 'ChatGPT is the default. Open Setup, install Codex or Claude Code if missing, then choose Sign in. Unavailable options are disabled. The app selects the only connected account if just one is ready. Use Settings to save another default. A literature review and Ask AI need just one connected provider. For full papers, install Tectonic with built-in BibTeX. Choose MiKTeX if a template needs pdfLaTeX and standalone BibTeX. Python with matplotlib is optional for charts. Setup rechecks each installation. If Windows Package Manager is missing, install or update App Installer, then select Retry.',
     screen: 'setup', link: 'Open Setup'
   },
   {

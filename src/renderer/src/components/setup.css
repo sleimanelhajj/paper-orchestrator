@@ -1,0 +1,23 @@
+.setup-checklist { display: grid; gap: 16px; }
+.setup-checklist .card { padding: 0; }
+.setup-checklist header, .setup-row, .setup-action, .setup-ok, .setup-progress, .setup-log summary { display: flex; align-items: center; gap: 8px; }
+.setup-checklist header { padding: 13px 20px; justify-content: space-between; }
+.setup-checklist h2 { margin: 0; font: 650 16px var(--sans); }
+.setup-checklist header span, .setup-meta p, .setup-meta details { color: var(--ink-2); font-size: 13px; }
+.setup-row { border-top: 1px solid var(--rule); gap: 14px; padding: 16px 20px; }
+.setup-icon { display: grid; place-items: center; color: var(--pencil); width: 38px; height: 38px; border-radius: 10px; background: color-mix(in srgb, currentColor 8%, transparent); flex-shrink: 0; }
+.setup-icon svg { color: var(--pencil); }
+.setup-meta { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.setup-meta h3 { margin: 0; font: 600 15px var(--sans); }
+.setup-meta p { margin: 3px 0 0; line-height: 1.45; }
+.setup-meta details { margin-top: 4px; font-size: 12px; }
+.setup-meta summary, .setup-log summary { cursor: pointer; color: var(--pencil); }
+.setup-meta p.setup-error { color: var(--red); }
+.setup-log summary { padding: 12px 18px; font-weight: 600; }
+.setup-action { font-size: 13px; font-weight: 600; }
+.setup-ok { color: var(--ok); }
+.setup-progress svg { animation: setup-spin 1s linear infinite; }
+@keyframes setup-spin { to { transform: rotate(360deg); } }
+.setup-checklist .setup-foot { margin-top: 0; }
+@media(max-width:850px) { .setup-row { flex-wrap: wrap; } .setup-meta { min-width: 220px; } }
+@media(prefers-reduced-motion:reduce) { .setup-progress svg { animation: none; } }

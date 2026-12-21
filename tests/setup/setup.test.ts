@@ -1,7 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import os from 'os'
 import path from 'path'
 import { promises as fs } from 'fs'
+import * as proc from '../../src/engine/llm/proc'
 import { checkTools, compareVersionsDesc, detectToolchain, findDesktopClaude, installTool, testConnection } from '../../src/engine/setup'
 import { makeFakeCli } from '../llm/fake-cli'
 
@@ -34,30 +35,38 @@ describe('Claude Code bundled with the Claude desktop app', () => {
 })
 
 describe('setup', () => {
-  it('checkTools returns the four tools', async () => {
+  it('offers installation for both providers, both TeX options and Python', async () => {
     const toolsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'po-tools-'))
     const checks = await checkTools({ toolsDir })
-    expect(checks.map((c) => c.id)).toEqual(['claude', 'codex', 'latex', 'python'])
-    expect(checks.find((c) => c.id === 'python')!.installable).toBe(false)
+    expect(checks.map((c) => c.id)).toEqual(['codex', 'claude', 'latex', 'python', 'pdflatex'])
+    expect(checks.every(c => c.installable)).toBe(true)
   }, 60000)
 
-  it('python install returns guidance, not installable', async () => {
-    const toolsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'po-tools-'))
-    const r = await installTool('python', { toolsDir }, () => undefined)
-    expect(r.installable).toBe(false)
-    expect(r.detail).toContain('python.org')
-  }, 60000)
+  it('rejects commands outside the installation allowlist', async () => {
+    await expect(installTool('other' as 'python', { toolsDir: os.tmpdir() }, () => undefined)).rejects.toThrow(/Unknown tool/)
+  })
 
   it('finds tectonic.exe in toolsDir and honours a latex override', async () => {
     const toolsDir = await fs.mkdtemp(path.join(os.tmpdir(), 'po-tools-'))
     await fs.mkdir(path.join(toolsDir, 'tectonic'), { recursive: true })
     const exe = path.join(toolsDir, 'tectonic', 'tectonic.exe')
     await fs.writeFile(exe, '')
+    const mock = vi.spyOn(proc, 'runProcess').mockImplementation(async o => ({
+      code: o.args[0] === '--version' ? 0 : 1, stdout: 'version 2', stderr: ''
+    }))
+    try {
     const t = await detectToolchain({ toolsDir })
     expect(t.latex).toEqual({ kind: 'tectonic', path: exe })
     const other = path.join(toolsDir, 'pdflatex.exe')
     await fs.writeFile(other, '')
-    expect((await detectToolchain({ toolsDir, latexPath: other })).latex).toEqual({ kind: 'pdflatex', path: other })
+    expect((await detectToolchain({ toolsDir, latexPath: other, engine: 'pdflatex' })).latex).toBeNull()
+    const bibtex = path.join(toolsDir, 'bibtex.exe')
+    await fs.writeFile(bibtex, '')
+    expect((await detectToolchain({ toolsDir, latexPath: other })).latex).toEqual({ kind: 'pdflatex', path: other, bibtex })
+    } finally {
+      mock.mockRestore()
+      await fs.rm(toolsDir, { recursive: true, force: true })
+    }
   }, 60000)
 
   it('testConnection works against a fake CLI and reports failures', async () => {

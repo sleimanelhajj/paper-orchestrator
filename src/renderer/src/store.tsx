@@ -78,13 +78,14 @@ export interface RunMeta {
   outputDir: string
 }
 
-export type Screen = 'peer' | 'notebook' | 'references' | 'copilot' | 'writer' | 'dashboard' | 'matrix' | 'gaps' | 'verify' | 'chat' | 'home' | 'review' | 'help' | 'new' | 'runs' | 'library' | 'setup' | 'settings' | 'run' | 'skills'
+export type Screen = 'thesis' | 'peer' | 'notebook' | 'references' | 'copilot' | 'writer' | 'dashboard' | 'matrix' | 'gaps' | 'verify' | 'chat' | 'home' | 'review' | 'help' | 'new' | 'runs' | 'library' | 'setup' | 'settings' | 'run' | 'skills'
 
 export interface AppState {
   screen: Screen
   currentRunId: string | null
   runs: Record<string, RunState>
   setupLog: LogLine[]
+  thesisRequest?: { projectId: string; target: 'writer' | 'review' }
   settings: AppSettings | null
   tools: ToolCheck[] | null
   templates: TemplateInfo[]
@@ -96,6 +97,7 @@ export interface AppState {
 }
 
 type Action =
+  | { t: 'fromThesis'; request?: AppState['thesisRequest'] }
   | { t: 'screen'; screen: Screen; runId?: string }
   | { t: 'event'; e: RunEvent }
   | { t: 'runStarted'; runId: string; title: string; meta?: RunMeta }
@@ -124,8 +126,10 @@ export const newRunState = (runId: string, title = 'Run'): RunState => ({
 
 export function reduce(s: AppState, a: Action): AppState {
   switch (a.t) {
+    case 'fromThesis':
+      return { ...s, screen: a.request?.target ?? s.screen, thesisRequest: a.request }
     case 'screen':
-      return { ...s, screen: a.screen, currentRunId: a.runId ?? s.currentRunId }
+      return { ...s, screen: a.screen, currentRunId: a.runId ?? s.currentRunId, thesisRequest: undefined }
     case 'ack':
       return (s.seen[a.runId] ?? 0) >= a.at ? s : { ...s, seen: { ...s.seen, [a.runId]: a.at } }
     case 'skills':
@@ -257,15 +261,17 @@ export function StoreProvider({ children }: { children: ReactNode }): JSX.Elemen
   } as AppState)
   const started = useRef(false)
 
+  const checkId = useRef(0)
   const recheck = async (): Promise<ToolCheck[] | null> => {
     if (!hasApi()) return null
+    const check = ++checkId.current
     dispatch({ t: 'checking', v: true })
     try {
       const tools = await window.api.checkTools()
-      dispatch({ t: 'tools', tools })
+      if (checkId.current === check) dispatch({ t: 'tools', tools })
       return tools
     } finally {
-      dispatch({ t: 'checking', v: false })
+      if (checkId.current === check) dispatch({ t: 'checking', v: false })
     }
   }
   const reloadSettings = async (): Promise<void> => {
@@ -282,7 +288,7 @@ export function StoreProvider({ children }: { children: ReactNode }): JSX.Elemen
       dispatch({ t: 'settings', settings })
       dispatch({ t: 'templates', templates })
       dispatch({ t: 'skills', skills })
-      await recheck()
+      await recheck().catch(() => null)
     })()
     return () => {
       off()

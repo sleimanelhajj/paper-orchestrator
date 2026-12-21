@@ -1,5 +1,17 @@
 import { expect, it } from 'vitest'
 import { locationFor, matchingTools, sections, utilities } from '../src/renderer/src/navigation'
+import { lau, milestones, missingChapters, thesisChapters } from '../src/shared/thesis'
+
+it('keeps the outline optional and avoids duplicate chapters or invented university links', () => {
+  expect(missingChapters([])).toEqual(thesisChapters)
+  expect(missingChapters([' CHAPTER ONE: INTRODUCTION ', '2. Literature Review', 'Results'])).toEqual([
+    'Methodology', 'Discussion', 'Conclusion'
+  ])
+  expect(missingChapters([...thesisChapters])).toEqual([])
+  expect(new Set(milestones.map(([key]) => key)).size).toBe(milestones.length)
+  for (const url of Object.values(lau)) expect(new URL(url).origin).toBe('https://libraries.lau.edu.lb')
+  expect(lau.template).toMatch(/\.docx$/)
+})
 
 it('keeps primary destinations distinct from utilities and groups each tool once', () => {
   expect(sections.map(({ title }) => title)).toEqual([
@@ -7,7 +19,7 @@ it('keeps primary destinations distinct from utilities and groups each tool once
   ])
   expect(sections.map(section => section.pages.map(([id]) => id))).toEqual([
     ['dashboard', 'runs'], ['library', 'notebook', 'references'], ['review', 'matrix', 'gaps'],
-    ['copilot', 'chat', 'verify'], ['new', 'writer', 'skills'], ['peer']
+    ['copilot', 'chat', 'verify'], ['new', 'thesis', 'writer', 'skills'], ['peer']
   ])
   expect(utilities.map(([id]) => id)).toEqual(['setup', 'settings', 'help'])
   for (const [id] of utilities) expect(locationFor(id).section).toBeUndefined()
@@ -22,6 +34,7 @@ it('highlights the parent page for details and direct links', () => {
 
 it('finds both section names and individual tools in quick search', () => {
   expect(matchingTools('pdf reader')[0][0]).toBe('notebook')
+  expect(matchingTools('LAU')[0][0]).toBe('thesis')
   expect(matchingTools('contradictions')[0][0]).toBe('copilot')
   for (const section of sections) {
     expect(matchingTools(section.title.toLowerCase())[0][0]).toBe(section.pages[0][0])

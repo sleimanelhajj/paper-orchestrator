@@ -8,7 +8,7 @@ Use the sidebar to choose a section and the tabs across the top to switch tools.
 | Library | Saved papers, Notebook & reader, and References with Zotero-compatible imports and exports |
 | Literature review | Search & synthesis, Evidence matrix and Gap finder |
 | Research assistant | Research Copilot, Ask papers and Citation check |
-| Write paper | New paper, Manuscript and Skills |
+| Write paper | New paper, Thesis, Manuscript and Skills |
 | Review paper | Independent reviews of a draft’s originality, methods and evidence |
 
 ## Research tools in 0.9
@@ -35,13 +35,21 @@ Select a finding to highlight its source in the draft and read the overlap or di
 
 ## 2. First-run setup
 
-Open the **Setup** screen. Each item shows a green check when ready.
+Open **Setup**. Install only the tools you need. Setup checks each installation and marks working tools **Ready**.
 
-- For **Claude**, sign in to Claude Code with your Claude account.
-- For **ChatGPT**, sign in to Codex using **Sign in with ChatGPT**.
-- You only need **one** of these. Set up both if you want to switch.
-- **LaTeX** is required for full papers. The install button downloads Tectonic. Reviews and help work without it.
-- Install **Python with matplotlib** if you want the app to draw plots from your results.
+- Choose **Install Codex** for ChatGPT or **Install Claude Code** for Claude. Select **Sign in** and follow the prompts in the terminal. Return to Setup and use **Check again** if needed. One connected account is enough for research.
+- Full papers require LaTeX. Choose **Install Tectonic** for built-in BibTeX. For templates such as AAAI that require pdfLaTeX, choose **Install MiKTeX** for pdfLaTeX and standalone BibTeX. Reviews work without either compiler.
+- For plots, choose **Install Python + matplotlib** or **Install matplotlib** if Python is already present. Setup installs missing plotting packages in an environment reserved for this app.
+
+Windows Package Manager installs Codex, Claude Code, MiKTeX and missing Python. Selecting Install accepts the package and source terms. Approve any Windows prompts and keep the app open during installation. If Windows Package Manager is unavailable, use **Get App Installer** to install or update it in Microsoft Store. Then return to Setup and select **Retry**. Review the installation log for details.
+
+### Prepare an LAU master’s thesis
+
+1. Select your project and open **Write paper → Thesis**. **Get Word template** opens the [LAU Libraries Word download](https://libraries.lau.edu.lb/files/Thesis%20Template.docx) in your browser. If the download changes, visit [LAU Thesis Support](https://libraries.lau.edu.lb/research-support/research-basics/thesis-support.php).
+2. Save a working copy. **Link Word file** stores its path locally for this project. **Unlink** removes the shortcut and keeps the original file. Linking alone never uploads or edits the file.
+3. Choose **Create outline** to start six suggested chapters in **Manuscript**. If a manuscript already exists, **Add missing chapters** appends unmatched titles and keeps existing text. Adjust the chapter names and order with your advisor.
+4. Use **Write literature review chapter** to open Literature review in thesis mode. Choose your sources and verify citations before using the draft.
+5. Transfer reviewed text into your working copy in Word. Use the checklist to track your progress. Verify forms, signatures and final PDF layout against the [formatting guide](https://libraries.lau.edu.lb/images/Thesis_Formatting_Guidelines.pdf) and [master’s guidelines](https://libraries.lau.edu.lb/files/LAU_Master_Thesis_Guidelines.pdf). The app does not certify compliance or submit your work.
 
 ### Organize your project
 
