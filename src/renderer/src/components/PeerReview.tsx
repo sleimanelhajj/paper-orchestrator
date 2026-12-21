@@ -4,6 +4,7 @@ import type { ProviderId } from '../../../shared/ipc'
 import { panel, type Draft, type PeerApi, type PeerReport, type PeerStatus, type Reviewer } from '../../../shared/peer'
 import { available, chooseProvider, PROVIDERS, providerStatus } from '../../../shared/providers'
 import { errorMessage, useResearch } from '../research'
+import { EditableTitle } from './EditableTitle'
 import { useStore } from '../store'
 import { Switch, WorkingDots } from './ui'
 import { pasteLimit, pastedDraft, suggestions, validSearch } from './peer-model'
@@ -163,7 +164,12 @@ export default function PeerReview(): JSX.Element {
     {active ? <ReviewProgress status={status} cancel={cancel} stopping={stopping} /> :
       report ? <>
         <div className="pr-report-head">
-          <div><h2>{report.draft.name}</h2><p>{date(report.createdAt)} · {extent(report.draft)}</p></div>
+          <div><h2><EditableTitle key={report.id} label="draft review" value={report.displayTitle ?? report.draft.name}
+            save={async value=>{
+              const displayTitle=await window.api.peer.rename(projectId,report.id,value)
+              setReport(current=>current?.id===report.id ? {...current,displayTitle}:current)
+              setHistory(rows=>rows.map(row=>row.id===report.id ? {...row,name:displayTitle}:row))
+            }}/></h2><p>{date(report.createdAt)} · {extent(report.draft)}</p></div>
           <button className="btn sm" disabled={blocked} onClick={() => void perform('export', async () => {
             const path = await window.api.peer.exportReport(projectId, report.id)
             if (path) setNotice('Markdown saved to ' + path)

@@ -21,6 +21,7 @@ interface Selection {
   metrics: { searches: number; screened: number; excluded: number }
 }
 interface State {
+  thesis?: import('./thesis-synthesis').ThesisProgress
   id: string
   request: string
   plan?: Plan

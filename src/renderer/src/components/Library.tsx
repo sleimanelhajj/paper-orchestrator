@@ -6,6 +6,7 @@ import {
   Paperclip, RefreshCw, RotateCw, Search, Star, TableProperties, Upload, X
 } from 'lucide-react'
 import type { Article } from '../../../shared/research'
+import { EditableTitle } from './EditableTitle'
 import { errorMessage, useResearch } from '../research'
 import { useStore } from '../store'
 import { openReader } from '../reader-link'
@@ -250,7 +251,8 @@ function ProjectLibrary(): JSX.Element {
                     <Star fill={a.starred ? 'currentColor' : 'none'} />
                   </button>
                 </div>
-                <h2><button title={a.title} aria-haspopup="dialog" onClick={() => setDetail(a.id)}>{a.title}</button></h2>
+                <h2><EditableTitle value={a.displayTitle ?? a.title} limit={500} label="library paper"
+                  save={value=>update({type:'displayTitle',id:a.id,value})}/></h2>
                 <div className="lib-byline">
                   {authors && <p title={a.authors.join(', ')}>{authors}</p>}
                   <p title={source}>{[a.year, source].filter(Boolean).join('  ·  ') || 'Publication details unavailable'}</p>
@@ -287,6 +289,8 @@ function ProjectLibrary(): JSX.Element {
         <div className="lib-details">
           <Access article={article} />
           <h3>{article.title}</h3>
+          {article.displayTitle && <p>Library title “{article.displayTitle}”. References use the published title.
+            {' '}<button className="link" onClick={()=>void perform('',()=>update({type:'displayTitle', id:article.id, value:article.title}))}>Reset title</button></p>}
           {!!article.authors.length && <p>{article.authors.join(', ')}</p>}
           <p>{[article.venue, article.year].filter(Boolean).join(' · ')}</p>
           {article.doi && /^10\.\d+\/\S+$/.test(article.doi) &&

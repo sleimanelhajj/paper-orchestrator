@@ -74,7 +74,7 @@ In **Setup**, choose **Install Codex** for ChatGPT or **Install Claude Code** fo
 
 For full papers, install [Tectonic](https://tectonic-typesetting.github.io/) with built-in BibTeX, or choose MiKTeX for templates that require pdfLaTeX. Setup can also install Python and matplotlib for optional plots. See the [user guide](docs/USER_GUIDE.md#2-first-run-setup) for details.
 
-For a Lebanese American University master’s thesis, open **Write paper → Thesis** to get the [official Word template](https://libraries.lau.edu.lb/research-support/research-basics/thesis-support.php), track the project checklist and draft chapters in Manuscript. Copy your reviewed text to Word for final formatting.
+For a Lebanese American University master’s thesis, open **Write paper → Thesis**. Link a fresh [LAU Word template](https://libraries.lau.edu.lb/research-support/research-basics/thesis-support.php), select a completed review or create an outline, and write in Manuscript. **Export LAU Word** fills a new copy using the original chapter styles and numbering. Refresh the table of contents in Word and verify forms, references and layout.
 
 ## Preparing a materials folder for a full paper
 

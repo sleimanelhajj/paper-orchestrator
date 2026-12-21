@@ -25,7 +25,7 @@ import { skillsDir } from './skills'
 import { builtInTemplatesDir, resolveTemplate } from './templates'
 import { writeDraft, type DraftVenue } from './venue-drafts'
 import { parseTemplateMeta } from './templates-core'
-import { friendlyError, markStaleRuns, runFolderName, uniqueName } from './runs-core'
+import { friendlyError, markStaleRuns, runFolderName, runTitle, uniqueName } from './runs-core'
 import { discardRecovery, recoveryDir, restoreRequest, saveRequest } from './review-recovery'
 
 type Emit = (e: RunEvent) => void
@@ -37,8 +37,22 @@ let active: { runId: string; ctl: AbortController; progress: RunProgress } | nul
 const historyFile = (): string => join(app.getPath('userData'), 'runs.json')
 export const toolsDir = (): string => join(app.getPath('userData'), 'tools')
 
-async function saveHistory(): Promise<void> {
-  await saveAtomic(historyFile(), history)
+let historyTail = Promise.resolve()
+function saveHistory(): Promise<void> {
+  const saved = historyTail.then(() => saveAtomic(historyFile(), history))
+  historyTail = saved.catch(() => {})
+  return saved
+}
+
+export async function renameRun(id: string, value: string): Promise<string> {
+  await initRuns()
+  const run = history.find(item => item.runId === id)
+  if (!run) throw new Error('This run is no longer available.')
+  const before = run.title
+  run.title = runTitle(value)
+  try { await saveHistory() }
+  catch (e) { run.title = before; throw e }
+  return run.title
 }
 
 export async function initRuns(): Promise<void> {
@@ -165,7 +179,7 @@ async function prepareRun(req: StartRunRequest, wc: WebContents, previous?: RunS
     if (!req.generateMaterials && [req.ideaFile, req.experimentalLogFile].some(f => !f || /[\\/:]/.test(f) || f === '.' || f === '..'))
       throw new Error('Choose an idea file and an experimental log file.')
   }
-  const title = req.kind === 'review' ? req.topic.trim().replace(/\s+/g, ' ').slice(0, 140) : req.title
+  const title = previous?.title ?? (req.kind === 'review' ? req.topic.trim().replace(/\s+/g, ' ').slice(0, 140) : req.title)
   const cliId = req.provider === 'claude' ? 'claude' : 'codex'
   const cliPath = await findCli(cliId)
   if (!cliPath) {

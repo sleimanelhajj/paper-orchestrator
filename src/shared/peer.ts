@@ -43,6 +43,7 @@ export interface PeerRequest {
   reviewers: Record<Reviewer, ProviderId>
 }
 export interface PeerReport extends PeerRequest {
+  displayTitle?: string
   id: string
   createdAt: number
   opinions: Opinion[]
@@ -58,6 +59,7 @@ export interface PeerStatus {
   reportId?: string
 }
 export interface PeerApi {
+  rename(projectId: string,id:string,value:string):Promise<string>
   pick(): Promise<Draft | null>
   start(request: PeerRequest): Promise<PeerReport>
   status(projectId: string): Promise<PeerStatus | null>

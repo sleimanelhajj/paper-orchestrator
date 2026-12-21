@@ -11,6 +11,7 @@ import { retrieve } from '../engine/evidence'
 import { projectContext, providerSession } from './studio'
 import { loadSettings } from './settings'
 import { readPages } from './research'
+import { runTitle } from './runs-core'
 
 const controllers = new Map<string,AbortController>()
 const status = new Map<string,PeerStatus>()
@@ -121,11 +122,17 @@ export function registerPeer(): void {
     for (const name of names) {
       if (!name.endsWith('.json') || !uuid.test(name.slice(0,-5))) continue
       const r = await open(projectId,name.slice(0,-5)).catch(() => null)
-      if (r) out.push({id:r.id,name:r.draft.name,createdAt:r.createdAt})
+      if (r) out.push({id:r.id,name:r.displayTitle ?? r.draft.name,createdAt:r.createdAt})
     }
     return out.sort((a,b) => b.createdAt-a.createdAt)
   })
   ipcMain.handle('peer:open',(_,pid,id) => open(pid,id))
+  ipcMain.handle('peer:rename',async (_,pid,id,value) => {
+    const report = await open(pid,id)
+    const displayTitle = runTitle(value)
+    await saveAtomic(file(pid,id),{...report,displayTitle})
+    return displayTitle
+  })
   ipcMain.handle('peer:remove',async (_,pid,id) => {
     await fs.unlink(file(pid,id))
     if (status.get(pid)?.reportId === id) status.delete(pid)

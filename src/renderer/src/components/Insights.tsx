@@ -6,6 +6,7 @@ import type { Article, Claim, Insight, Passage, ResearchMode, ResearchResult } f
 import type { RunSummary } from '../../../shared/ipc'
 import { openReader } from '../reader-link'
 import { useResearch } from '../research'
+import { EditableTitle } from './EditableTitle'
 import { useStore } from '../store'
 import { Page } from './ui'
 import { documentPath } from './library-model'
@@ -83,6 +84,8 @@ function GapPlan({ item }: { item: Insight }): JSX.Element {
 }
 
 function Results({ result, articles }: { result: ResearchResult; articles: Article[] }): JSX.Element {
+  const { workspace, update } = useResearch()
+  const display = workspace.results.find(r=>r.id===result.id)?.displayTitle
   const [copied, setCopied] = useState('')
   const verified = result.mode === 'verify'
   const matrix = result.mode === 'matrix'
@@ -104,7 +107,11 @@ function Results({ result, articles }: { result: ResearchResult; articles: Artic
   </details>
 
   return <section className="ri-result card">
-    <header><div><span>{date(result.createdAt)} · {paperCount(result.scope.length)}</span><h3>{result.prompt}</h3></div>
+    <header><div><span>{date(result.createdAt)} · {paperCount(result.scope.length)}</span>
+      <h3><EditableTitle value={display ?? result.prompt} label="analysis"
+        save={value=>update({type:'analysisTitle',id:result.id,projectId:result.projectId,value})}/></h3>
+      {(display || result.prompt.length>90) && <details><summary>Original prompt</summary><p>{result.prompt}</p></details>}
+    </div>
       {matrix && <button className="btn sm" onClick={() => void copyTable()}><Copy size={14} />{copied || 'Copy table'}</button>}
     </header>
     {result.mode === 'gaps' && <GapCoverage result={result} />}
@@ -233,7 +240,7 @@ export default function Insights({ mode }: { mode: ResearchMode }): JSX.Element 
   return <Page title={tool.title} lead={tool.lead} actions={history.length ? <div className="ri-history">
     <History size={15} /><select aria-label="Saved analyses" value={result?.id ?? ''} disabled={busy} onChange={e => openHistory(e.target.value)}>
       <option value="">History ({history.length})</option>
-      {history.map(r => <option key={r.id} value={r.id}>{r.prompt.slice(0, 74)} · {date(r.createdAt)}</option>)}
+      {history.map(r => <option key={r.id} value={r.id}>{(r.displayTitle ?? r.prompt).slice(0, 74)} · {date(r.createdAt)}</option>)}
     </select></div> : undefined}>
     {!articles.length && loading ? <p role="status">Opening the project library…</p> : !articles.length ? <section className="card empty ri-empty">
       <tool.icon size={28} /><h3>Add papers to {project.name}</h3><p>Import PDFs in Library or run a literature review to get started.</p>

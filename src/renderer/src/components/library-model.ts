@@ -17,7 +17,7 @@ export function searchArticles(articles: Article[], projectId: string, query: st
   if (!words.length) return articles
   return articles.filter(a => {
     const runs = a.runs.filter(r => r.projectId === projectId).map(r => r.title)
-    const index = normal([a.title, a.doi, ...a.authors, a.venue, a.year, ...runs].join(' '))
+    const index = normal([a.title, a.displayTitle, a.doi, ...a.authors, a.venue, a.year, ...runs].join(' '))
     return words.every(w => index.includes(w))
   })
 }
@@ -32,7 +32,7 @@ export function inScope(a: Article, scope: Scope): boolean {
 export function sortedArticles(articles: Article[], scope: Scope, order: Order): Article[] {
   return articles.filter(a => inScope(a, scope)).sort((a, b) => {
     const diff = order === 'published' ? (b.year ?? 0) - (a.year ?? 0) : order === 'recent' ? b.addedAt - a.addedAt : 0
-    return diff || a.title.localeCompare(b.title, undefined, { sensitivity: 'base', numeric: true })
+    return diff || (a.displayTitle || a.title).localeCompare(b.displayTitle || b.title, undefined, { sensitivity: 'base', numeric: true })
   })
 }
 

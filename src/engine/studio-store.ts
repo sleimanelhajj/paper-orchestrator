@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import { isAbsolute, join } from 'node:path'
-import { validKey, type ThesisAction, type ThesisState } from '../shared/thesis'
+import { checkedDetails, validKey, type ThesisAction, type ThesisState } from '../shared/thesis'
 import { saveAtomic } from './research-cache'
 import type { Passage } from '../shared/research'
 import type { Chapter, NoteSource, StudioNote, StudioTurn } from '../shared/studio'
@@ -64,12 +64,15 @@ export class StudioStore {
       const file = join(dir, 'lau-thesis.json')
       const saved = (await this.read<ThesisState & { id: string; projectId: string }>(file, id))[0]
       const state: ThesisState = { checked: saved?.checked?.filter(validKey) ?? [] }
+      if (saved?.details) state.details = checkedDetails(saved.details)
       const isDocx = (path: unknown): path is string => typeof path === 'string' && isAbsolute(path) && /\.docx$/i.test(path)
       if (isDocx(saved?.file)) state.file = saved.file
       if (!action) return state
       if (action.type === 'check' && validKey(action.key) && typeof action.checked === 'boolean') {
         state.checked = state.checked.filter(k => k !== action.key)
         if (action.checked) state.checked.push(action.key)
+      } else if (action.type === 'details') {
+        state.details = checkedDetails(action.details)
       } else if (action.type === 'link') {
         if (!isDocx(chosenFile) || !(await fs.lstat(chosenFile)).isFile())
           throw new Error('Choose an existing Word document (.docx).')
@@ -168,10 +171,11 @@ export class StudioStore {
       const now = Math.max(Date.now(), (current?.updatedAt ?? 0) + 1)
       const versions = current?.versions ?? []
       if (version && current) {
-        versions.unshift({ title: current.title, body: current.body, sources: current.sources, savedAt: now })
+        versions.unshift({ title: current.title, body: current.body, sources: current.sources, savedAt: now, reviewRunId: current.reviewRunId })
         if (versions.length > 30) versions.pop()
       }
       const saved: Chapter = { id, projectId, title, body, sources: passages(chapter.sources), updatedAt: now, versions }
+      if (typeof chapter.reviewRunId==='string' && chapter.reviewRunId.length<=120) saved.reviewRunId=chapter.reviewRunId
       await saveAtomic(file, [saved])
       return saved
     })

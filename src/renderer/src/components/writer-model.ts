@@ -1,11 +1,11 @@
 import type { Chapter, StudioApi } from '../../../shared/studio'
 
 export function sameDraft(a: Chapter, b: Chapter): boolean {
-  return a.id === b.id && a.projectId === b.projectId && a.title === b.title && a.body === b.body &&
+  return a.id === b.id && a.projectId === b.projectId && a.title === b.title && a.body === b.body && a.reviewRunId===b.reviewRunId &&
     (a.sources === b.sources || JSON.stringify(a.sources) === JSON.stringify(b.sources))
 }
 
-export type Revision = Pick<Chapter, 'title' | 'body' | 'sources'>
+export type Revision = Pick<Chapter, 'title' | 'body' | 'sources' | 'reviewRunId'>
 
 // Run local writes in order. In particular, edits made during generation
 // must be on disk before the service takes a snapshot for a replacement.

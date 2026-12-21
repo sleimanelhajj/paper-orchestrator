@@ -2,6 +2,11 @@
 import type { RunSummary } from '../shared/ipc'
 
 const ILLEGAL = /[<>:"/\\|?*\u0000-\u001f]/g
+export function runTitle(value: unknown): string {
+  const title = typeof value === 'string' ? value.replace(/\s+/g, ' ').trim() : ''
+  if (!title || title.length > 220 || /[\u0000-\u001f]/.test(title)) throw new Error('Enter a title of 1 to 220 characters.')
+  return title
+}
 const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])$/i
 
 export function sanitizeTitle(title: string): string {

@@ -23,5 +23,19 @@
 .thesis-grid ol li { padding: 5px 0; }
 .thesis-grid li span { font-size: 12px; text-align: center; width: 21px; line-height: 21px; border-radius: 6px; background: color-mix(in srgb, currentColor 7%, transparent); }
 .thesis-grid .thesis-review { margin-top: 16px; }
+.thesis-title { margin:16px 0 10px; padding-top:13px; border-top:1px solid var(--rule); font-size:16px; font-weight:600 }
+.thesis-title small,.thesis-grid li small { display:block; color:var(--ink-2); margin-bottom:6px; font-size:12px; font-weight:400 }
+.thesis-grid ol li button { min-width:0; text-align:left; overflow-wrap:anywhere }
+.thesis-grid li small { margin:0 0 0 auto; white-space:nowrap }
+.thesis-fields summary { font-size:13px; color:var(--pencil); cursor:pointer }
+.thesis-fields label,.thesis-reuse label { display:block; margin:12px 0 0; font-size:13px }
+.thesis-fields .input,.thesis-reuse .input { display:block; width:100%; margin:6px 0 0 }
+.thesis-picked { padding:14px; background:var(--bg); margin-top:13px; border:1px solid var(--rule); border-radius:9px; font-size:14px; font-weight:600 }
+.thesis-grid .thesis-picked p { margin:5px 0 8px }
+.review-context,.thesis-reuse label.review-context { display:flex; align-items:flex-start; gap:8px; line-height:1.45; font:13px/1.5 var(--sans); margin:12px 0 }
+.review-context input { flex:none; margin-top:3px; accent-color:var(--pencil) }
+.thesis-reuse button.btn { margin-top:12px }
+.thesis-saved,.thesis-batch { padding:14px 18px; margin-bottom:15px; display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:13px }
+.thesis-saved small { display:block; width:100%; color:var(--warn) }
 .thesis-tick { margin-left: auto; width: 16px; color: var(--ok); }
 @media(max-width:900px) { .thesis-grid { grid-template-columns: 1fr; } }

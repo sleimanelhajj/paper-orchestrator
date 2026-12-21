@@ -28,6 +28,27 @@ export const milestones = [
 ] as const
 
 export type ThesisKey = typeof milestones[number][0]
-export interface ThesisState { checked: ThesisKey[]; file?: string }
+export const thesisFields = {
+  title: 'Thesis title', author: 'Full name', degree: 'Degree and program', school: 'School',
+  defense: 'Defense month and year', abstract: 'Abstract', keywords: 'Keywords',
+  dedication: 'Dedication', acknowledgment: 'Acknowledgment'
+}
+export type ThesisDetails = Partial<Record<keyof typeof thesisFields, string>>
+export interface ThesisState { checked: ThesisKey[]; file?: string; details?: ThesisDetails }
 export type ThesisAction = { type: 'check'; key: ThesisKey; checked: boolean } | { type: 'link' } | { type: 'unlink' }
+  | { type: 'details'; details: ThesisDetails }
+export function checkedDetails(input: ThesisDetails): ThesisDetails {
+  const out: ThesisDetails = {}
+  for (const key of Object.keys(thesisFields) as (keyof ThesisDetails)[]) {
+    const value = input?.[key]
+    if (value == null) continue
+    const limit = ['abstract', 'dedication', 'acknowledgment'].includes(key) ? 12000 : 500
+    if (typeof value !== 'string' || value.length > limit) throw new Error('Check the length of ' + thesisFields[key] + '.')
+    if (value.trim()) out[key] = value.trim()
+  }
+  return out
+}
+export function isReviewTitle(title: string): boolean {
+  return !missingChapters([title]).includes('Literature review') || /^(related work|review of (the )?literature)$/i.test(title.trim())
+}
 export const validKey = (value: unknown): value is ThesisKey => milestones.some(([key]) => value === key)

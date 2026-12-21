@@ -68,6 +68,9 @@
   overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical;
 }
 .lib-card h2 button:hover { color: var(--pencil-ink); }
+.lib-card h2 button.edit-name { display:flex; align-items:flex-start; cursor:text; overflow:visible }
+.lib-card h2 .edit-name > span { white-space:normal; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical }
+.lib-card h2 .edit-name svg { margin-top:4px }
 .lib-byline { font-size: 12.5px; line-height: 19px; color: var(--ink-2); margin: 7px 0 12px; min-height: 38px; }
 .lib-byline p { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lib-byline p + p { color: var(--ink-3); }

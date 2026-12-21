@@ -5,7 +5,7 @@ import type { ProviderId, Role } from '../../../shared/ipc'
 
 /* ---------- page scaffolding ---------- */
 
-export function Page({ title, lead, actions, children }: { title: string; lead?: ReactNode; actions?: ReactNode; children: ReactNode }): JSX.Element {
+export function Page({ title, lead, actions, children }: { title: ReactNode; lead?: ReactNode; actions?: ReactNode; children: ReactNode }): JSX.Element {
   return (
     <div className="page">
       <header className="page-head">

@@ -14,7 +14,7 @@ import { DEFAULT_PROJECT } from '../shared/research'
 import { registerStudio } from './studio'
 import { registerReferences } from './references'
 import { registerPeer } from './peer'
-import { pauseRun, continueReview, resumeReview, cancelRun, listRuns, startRun, toolsDir } from './runs'
+import { pauseRun, continueReview, resumeReview, cancelRun, listRuns, renameRun, startRun, toolsDir } from './runs'
 
 async function overrides(): Promise<ToolOverrides> {
   const s = await loadSettings()
@@ -84,6 +84,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): void {
   ipcMain.handle(IPC.startRun, (e, req) => startRun(req, e.sender))
   ipcMain.handle(IPC.cancelRun, (_e, runId: string) => cancelRun(runId))
   ipcMain.handle(IPC.listRuns, () => listRuns())
+  ipcMain.handle(IPC.renameRun, (_, id, value) => renameRun(id, value))
   ipcMain.handle(IPC.openPath, async (_e, p: string) => {
     const err = await shell.openPath(p)
     if (err) throw new Error(err)

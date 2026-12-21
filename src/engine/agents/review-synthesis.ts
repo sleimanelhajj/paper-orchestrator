@@ -10,6 +10,7 @@ import { throwIfCancelled } from '../types'
 import { mapLimit } from '../util'
 import type { ReviewCheckpoint } from './review-checkpoint'
 import { checkDraft, originalPassages, reviewPassages } from './review-grounding'
+import { writeThesisReview } from './thesis-synthesis'
 import type { readContext } from '../context'
 
 const writing: Record<ReviewFormat,string> = {
@@ -47,7 +48,7 @@ export async function synthesizeReview(options: ReviewOptions, studies: Study[],
   const format = options.reviewFormat ?? suggestedFormat(topic)
   const audit = options.thorough || format !== 'review'
   log.stage('writing', 'running', 'Comparing ' + studies.length + ' sources')
-  const budget = Math.min(audit ? 5 : 3, Math.max(2, Math.floor(92 / studies.length)))
+  const budget = format==='thesis' ? 6 : Math.min(audit ? 5 : 3, Math.max(2, Math.floor(92 / studies.length)))
   const sources = await mapLimit(studies, 2, async (study, index) => {
     throwIfCancelled(signal)
     await recoverPassages(study, reader)
@@ -57,6 +58,14 @@ export async function synthesizeReview(options: ReviewOptions, studies: Study[],
   })
   if (!sources.some(p => p.passages.length)) throw new Error('No original passages are readable. Attach a text-based PDF or choose other sources.')
   const payload = { topic, focus, format, context, sources }
+  if (format==='thesis') {
+    const readable=sources.filter(s=>s.passages.length)
+    const chars=readable.reduce((n,s)=>n+s.passages.reduce((k,p)=>k+p.text.length,0),0)
+    if(readable.length>=3 && (chars>=1500 || readable.length>=5)) {
+      return writeThesisReview(payload, options.thesisSections ?? 5, reader, checkpoint, requirements, skills)
+    }
+    log.warn('Too little distinct evidence for a multi-section thesis chapter. Writing a shorter, checked synthesis. Add relevant full texts for more depth.')
+  }
   const fingerprint = hash(JSON.stringify([2, payload]))
   const restored = state.draft?.sources === fingerprint ? state.draft : undefined
   let { sections, rejected } = checkDraft(restored, sources)

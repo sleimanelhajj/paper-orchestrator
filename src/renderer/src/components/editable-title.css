@@ -1,0 +1,12 @@
+.edit-name { background: none; color: inherit; display:inline-flex; align-items:center; gap:7px; max-width:100%; border:none; text-align:left; padding:1px 0; font:inherit; cursor:text; vertical-align:middle }
+.edit-name > span { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; min-width:0 }
+.edit-name svg { color:var(--ink-2); flex:none; opacity:.65 }
+.edit-name:hover, .edit-name:focus-visible, .edit-name:hover svg { color:var(--pencil); opacity:1 }
+.edit-field { display:inline-grid; width:100%; min-width:0; gap:4px }
+.edit-field input.input { min-width:0; font:500 14px var(--sans); height:34px }
+.edit-field small { color:var(--red); font:12px var(--sans) }
+.page-head > div:first-child { min-width:0 }
+.runlist .row:has(.edit-field) .t { overflow:visible; white-space:normal }
+.dash-panel .dash-entry .edit-name { width:100%; font-weight:600 }
+.dash-panel .dash-entry .edit-name > span { display:block; flex:0 1 auto }
+.dash-panel .dash-entry .open-recent { display:grid; place-items:center; border:0; padding:7px; background:none; color:var(--pencil); cursor:pointer }

@@ -62,7 +62,7 @@ function addProject(b: Book, id: string): void {
 
 async function cited(run: RunSummary, sourceIds: Map<number, string>): Promise<Claim[]> {
   const out: Claim[] = []
-  function record(text: unknown, references: number[], support?: unknown): void {
+  function record(text: unknown, references: number[], support?: unknown, heading?: string): void {
     const ids = Array.from(new Set(references.map(n => sourceIds.get(n)).filter((id): id is string => !!id)))
     if (!clean(text) || !ids.length) return
     const passages: Passage[] = []
@@ -73,12 +73,12 @@ async function cited(run: RunSummary, sourceIds: Map<number, string>): Promise<C
         passages.push({ articleId, location: clean(ref.location), text: clean(ref.quote) })
       }
     }
-    out.push({ runId: run.runId, text: clean(text), ids, ...(passages.length ? { passages } : {}) })
+    out.push({ runId: run.runId, text: clean(text), ids, ...(passages.length ? { passages } : {}), ...(clean(heading) ? {heading:clean(heading)} : {}) })
   }
   const sections = await array(join(run.runDir, 'claims.json'))
   for (const s of sections) {
     if (!Array.isArray(s?.paragraphs)) continue
-    for (const p of s.paragraphs) if (Array.isArray(p?.sources)) record(p.text, p.sources, p.support)
+    for (const p of s.paragraphs) if (Array.isArray(p?.sources)) record(p.text, p.sources, p.support, s.heading)
   }
   if (out.length || run.kind !== 'review') return out
   // Legacy reviews have reference numbers in Markdown. Never infer them from title order.
@@ -249,6 +249,11 @@ export class ResearchStore {
     return this.commit(async db => {
       let changed = false
       for (const r of runs) if (await this.syncRun(db, r)) changed = true
+      const titles = new Map(runs.map(r => [r.runId, r.title]))
+      for (const a of db.articles) for (const r of a.runs) {
+        const title = titles.get(r.id)
+        if (title && r.title !== title) { r.title = title; changed = true }
+      }
       return { result: await this.view(db), changed }
     })
   }
@@ -291,6 +296,22 @@ export class ResearchStore {
             if (!p) throw new Error('Project unavailable.')
             Object.assign(p, { name, memory })
           } else db.projects.push({ id: randomUUID(), name, memory, createdAt: Date.now() })
+          break
+        }
+        case 'analysisTitle': {
+          const item = db.results.find(r=>r.id===a.id && r.projectId===a.projectId)
+          if (!item) throw new Error('Select an analysis in this project.')
+          const title = clean(a.value)
+          if (!title || title.length>220) throw new Error('Enter a title of 1 to 220 characters.')
+          item.displayTitle = title
+          break
+        }
+        case 'displayTitle': {
+          const book = get(a.id)
+          const title = clean(a.value)
+          if (!title || title.length > 500) throw new Error('Enter a library title of 1 to 500 characters.')
+          if (title === book.title) delete book.displayTitle
+          else book.displayTitle = title
           break
         }
         case 'star': get(a.id).starred = !!a.value; break

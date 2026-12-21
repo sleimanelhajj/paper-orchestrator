@@ -60,7 +60,7 @@ export default function ResearchProvider({ children }: { children: ReactNode }):
       if (request === version.current) setLoading(false)
     }
   }, [])
-  useEffect(() => { void refresh() }, [refresh, completed])
+  useEffect(() => { void refresh() }, [refresh, completed, state.runTitles])
   const setProject = useCallback((id: string) => {
     localStorage.setItem('research.project', id)
     change(id)

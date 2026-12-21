@@ -16,10 +16,15 @@ export default function ReviewScreen(): JSX.Element {
   const selection = useSkillSelection()
   const [topic, setTopic] = useProjectField('review.topic', '')
   const [format, setFormat] = useProjectField<ReviewFormat | undefined>('review.format', undefined)
+  const [depth, setDepth] = useProjectField<3|5|7>('review.depth',5)
   const reviewFormat = format ?? suggestedFormat(topic)
   useEffect(() => {
     if (state.thesisRequest?.target !== 'review') return
-    if (state.thesisRequest.projectId === project.id) setFormat('thesis')
+    if (state.thesisRequest.projectId === project.id) {
+      setFormat('thesis')
+      const title=state.thesisRequest.thesisTitle
+      if(!topic.trim() && title && title!==project.name) setTopic(title)
+    }
     dispatch({ t: 'fromThesis' })
   }, [state.thesisRequest, dispatch, project.id, setFormat])
   const [previous, setPrevious] = useState('')
@@ -60,7 +65,7 @@ export default function ReviewScreen(): JSX.Element {
     try {
       const runId = await window.api.startRun({ kind: 'review', skillIds: selection.ids, topic: topic.trim(), contextDir: contextDir.trim().replace(/^"|"$/g, ''), ...sources, localOnly,
         projectId: project.id, downloadPdfs: localOnly || sources.downloadPdfs, thorough, deep: deep && !localOnly, fullTextOnly: (localOnly || !!sources.downloadPdfs) && fullTextOnly, researchCutoff: localOnly ? new Date().toISOString().slice(0, 7) : cutoff,
-        reviewFormat, fromYear: !localOnly && start ? Number(start) : undefined, maxSources: size, provider: choice, outputDir })
+        reviewFormat, thesisSections:reviewFormat==='thesis'?depth:undefined, fromYear: !localOnly && start ? Number(start) : undefined, maxSources: size, provider: choice, outputDir })
       dispatch({ t: 'runStarted', runId, title: topic.trim().replace(/\s+/g, ' ').slice(0, 140), meta: { kind: 'review', provider: choice, projectId: project.id,
         template: formats[reviewFormat].title + ' · ' + (localOnly ? 'Local PDFs' : deep ? 'Deep research' : thorough ? 'Thorough' : 'Quick') + ' · Up to ' + size + ' sources', skills: selection.names, outputDir } })
     } catch (e) {
@@ -86,6 +91,13 @@ export default function ReviewScreen(): JSX.Element {
               {!topic && previous && <button className="link" onClick={() => setTopic(previous)}>Use last prompt</button>}
             </div>
           </Field>
+          {reviewFormat==='thesis' && <Field label="Chapter depth" htmlFor="thesis-depth"
+            hint="Each section gets a separate draft and evidence check. More sections use more AI time. Thin evidence may produce a shorter review.">
+            <select id="thesis-depth" className="input" value={depth} onChange={e=>setDepth(Number(e.target.value) as 3|5|7)}>
+              <option value="3">Focused · 3 sections</option><option value="5">Standard · 5 sections</option>
+              <option value="7">Extended · 7 sections</option>
+            </select>
+          </Field>}
           <Field label="Context folder (optional)" htmlFor="context-dir" hint={contextDir
             ? 'Your provider receives excerpts from up to 30 files. Keep sensitive files out. Use Add PDFs for papers you want cited.'
             : 'Use notes, data, Word files or PDFs as background for the review.'}>

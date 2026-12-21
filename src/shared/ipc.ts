@@ -93,6 +93,7 @@ export interface ReviewSources extends SourceOptions {
 
 export interface ReviewOptions extends ReviewSources {
   reviewFormat?: 'review' | 'paper' | 'thesis'
+  thesisSections?: 3 | 5 | 7
   deep?: boolean
   thorough?: boolean
   fullTextOnly?: boolean
@@ -212,6 +213,7 @@ export interface PaperApi {
   startRun(req: StartRunRequest): Promise<string> // returns runId
   cancelRun(runId: string): Promise<void>
   listRuns(): Promise<RunSummary[]>
+  renameRun(id: string, title: string): Promise<string>
   openPath(p: string): Promise<void>
   onRunEvent(cb: (e: RunEvent) => void): () => void
   askHelp(question: string, provider: ProviderId, screen?: string, history?: { question: string; answer: string }[]): Promise<string>
@@ -251,6 +253,7 @@ export const IPC = {
   startRun: 'run:start',
   cancelRun: 'run:cancel',
   listRuns: 'run:list',
+  renameRun: 'run:rename',
   openPath: 'shell:openPath',
   runEvent: 'run:event',
   askHelp: 'help:ask',

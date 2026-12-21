@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { BookOpen, Check, Download, FilePenLine, History, Plus, Save, Sparkles, Square, X } from 'lucide-react'
 import { available, chooseProvider, providerStatus, PROVIDERS } from '../../../shared/providers'
 import type { Chapter, StudioTurn } from '../../../shared/studio'
-import { missingChapters } from '../../../shared/thesis'
+import { isReviewTitle, missingChapters } from '../../../shared/thesis'
 import type { ProviderId } from '../../../shared/ipc'
 import { useStore } from '../store'
 import { errorMessage, useResearch } from '../research'
@@ -11,7 +11,7 @@ import './writer.css'
 
 const count = (text: string): number => text.match(/\S+/g)?.length ?? 0
 const date = (ms: number): string => new Date(ms).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-const version = ({ title, body, sources }: Chapter): Revision => ({ title, body, sources })
+const version = ({ title, body, sources, reviewRunId }: Chapter): Revision => ({ title, body, sources, reviewRunId })
 
 function Sources({ items }: { items: Chapter['sources'] }): JSX.Element | null {
   const { articles } = useResearch()
@@ -56,7 +56,7 @@ export default function Writer(): JSX.Element {
 }
 
 function ProjectWriter(): JSX.Element {
-  const { project } = useResearch()
+  const { project, update } = useResearch()
   const { state, dispatch } = useStore()
   const [writes] = useState(() => new ChapterWrites((item, snapshot) => window.api.studio.saveChapter(item, snapshot)))
   const [chapters, setChapters] = useState<Chapter[]>([])
@@ -73,6 +73,10 @@ function ProjectWriter(): JSX.Element {
   const [provider, setProvider] = useState<ProviderId>()
   const [prompts, setPrompts] = useState<Record<string, string>>({})
   const [asking, setAsking] = useState('')
+  const [useReview, setUseReview] = useState(true)
+  const [batch, setBatch] = useState('')
+  const stopBatch = useRef(false)
+  const linkedReview = chapters.find(c => c.reviewRunId && c.body.trim()) ?? chapters.find(c=>isReviewTitle(c.title) && c.body.trim())
   const [proposals, setProposals] = useState<Record<string, { base: Chapter; turn: StudioTurn }>>({})
   const [preview, setPreview] = useState<{ mode: 'history' | 'proposal'; revision: Revision }>()
   const title = useRef<HTMLInputElement>(null)
@@ -100,6 +104,7 @@ function ProjectWriter(): JSX.Element {
     }).finally(() => { if (live) setLoading(false) })
     return () => {
       live = false
+      stopBatch.current = true
       if (latest.current && latest.current !== submitted.current) void writes.write(latest.current).catch(() => {})
     }
   }, [project.id, writes])
@@ -139,19 +144,48 @@ function ProjectWriter(): JSX.Element {
     }
     setPanel('draft')
   }
+  useLayoutEffect(() => {
+    if (state.screen==='thesis' && dirty && draft && !busy) void save(draft).catch(e=>setError(errorMessage(e)))
+  }, [state.screen])
   useEffect(() => {
     if (state.thesisRequest?.target !== 'writer' || loading || busy) return
+    const request = state.thesisRequest
     dispatch({ t: 'fromThesis' })
     if (state.thesisRequest.projectId !== project.id || loadFailed) return
+    if (request.chapterId && !request.reviewId) {
+      const item=chapters.find(c=>c.id===request.chapterId)
+      if(item && item.id!==draft?.id) void action(()=>switchChapter(item))
+      return
+    }
+    if(asking || batch) { setError('Wait for the current draft or stop it before changing the outline.'); return }
     void action(async () => {
       const current = draft ? await save(draft) : undefined
-      const titles = chapters.map(c => c.id === current?.id ? current.title : c.title)
-      const missing = missingChapters(titles)
+      const all = chapters.map(c => c.id === current?.id ? current : c)
+      let review = request.reviewId ? all.find(c=>c.id===request.chapterId) ?? all.find(c=>c.reviewRunId || isReviewTitle(c.title)) : undefined
+      const incoming = request.reviewId ? await window.api.studio.reviewChapter(request.reviewId) : undefined
+      if (incoming && review?.body.trim() && review.body !== incoming.body && !window.confirm(
+        'Replace “'+review.title+'” with this review? Your current text will be saved in Versions.')) return
+      if (incoming) {
+        const ids = [...new Set(incoming.sources.map(s=>s.articleId))]
+        await update({type:'share', ids, projectId:project.id})
+      }
+      const missing = missingChapters(all.map(c => c.title)).filter(t=>!(review || all.some(c=>c.reviewRunId)) || t!=='Literature review')
       let first: Chapter | undefined
       for (const heading of missing) {
         const item = await save({ id: crypto.randomUUID(), projectId: project.id, title: heading,
           body: '', sources: [], versions: [], updatedAt: 0 })
+        all.push(item)
+        if(heading==='Literature review') review=item
         first ??= item
+      }
+      if(incoming && review) {
+        const inserted = await save(review, { title:review.title, body:incoming.body, sources:incoming.sources, reviewRunId:request.reviewId })
+        assign(inserted); discard(inserted.id); setPanel('draft'); setUseReview(true)
+        const notice='Review added with '+new Set(inserted.sources.map(s=>s.articleId)).size+' cited papers. '+
+          (incoming.legacy?'Some older references need manual verification. ':'')
+        setNotice(notice+'Other chapters can use this review as context.')
+        if(request.propose) void draftFromReview(all, inserted, request.thesisTitle || project.name, notice)
+        return
       }
       if (first) assign(first)
       setPanel('draft')
@@ -160,17 +194,34 @@ function ProjectWriter(): JSX.Element {
     })
   }, [state.thesisRequest, project.id, loading, busy, loadFailed])
 
-  async function suggest(base: Chapter): Promise<void> {
-    if (!prompt.trim() || asking) return
+  async function draftFromReview(list: Chapter[], review: Chapter, thesis: string, notice: string) {
+    const pending = list.filter(c=>c.id!==review.id && !c.body.trim() && /^(Introduction|Discussion|Conclusion)$/i.test(c.title))
+    if(!pending.length) { setNotice(notice+'No empty Introduction, Discussion or Conclusion chapters need drafts.'); return }
+    stopBatch.current=false
+    let completed=0
+    for(const item of pending) {
+      if(stopBatch.current) break
+      setBatch('Drafting '+item.title+' · '+(completed+1)+' of '+pending.length)
+      const instruction='Write the '+item.title+' for the thesis “'+thesis+'”. Ground the argument in the review, compare relevant evidence and connect it to the thesis question. Discuss implications of prior work only where the student has not supplied findings. Avoid repeating the literature review or implying experiments were performed.'
+      if (!await suggest(item,instruction,review)) break
+      completed++
+    }
+    setBatch('')
+    setNotice(notice+completed+' proposals ready. Choose a chapter marked Draft ready to compare. Methods and results need your own research.')
+  }
+  async function suggest(base: Chapter, instruction=prompt, context=useReview ? linkedReview : undefined): Promise<boolean> {
+    if (!instruction.trim() || asking) return false
     setAsking(base.id); setError(''); setNotice('')
     try {
       const turn = await window.api.studio.ask({
         mode: 'draft', projectId: project.id, provider: selectedProvider, chapter: base.body,
-        prompt: 'Chapter “' + base.title + '”. Return the complete revised chapter body only. ' + prompt.trim()
+        reviewChapterId: context && context.id!==base.id ? context.id : undefined,
+        prompt: 'Chapter “' + base.title + '”. Return the complete revised chapter body only. ' + instruction.trim()
       })
       if (!turn.answer.trim() || turn.answer.length > 160000) throw new Error('No usable draft returned. Try requesting a shorter chapter.')
       setProposals(prev => ({ ...prev, [base.id]: { base, turn } }))
-    } catch (e) { setError(errorMessage(e)) } finally { setAsking('') }
+      return true
+    } catch (e) { setError(errorMessage(e)); return false } finally { setAsking('') }
   }
   function discard(id: string): void {
     setProposals(previous => {
@@ -182,6 +233,8 @@ function ProjectWriter(): JSX.Element {
   const blocked = busy || loading || loadFailed
   const totalWords = chapters.reduce((n, c) => n + count(c.id === draft?.id ? draft.body : c.body), 0)
   return <div className="page writer">
+    {batch && <div className="card thesis-batch" role="status">{batch}
+      <button className="btn sm" onClick={()=>{stopBatch.current=true;void window.api.studio.cancel(project.id)}}>Stop drafting</button></div>}
     <header className="writer-header"><div><h1>Writer</h1>
       <p>{chapters.length} {chapters.length === 1 ? 'chapter' : 'chapters'} · {totalWords.toLocaleString()} words in {project.name}</p></div>
       <button className="btn" disabled={!draft || blocked} onClick={() => void action(async () => {
@@ -205,7 +258,8 @@ function ProjectWriter(): JSX.Element {
           {chapters.map((chapter, i) => {
             const item = chapter.id === draft?.id ? draft : chapter
             return <button key={chapter.id} disabled={blocked} aria-current={chapter.id === draft?.id ? 'true' : undefined}
-              onClick={() => { if (chapter.id !== draft?.id) void action(() => switchChapter(chapter)) }}>
+              onClick={() => { if (chapter.id !== draft?.id) void action(() => switchChapter(chapter))
+                else { title.current?.focus(); title.current?.select() } }}>
               <small>{String(i + 1).padStart(2, '0')}</small>
               <span>{item.title || 'Untitled chapter'}<small>{count(item.body).toLocaleString()} words
                 {asking === item.id ? ' · Drafting…' : proposals[item.id] ? ' · Draft ready' : ''}</small></span>
@@ -239,6 +293,9 @@ function ProjectWriter(): JSX.Element {
             <header><button aria-pressed={panel === 'draft'} onClick={() => setPanel('draft')}><Sparkles/>Draft with AI</button>
               <button aria-pressed={panel === 'history'} onClick={() => setPanel('history')}><History/>Versions ({active?.versions.length ?? 0})</button></header>
             {panel === 'draft' ? <>
+              {linkedReview && linkedReview.id!==draft.id && <label className="review-context">
+                <input type="checkbox" checked={useReview} onChange={e=>setUseReview(e.target.checked)}/>
+                Use “{linkedReview.title}” and its linked papers as AI context</label>}
               <textarea className="input" aria-label="Drafting instructions" value={prompt} maxLength={11500}
                 placeholder="Describe the argument, evidence or revision you want to see."
                 onChange={e => setPrompts({ ...prompts, [draft.id]: e.target.value })}/>

@@ -28,8 +28,18 @@ export const GUIDES = [
   },
   {
     group: 'Writing', title: 'How do I prepare an LAU master’s thesis?',
-    body: 'Under Write paper, choose Thesis and Get Word template. Save a copy from Lebanese American University Libraries, then select Link Word file. Create outline adds six suggested chapters in Manuscript. If you have chapters, Add missing chapters keeps your existing work. Write literature review chapter opens Literature review in thesis mode. Check the evidence, transfer your text to Word and verify each checklist item. Linking saves a local path. The app does not fill out the Word file or submit your thesis.',
+    body: 'Open Write paper and choose Thesis. Get Word template opens the Lebanese American University Libraries download. Link a fresh copy that still has the sample chapters. Edit the thesis title and title page fields, then create an outline or use a saved review. In Manuscript enter ## for section headings and ### for subsections. Select Export LAU Word and choose a new file name. Update the table of contents in Word. Check citations, missing details, forms and signatures yourself. The app keeps the linked file unchanged and never submits your work.',
     screen: 'thesis', link: 'Open Thesis'
+  },
+  {
+    group: 'Writing', title: 'How do I reuse a saved literature review in a thesis?',
+    body: 'In Write paper → Thesis choose a completed review by name. Use review in thesis adds its cited papers to the project, inserts the reviewed text into Manuscript and keeps the original run. Replacing a written chapter saves its previous version. You can request AI proposals for an empty introduction, discussion and conclusion. Review them in Manuscript and supply your own methods and results. Draft with AI can use the literature review as context for other chapters.',
+    screen: 'thesis', link: 'Choose a review'
+  },
+  {
+    group: 'Workspace', title: 'How do I rename a run or saved analysis?',
+    body: 'Click the title beside the pencil. Press Enter or click away to save. Press Esc to cancel. Run names also change in the library and the thesis picker. Renaming keeps prompts, folders and original research records. Library names are personal labels. Published titles remain in references. Use Paper details to see the original title.',
+    screen: 'runs', link: 'Open Runs'
   },
   {
     group: 'Writing', title: 'How do I write a manuscript one chapter at a time?',
@@ -48,7 +58,7 @@ export const GUIDES = [
   },
   {
     group: 'Workspace', title: 'How do I recover a missing paper?',
-    body: 'In Library, select Needs full text. Open the paper title to inspect the record. Choose Retry download for a web paper or Attach PDF for a copy you have permission to use. Verify the title and DOI before attaching. The saved review still reflects the original evidence. Start a new review to incorporate recovered material.',
+    body: 'In Library, select Needs full text. Choose Paper details to inspect the record. Choose Retry download for a web paper or Attach PDF for a copy you have permission to use. Verify the title and DOI before attaching. The saved review still reflects the original evidence. Start a new review to incorporate recovered material.',
     screen: 'library', link: 'Find missing papers'
   },
   {
@@ -113,7 +123,7 @@ export const GUIDES = [
   },
   {
     group: 'Writing', title: 'How do I write a thesis literature review or related work section?',
-    body: 'In Literature review, open Search & synthesis. Under Write as, choose Thesis chapter or Paper section. Describe the research question, scope and length in Review prompt. Provide your outline or existing chapter as optional background. A second AI pass checks the draft against the supplied passages. Open Word draft to edit the result. The run folder includes review.tex and references.bib for LaTeX. Open review shows a linked report with source quotations. Verify the interpretation and missing metadata yourself.',
+    body: 'In Literature review, open Search & synthesis. Under Write as, choose Thesis chapter or Paper section. Describe the research question, scope and length in Review prompt. Provide your outline or existing chapter as optional background. For a thesis chapter choose a target of three, five or seven sections. Each section is drafted and checked against the original passages when enough evidence is available. Thin evidence leads to a shorter synthesis. Check the coverage notice in the linked report. Open Word draft to edit the result. The run folder includes review.tex and references.bib for LaTeX. Open review shows a linked report with source quotations. Verify the interpretation and missing metadata yourself.',
     screen: 'review', link: 'Open Literature review'
   },
   {

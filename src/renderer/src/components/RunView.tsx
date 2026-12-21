@@ -1,3 +1,4 @@
+import { RunTitle } from './EditableTitle'
 import { useEffect, useRef, useState } from 'react'
 import { Pause, Play } from 'lucide-react'
 import type { Counter } from '../../../shared/research'
@@ -184,7 +185,7 @@ export default function RunView(): JSX.Element {
 
   return (
     <Page
-      title={run.title}
+      title={<RunTitle id={run.runId} value={run.title}/>}
       lead={lead}
       actions={
         active && (

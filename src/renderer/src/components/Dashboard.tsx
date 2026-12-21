@@ -1,3 +1,4 @@
+import { EditableTitle, RunTitle } from './EditableTitle'
 import { available, chooseProvider } from '../../../shared/providers'
 import { useEffect, useState } from 'react'
 import { Activity, ArrowRight, ArrowUpRight, BookOpenText, ChevronRight, CircleCheck, FileCheck2,
@@ -15,7 +16,7 @@ const format = (n: number): string => new Date(n).toLocaleDateString(undefined, 
 
 export default function Dashboard({ edit }: { edit: () => void }): JSX.Element {
   const { state, dispatch } = useStore()
-  const { project, articles, workspace, loading, setSearch, openAnalysis, setLibraryScope } = useResearch()
+  const { project, articles, workspace, loading, setSearch, openAnalysis, setLibraryScope, update } = useResearch()
   const [runs, setRuns] = useState<RunSummary[]>([])
   const [error, fail] = useState('')
   const runKey = Object.values(state.runs).map(r => r.runId + (r.done ? 'done' : '')).join()
@@ -46,7 +47,8 @@ export default function Dashboard({ edit }: { edit: () => void }): JSX.Element {
     <header className="dash-head">
       <div><h1>Dashboard</h1>
         <p>{loading ? 'Loading your library…' : intro ? 'Start your first review or bring your own papers.' :
-          'Your research activity and saved evidence in ' + project.name + '.'}</p>
+          <>Your research activity and saved evidence in <EditableTitle label="project" value={project.name} limit={80}
+            save={name=>update({type:'project',id:project.id,name,memory:project.memory})}/></>}</p>
       </div>
       <div><button className="btn" onClick={() => go('peer')}><FileCheck2 size={16} />Review my draft</button>
         <button className="btn" onClick={() => go('new')}><FilePenLine size={16} />New paper</button>
@@ -54,7 +56,7 @@ export default function Dashboard({ edit }: { edit: () => void }): JSX.Element {
     </header>
     {error && <div role="alert" className="alert">{error}</div>}
     {active && <section className="dash-live card">
-      <header><Activity size={18} /><b>{active.stopping ? 'Stopping…' : active.paused ? 'Paused' : stage || 'In progress'}</b><span title={active.title}>{active.title}</span>
+      <header><Activity size={18} /><b>{active.stopping ? 'Stopping…' : active.paused ? 'Paused' : stage || 'In progress'}</b><span><RunTitle id={active.runId} value={active.title}/></span>
         <button className="btn sm" disabled={active.stopping} onClick={() => void window.api.pauseRun(active.runId, !active.paused).catch(e => fail(errorMessage(e)))}>
           {active.paused ? <Play size={13} /> : <Pause size={13} />}{active.paused ? 'Resume' : 'Pause'}</button>
         <button className="btn sm primary" onClick={() => go('run', active.runId)}>View run <ArrowRight size={14} /></button>
@@ -88,18 +90,19 @@ export default function Dashboard({ edit }: { edit: () => void }): JSX.Element {
           {articles.slice().sort((a,b) => b.addedAt - a.addedAt).slice(0,4).map(a =>
             <button className="dash-entry" key={a.id} onClick={() => { go('library'); setSearch(a.title) }}>
               <span className="dash-doc"><BookOpenText size={17} /></span>
-              <span><b title={a.title}>{a.title}</b><small>{[a.year, a.venue || (a.origin === 'local' ? 'Imported PDF' : 'Web source'), a.access].filter(Boolean).join(' · ')}</small></span>
+              <span><b title={a.title}>{a.displayTitle ?? a.title}</b><small>{[a.year, a.venue || (a.origin === 'local' ? 'Imported PDF' : 'Web source'), a.access].filter(Boolean).join(' · ')}</small></span>
               <ChevronRight size={15} />
             </button>)}
         </section>
         <section className="card dash-panel">
           <header><h2>Recent runs</h2><button className="link" onClick={() => go('runs')}>All runs <ArrowRight size={14}/></button></header>
           {!runs.length && <p className="dash-note">Your first research run will appear here.</p>}
-          {runs.slice(0,3).map(r => <button className="dash-entry" key={r.runId} onClick={() => r.status === 'running' ? go('run', r.runId) : canResumeReview(r) ? go('runs') : open(r)}>
+          {runs.slice(0,3).map(r => <div className="dash-entry" key={r.runId}>
             <span className="dash-doc">{r.kind === 'review' ? <FileSearch size={17} /> : <FilePenLine size={17} />}</span>
-            <span><b title={r.title}>{r.title}</b><small>{r.kind === 'review' ? 'Review' : 'Paper'} · {format(r.startedAt)} · {canResumeReview(r) ? 'Resume in Runs' : r.status === 'done' ? 'Completed' : r.status}</small></span>
-            {r.status === 'running' ? <Activity size={15} /> : canResumeReview(r) ? <ChevronRight size={15} /> : <FolderOpen size={15}/>}
-          </button>)}
+            <span><RunTitle id={r.runId} value={r.title}/><small>{r.kind === 'review' ? 'Review' : 'Paper'} · {format(r.startedAt)} · {canResumeReview(r) ? 'Resume in Runs' : r.status === 'done' ? 'Completed' : r.status}</small></span>
+            <button className="open-recent" title="Open run" aria-label={'Open run ' + r.title} onClick={() => r.status === 'running' ? go('run', r.runId) : canResumeReview(r) ? go('runs') : open(r)}>
+            {r.status === 'running' ? <Activity size={15} /> : canResumeReview(r) ? <ChevronRight size={15} /> : <FolderOpen size={15}/>}</button>
+          </div>)}
         </section>
       </div>
       <div>

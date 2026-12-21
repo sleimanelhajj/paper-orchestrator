@@ -18,6 +18,7 @@ export interface StudioNote {
   updatedAt: number
 }
 export interface StudioQuery {
+  reviewChapterId?: string
   projectId: string
   prompt: string
   provider?: ProviderId
@@ -36,15 +37,18 @@ export interface StudioTurn {
   createdAt: number
 }
 export interface Chapter {
+  reviewRunId?: string
   id: string
   projectId: string
   title: string
   body: string
   sources: Passage[]
   updatedAt: number
-  versions: { title: string; body: string; sources: Passage[]; savedAt: number }[]
+  versions: { title: string; body: string; sources: Passage[]; savedAt: number; reviewRunId?: string }[]
 }
 export interface StudioApi {
+  reviewChapter(runId: string): Promise<{ body: string; sources: Passage[]; legacy: boolean }>
+  exportThesis(projectId: string): Promise<{ file: string; references: number; warnings: string[] } | null>
   thesis(projectId: string, action?: ThesisAction): Promise<ThesisState>
   pages(projectId: string, id: string): Promise<Passage[]>
   pdf(projectId: string, id: string): Promise<Uint8Array>

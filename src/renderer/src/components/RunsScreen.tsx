@@ -1,3 +1,4 @@
+import { RunTitle } from './EditableTitle'
 import { useEffect, useState } from 'react'
 import type { RunSummary } from '../../../shared/ipc'
 import { DEFAULT_PROJECT } from '../../../shared/research'
@@ -74,7 +75,7 @@ export default function RunsScreen(): JSX.Element {
             return (
               <div key={r.runId} className="row">
                 <div style={{ minWidth: 0 }}>
-                  <div className="t" title={r.title}>{r.title}</div>
+                  <div className="t"><RunTitle id={r.runId} value={r.title}/></div>
                   <div className="d">{r.kind === 'review' ? 'Literature review' : 'Paper'} · {new Date(r.startedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</div>
                   {resumable && <div className="d">{busy ? 'Finish the active run before resuming.' : 'Resume in this folder using saved progress.'}</div>}
                 </div>

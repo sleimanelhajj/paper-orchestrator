@@ -46,10 +46,16 @@ Windows Package Manager installs Codex, Claude Code, MiKTeX and missing Python. 
 ### Prepare an LAU master’s thesis
 
 1. Select your project and open **Write paper → Thesis**. **Get Word template** opens the [LAU Libraries Word download](https://libraries.lau.edu.lb/files/Thesis%20Template.docx) in your browser. If the download changes, visit [LAU Thesis Support](https://libraries.lau.edu.lb/research-support/research-basics/thesis-support.php).
-2. Save a working copy. **Link Word file** stores its path locally for this project. **Unlink** removes the shortcut and keeps the original file. Linking alone never uploads or edits the file.
-3. Choose **Create outline** to start six suggested chapters in **Manuscript**. If a manuscript already exists, **Add missing chapters** appends unmatched titles and keeps existing text. Adjust the chapter names and order with your advisor.
-4. Use **Write literature review chapter** to open Literature review in thesis mode. Choose your sources and verify citations before using the draft.
-5. Transfer reviewed text into your working copy in Word. Use the checklist to track your progress. Verify forms, signatures and final PDF layout against the [formatting guide](https://libraries.lau.edu.lb/images/Thesis_Formatting_Guidelines.pdf) and [master’s guidelines](https://libraries.lau.edu.lb/files/LAU_Master_Thesis_Guidelines.pdf). The app does not certify compliance or submit your work.
+2. Choose **Link Word file** and select the downloaded .docx with the sample chapters still in place. Only the local path is linked. Choose a thesis title and expand **Title page, abstract and optional pages** to add details. You can finish missing fields later in Word.
+3. Use **Create outline** to begin six editable chapters, or use **Saved literature review** to choose an existing review by name. Select **Use review in thesis** to insert its text, headings and linked passages into Manuscript. The app adds cited papers to this project when you reuse work across projects. The original run stays available. Replacing an existing review chapter saves its previous text in Versions.
+4. For a new review, choose **Write literature review chapter**. Specify your question, debates, methods and exclusions. Pick 3, 5 or 7 sections. The AI plans themes, compares the studies, writes each section and checks its quotations. Small evidence sets may produce a shorter synthesis. Open the report to check coverage, cited passages and missing metadata. A matching quote alone cannot verify an interpretation.
+5. Optionally ask for AI proposals for the empty Introduction, Discussion and Conclusion chapters. Your provider receives the thesis title, review context, project notes and source excerpts. In **Manuscript**, choose each chapter marked **Draft ready**, compare and apply only the changes you want. Supply your methods and results. You can also include the saved review when drafting another chapter. Save important work before closing the app.
+6. Type `## Heading` for a main section and `### Heading` for a subsection. Keep each citation number with its supporting passage. **Export LAU Word** creates a new file from the linked template using the saved chapters, with one numbered bibliography across the document. Give each export a new file name. The file is a snapshot. Later edits in Word stay in that copy.
+7. In Word, accept the field update or click the table of contents and choose **Update Table → Update entire table**. Check the forms, signatures, references, figures and final PDF against the [formatting guide](https://libraries.lau.edu.lb/images/Thesis_Formatting_Guidelines.pdf) and [master’s guidelines](https://libraries.lau.edu.lb/files/LAU_Master_Thesis_Guidelines.pdf). You remain responsible for submission.
+
+### Rename saved work
+
+Choose a title with a pencil to edit it. Press Enter or click elsewhere to save. Press Esc to cancel. You can rename projects, runs, library cards, saved analyses, draft reviews and the thesis itself. Renaming a run preserves its prompt and folder. Library titles are labels for browsing. Citations keep the original published titles.
 
 ### Organize your project
 
@@ -59,7 +65,7 @@ Each project keeps its own draft inputs until the app closes. Press **Ctrl+K** t
 
 1. In **Library**, choose **Import PDFs** to add up to 40 readable PDFs at a time. Papers from completed runs also appear here. The library keeps local copies of available articles separately from the original output folders.
 2. Search the grid by title, author, DOI or run. Use the access filters, sort control and stars to narrow the results. At the bottom, switch pages or choose 6, 12 or 24 papers per page.
-3. Click a title to inspect its abstract and available reading notes. In **Needs full text**, use **Retry download** for a web record or **Attach PDF** to supply a copy you can share. Confirm that the title and DOI match. A recovered article does not change an existing review. Run a new review to use it.
+3. Open **Paper details** using the arrow on a card to inspect its abstract and available reading notes. In **Needs full text**, use **Retry download** for a web record or **Attach PDF** to supply a copy you can share. Confirm that the title and DOI match. A recovered article does not change an existing review. Run a new review to use it.
 4. Select papers and choose **Add to project** to make them available in another project. The original project keeps its copies. In **Literature review** or **New paper**, use **From library** to attach saved PDFs. The reader can reuse extracted text and saved analysis for the same question, document and researcher model.
 
 ### Work with evidence

@@ -18,6 +18,7 @@ import { writeJSON, writeText } from '../util'
 import { renderReview } from './review-report'
 
 export function validateReview(input: ReviewOptions): ReviewOptions {
+  if(input.thesisSections !== undefined && ![3,5,7].includes(input.thesisSections)) throw new Error('Choose a valid thesis chapter depth.')
   if (input.reviewFormat !== undefined && !['review', 'paper', 'thesis'].includes(input.reviewFormat))
     throw new Error('Choose a review format.')
   if (typeof input.topic !== 'string' || !input.topic.trim())
@@ -33,7 +34,8 @@ export function validateReview(input: ReviewOptions): ReviewOptions {
   if (input.fullTextOnly && !sources.downloadPdfs) throw new Error('Turn on full-text downloads or clear the full-text requirement.')
   return { ...sources, deep: input.deep === true, thorough: input.thorough === true || input.deep === true,
     fullTextOnly: input.fullTextOnly === true, topic: input.topic.trim(), focus: input.focus?.trim() ?? '',
-    contextDir: input.contextDir?.trim(), researchCutoff, fromYear, maxSources, reviewFormat: input.reviewFormat }
+    contextDir: input.contextDir?.trim(), researchCutoff, fromYear, maxSources, reviewFormat: input.reviewFormat,
+    ...(input.reviewFormat==='thesis' && input.thesisSections ? {thesisSections:input.thesisSections} : {}) }
 }
 
 interface ReviewContext extends SearchContext {

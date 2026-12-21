@@ -13,6 +13,10 @@ import { getWorkspace, readPages, readProjectPdf } from './research'
 import { loadSettings } from './settings'
 import { friendlyError } from './runs-core'
 import { saveDocument } from './references'
+import { listRuns } from './runs'
+import { sanitizeTitle } from './runs-core'
+import { asReviewChapter, thesisContent } from '../engine/thesis-content'
+import { fillLauDocx } from '../engine/lau-word'
 
 let instance: StudioStore | undefined
 const store = () => instance ??= new StudioStore(join(app.getPath('userData'),'studio'))
@@ -75,8 +79,11 @@ async function ask(q: StudioQuery) {
     q.ids?.forEach(verify)
     if (q.selection) verify(q.selection.articleId)
     const [notes,turns] = await Promise.all([store().notes(project.id),store().turns(project.id)])
+    const review = q.mode === 'draft' && q.reviewChapterId
+      ? (await store().chapters(project.id)).find(c=>c.id === q.reviewChapterId) : undefined
+    if (q.reviewChapterId && !review?.body.trim()) throw new Error('Select a saved review chapter with text.')
     const turn = await withStudioAI(q.provider,ctl.signal,llm =>
-      studioAnswer(q,project,articles,notes,turns,readPages,llm,ctl.signal))
+      studioAnswer(q,project,articles,notes,turns,readPages,llm,ctl.signal,review))
     ctl.signal.throwIfAborted()
     await store().saveTurn(turn)
     return turn
@@ -100,12 +107,57 @@ async function exportChapters(id: string): Promise<string | null> {
   return saveDocument({ title:project.name, columns:['Chapter','Text'], rows, prose:true },format)
 }
 
+async function reviewChapter(runId: string) {
+  const run = (await listRuns()).find(r=>r.runId===runId && r.kind==='review' && r.status==='done')
+  if (!run) throw new Error('Choose a completed literature review.')
+  const workspace = await getWorkspace()
+  const claims = workspace.claims.filter(c => c.runId === runId)
+  let headings: unknown
+  if (claims.some(c=>!c.heading)) {
+    const file = join(run.runDir, 'claims.json')
+    const stat = await fs.lstat(file).catch(()=>null)
+    if (stat?.isFile() && stat.size < 8*1024*1024) {
+      try { headings = JSON.parse(await fs.readFile(file,'utf8')) } catch { /* The Library still has the claims. */ }
+    }
+  }
+  return asReviewChapter(claims, workspace.articles.filter(a=>a.runs.some(r=>r.id===runId)), headings)
+}
+
+async function exportThesis(id:string) {
+  const {project,articles} = await projectContext(id)
+  const state = await store().thesis(id)
+  const template = state.file
+  if (!template) throw new Error('Link the LAU Word template before exporting.')
+  const stat = await fs.lstat(template).catch(()=>null)
+  if (!stat?.isFile() || stat.size>64*1024*1024) throw new Error('Link a local LAU template up to 64 MB.')
+  const data = thesisContent(await store().chapters(id), articles)
+  const details = { title: project.name, ...state.details }
+  const result = fillLauDocx(await fs.readFile(template), data, details)
+  const choice = await dialog.showSaveDialog({
+    title:'Save a new LAU thesis copy', defaultPath:sanitizeTitle(details.title)+' - LAU thesis.docx',
+    filters:[{name:'Word document',extensions:['docx']}]
+  })
+  if(choice.canceled || !choice.filePath) return null
+  const file = choice.filePath
+  if(!/\.docx$/i.test(file)) throw new Error('Use a .docx file name.')
+  // Exclusive creation also protects the template through differently cased paths and aliases.
+  try { await fs.writeFile(file,result,{flag:'wx'}) }
+  catch (err) {
+    if ((err as NodeJS.ErrnoException).code==='EEXIST') throw new Error('Choose a new file name to keep your template and earlier drafts safe.')
+    throw err
+  }
+  return {file,references:data.references.length,warnings:data.warnings}
+}
+
 export function registerStudio(): void {
+  ipcMain.handle('studio:review-chapter', (_, id:string) => reviewChapter(id))
+  ipcMain.handle('studio:export-thesis', (_, id:string) => exportThesis(id))
   ipcMain.handle('studio:thesis', async (_, id: string, action?: ThesisAction) => {
     await projectContext(id)
     if (action?.type !== 'link') return store().thesis(id, action)
     const choice = await dialog.showOpenDialog({
       title: 'Link the LAU template or your working thesis', properties: ['openFile'],
+      defaultPath: join(app.getPath('downloads'), 'Thesis Template.docx'),
       filters: [{ name: 'Word document', extensions: ['docx'] }]
     })
     if (choice.canceled || !choice.filePaths.length) return store().thesis(id)

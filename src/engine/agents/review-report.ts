@@ -67,7 +67,17 @@ export function renderReview(input: ReviewOptions, sections: ReviewSection[], so
   const latex = [(format === 'thesis' ? '\\chapter' : '\\section') + '{' + tex(title) + '}']
   const html = ['<header><small>Paper Orchestrator &nbsp; / &nbsp; ' + formats[format].title + '</small><h1>' + escape(title) +
     '</h1><p>' + escape(note) + '</p><p>Open a paragraph’s source passages to check the interpretation. Quotes match the extracted text. A match alone cannot establish that a claim is correct.</p></header>']
-  if (rejected) html.push('<p class="warning">Omitted ' + rejected + ' items that failed citation checks. Check the coverage of this draft.</p>')
+  if(format==='thesis') {
+    const paragraphs = sections.flatMap(s=>s.paragraphs)
+    const words=paragraphs.reduce((total,p)=>total+p.text.trim().split(/\s+/).length,0)
+    const compared=paragraphs.filter(p=>p.sources.length>1).length
+    const thin=sections.filter(s=>s.paragraphs.length<2).map(s=>s.heading)
+    html.push('<p>'+sections.length+' sections · '+words+' words · '+compared+' paragraphs citing multiple studies</p>')
+    if(sections.length<(input.thesisSections ?? 5) || words<600 || thin.length || used.size<3 || !compared)
+      html.push('<p class="warning">Limited chapter coverage. Check for missing perspectives and direct comparisons before using this draft.'+
+        (thin.length?' Short sections include '+escape(thin.join(', '))+'.':'')+'</p>')
+  }
+  if (rejected) html.push('<p class="warning">Omitted ' + rejected + ' duplicate or unsupported items. Check the coverage of this draft.</p>')
   if (scope) html.push('<details><summary>Review prompt</summary><p>' + escape(scope) + '</p></details>')
   for (const s of sections) {
     html.push('<h2>' + escape(s.heading) + '</h2>')

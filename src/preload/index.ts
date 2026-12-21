@@ -29,6 +29,7 @@ const api: PaperApi = {
   startRun: (req) => ipcRenderer.invoke(IPC.startRun, req),
   cancelRun: (runId) => ipcRenderer.invoke(IPC.cancelRun, runId),
   listRuns: () => ipcRenderer.invoke(IPC.listRuns),
+  renameRun: (id, title) => ipcRenderer.invoke(IPC.renameRun, id, title),
   openPath: (p) => ipcRenderer.invoke(IPC.openPath, p),
   onRunEvent: (cb) => {
     const h = (_e: Electron.IpcRendererEvent, ev: RunEvent): void => cb(ev)

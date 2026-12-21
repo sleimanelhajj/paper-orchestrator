@@ -84,8 +84,9 @@ export interface AppState {
   screen: Screen
   currentRunId: string | null
   runs: Record<string, RunState>
+  runTitles?: Record<string, string>
   setupLog: LogLine[]
-  thesisRequest?: { projectId: string; target: 'writer' | 'review' }
+  thesisRequest?: { projectId: string; target: 'writer' | 'review'; reviewId?: string; chapterId?: string; propose?: boolean; thesisTitle?: string }
   settings: AppSettings | null
   tools: ToolCheck[] | null
   templates: TemplateInfo[]
@@ -97,6 +98,7 @@ export interface AppState {
 }
 
 type Action =
+  | { t: 'runTitle'; id: string; title: string }
   | { t: 'fromThesis'; request?: AppState['thesisRequest'] }
   | { t: 'screen'; screen: Screen; runId?: string }
   | { t: 'event'; e: RunEvent }
@@ -126,6 +128,11 @@ export const newRunState = (runId: string, title = 'Run'): RunState => ({
 
 export function reduce(s: AppState, a: Action): AppState {
   switch (a.t) {
+    case 'runTitle': {
+      const run = s.runs[a.id]
+      return { ...s, runTitles: { ...s.runTitles, [a.id]: a.title },
+        runs: run ? { ...s.runs, [a.id]: { ...run, title: a.title } } : s.runs }
+    }
     case 'fromThesis':
       return { ...s, screen: a.request?.target ?? s.screen, thesisRequest: a.request }
     case 'screen':

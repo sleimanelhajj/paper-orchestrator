@@ -6,6 +6,7 @@ export interface Project {
   createdAt: number
 }
 export interface Article {
+  displayTitle?: string
   id: string
   title: string
   authors: string[]
@@ -25,6 +26,7 @@ export interface Article {
   runs: { id: string; title: string; projectId: string; notes?: string }[]
 }
 export interface Claim {
+  heading?: string
   passages?: Passage[]
   text: string
   runId: string
@@ -49,6 +51,7 @@ export interface Insight {
   sources: Passage[]
 }
 export interface ResearchResult {
+  displayTitle?: string
   gapCoverage?: { readable: number; abstractOnly: number }
   id: string
   projectId: string
@@ -65,6 +68,8 @@ export interface Workspace {
   results: ResearchResult[]
 }
 export type ResearchAction =
+  | { type: 'analysisTitle'; id: string; value: string; projectId: string }
+  | { type: 'displayTitle'; id: string; value: string }
   | { type: 'project'; id?: string; name: string; memory: string }
   | { type: 'star'; id: string; value: boolean }
   | { type: 'share'; ids: string[]; projectId: string }
