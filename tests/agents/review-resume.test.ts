@@ -7,6 +7,7 @@ import type { LLMRequest, Logger } from '../../src/engine/types'
 import type { ReviewOptions } from '../../src/shared/ipc'
 import type { CollectionProgress } from '../../src/shared/research'
 import * as pdf from '../../src/engine/pdf'
+import { reviewTeamAnswer } from '../review-team-fixture'
 
 let root: string
 let runDir: string
@@ -41,9 +42,9 @@ function setup(count: number) {
   const download = vi.fn(async (_url: string, _signal: AbortSignal) => Buffer.from('%PDF-test'))
   const complete = vi.fn(async (_req: LLMRequest) => 'Evidence')
   const answer = vi.fn(async (req: LLMRequest): Promise<unknown> => {
-    if (req.label === 'literature: plan queries') return { queries: ['question'] }
     if (req.label === 'literature: filter results') return { selected: papers.map((_, i) => i + 1) }
-    return draft
+    if (req.label === 'Synthesize the literature' || req.label === 'Check source coverage and revise') return draft
+    return reviewTeamAnswer(req, ['question'])
   })
   const llm = { complete, completeJSON: <T>(req: LLMRequest) => answer(req) as Promise<T> }
   return { signal: ctl.signal, continueWithCollected: stop.signal, llm, search, download, log, runDir, checkpointDir,
@@ -64,6 +65,11 @@ it('resumes an interrupted check from the cited draft and private context withou
   await expect(runReview(input, ctx)).rejects.toThrow('Provider offline')
   const files = await fs.readdir(checkpointDir)
   expect(files).toHaveLength(3)
+  const saved = JSON.parse(await fs.readFile(join(checkpointDir, '.review-checkpoint.json'), 'utf8'))
+  expect(saved.plan).toMatchObject({ brief: expect.any(String), queries: ['question'] })
+  expect(Object.keys(saved.specialists.reports).sort()).toEqual(['evidence', 'gaps', 'methods'])
+  expect(saved.direction.assignment).toMatchObject({ priorities: [1], direction: expect.any(String), checks: expect.any(String) })
+  expect(saved.draft.verified).toBe(false)
   for (const file of files) expect(await fs.readFile(join(checkpointDir, file), 'utf8')).not.toContain(ctx.apiKey)
   expect((await fs.readdir(runDir)).some(file => file.startsWith('.review-'))).toBe(false)
   await fs.unlink(join(contextDir, 'memo.md'))
@@ -73,10 +79,40 @@ it('resumes an interrupted check from the cited draft and private context withou
   expect(next.search).not.toHaveBeenCalled()
   expect(next.download).not.toHaveBeenCalled()
   expect(next.llm.complete).not.toHaveBeenCalled()
-  expect(next.answer).toHaveBeenCalledTimes(1)
+  expect(next.answer.mock.calls.map(([req]) => req.label)).toEqual(['Check source coverage and revise', 'Supervisor · Review final claims'])
   expect(next.answer.mock.calls[0][0].prompt).toContain('Consider local conditions')
+  const report = await fs.readFile(join(runDir, 'review-team.json'), 'utf8')
+  expect(report).not.toContain('Consider local conditions')
+  expect(JSON.parse(report).team.supervisor.status).toBe('done')
   expect(next.log.count).toHaveBeenCalledWith('screened', 2)
   expect(next.log.stage).toHaveBeenCalledWith('verification', 'done', expect.any(String))
+  expect(await fs.readdir(checkpointDir)).toEqual([])
+})
+
+it('retries only the final supervisor decision after the critic has saved a checked draft', async () => {
+  const ctx = setup(1)
+  const original = ctx.answer.getMockImplementation()!
+  ctx.answer.mockImplementation(async req => {
+    if (req.label?.startsWith('Gaps · ')) return { findings: [] }
+    if (req.label === 'Check source coverage and revise') {
+      return { sections: [...draft.sections, { heading: 'Omitted', paragraphs: [{ text:'No evidence', sources:[999] }] }] }
+    }
+    if (req.label === 'Supervisor · Review final claims') throw new Error('Provider offline')
+    return original(req)
+  })
+  await expect(runReview(options, ctx)).rejects.toThrow('Provider offline')
+  const saved = JSON.parse(await fs.readFile(join(checkpointDir, '.review-checkpoint.json'), 'utf8'))
+  expect(saved.draft.verified).toBe(true)
+  expect(saved.draft.rejected).toBe(1)
+  expect(await fs.readdir(runDir)).not.toContain('review.html')
+  const next = setup(1)
+  await runReview(options, { ...next, resume: true })
+  expect(next.answer.mock.calls.map(([req]) => req.label)).toEqual(['Supervisor · Review final claims'])
+  const team=JSON.parse(await fs.readFile(join(runDir,'review-team.json'),'utf8'))
+  expect(team.team.gaps.status).toBe('fallback')
+  expect(team.results.omitted).toBe(1)
+  expect(await fs.readFile(join(runDir,'review.html'),'utf8')).toContain('Omitted 1 duplicate or unsupported')
+  expect(next.llm.complete).not.toHaveBeenCalled()
   expect(await fs.readdir(checkpointDir)).toEqual([])
 })
 

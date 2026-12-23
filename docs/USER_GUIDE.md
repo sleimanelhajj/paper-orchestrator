@@ -105,7 +105,7 @@ On **New paper** or **Literature review**, click a skill name to change it for t
 
 ## 3. Run a literature review
 
-Open **Literature review → Search & synthesis**. Under **Write as**, select **Standalone review** for a focused answer, **Paper section** for related work, or **Thesis chapter** for an extended thematic chapter. The latter two formats always get a second AI evidence check. A prompt such as “Write the literature review for my thesis on public transit reliability” suggests the chapter format. A manual selection takes precedence.
+Open **Literature review → Search & synthesis**. Under **Write as**, select **Standalone review** for a focused answer, **Paper section** for related work, or **Thesis chapter** for an extended thematic chapter. Every format includes an independent critic and supervisor. A prompt such as “Write the literature review for my thesis on public transit reliability” suggests the chapter format. A manual selection takes precedence.
 
 1. In **Review prompt**, write your question, scope and exclusions together. For example, “Which evaluation methods work best for small datasets? Compare studies since 2020 and exclude simulations.”
 2. Optionally paste a path into **Context folder** or use **Browse**. Set a start year if needed and an inclusive cutoff month. Dates apply to web results.
@@ -130,7 +130,16 @@ The app accepts long review prompts and displays the character count. Your provi
 
 **Deep research** adds up to four follow-up searches for missing terms, comparisons or opposing evidence. It includes **Thorough review** and uses more of your plan. Leave room for web results in the source limit. When attachments fill the limit, the review uses the attached papers alone.
 
-**Thorough review** is on by default. It searches more terms. When OpenAlex is selected, it checks a separate six-month window ending at your cutoff or the current date and follows references and citations of up to four selected studies with DOIs. It rechecks the draft against the supplied evidence. This can take more time and more AI calls. Clear it for a shorter search. Standalone reviews then use one synthesis pass. Check `search.json` for the actual queries, coverage and failed searches.
+**Thorough review** is on by default. It searches more terms. When OpenAlex is selected, it checks a separate six-month window ending at your cutoff or the current date and follows references and citations of up to four selected studies with DOIs. Clear it for a shorter search. The critic and supervisor still check the draft. Check `search.json` for the actual queries, coverage and failed searches.
+
+### Follow the review team
+
+1. The supervisor sets a research brief. For web discovery, three agents independently propose search terms for core studies, comparisons and counterevidence. The app combines the searches, removes duplicates and screens results. **Use local PDFs only** skips this search.
+2. Paper readers extract evidence. The methods, evidence and gap analysts each receive the brief and selected original passages. They work independently. The app matches each observation to quotations in the cited papers before passing it on.
+3. The supervisor reconciles the reports, assigns the writer a direction and gives the critic separate checks. The critic reviews the draft against the source passages. The supervisor can drop unsupported paragraphs. The app matches quotations again and numbers references in order of first use.
+4. Open **Home → Runs** and select **Show details** in **Review team** to follow a live run. **Fallback** indicates a missing or unusable contribution. Check the review for gaps. After completion, choose **Open team log** or open `review-team.json` in the run folder.
+
+All agents use the AI provider you selected. They can share a model and use separate requests. The parallel call limit in Settings controls how many can run at once. A limit of one runs them in sequence. The team uses more of your AI plan. Check every claim against the papers before including the chapter in your thesis.
 
 **Require full text for every source** excludes abstracts and partial texts. The agent tries additional relevant studies when available. Check `excluded.json` and `run.log` for gaps. A full-text restriction can reduce coverage and introduce availability bias. It applies to attachments, too. **Only open-access web results** filters discovery based on what the indexes report.
 
@@ -168,6 +177,7 @@ Use **Context folder** for background. To cite a PDF in a review, use **Paper so
 | `sources.json` | Match source numbers to citation keys and records |
 | `search.json` | Inspect queries, filters and the screened candidates |
 | `claims.json` | Inspect review paragraphs and their source numbers |
+| `review-team.json` | Check assignments, fallbacks, cited source counts and omissions |
 
 ### Track, pause or stop a run
 

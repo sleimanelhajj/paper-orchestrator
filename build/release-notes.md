@@ -1,8 +1,9 @@
-## Paper Orchestrator 0.9.3
+## Paper Orchestrator 0.10.0
 
-- In **Evidence matrix** and **Gap finder**, choose **Link folders** or paste multiple paths. The two tools share project folders and import readable PDFs from subfolders. Rescan for changes or unlink a folder while keeping Library copies.
-- **Manuscript** now guides you from a research question to an editable outline. Draft from project papers, improve your own writing or check a chapter. Compare proposals before applying them.
-- In **Thesis**, choose **Check thesis with AI** for feedback across saved chapters. Open a finding in Manuscript to revise the relevant text. Long chapters may be sampled.
-- The standalone Citation check page has been removed. Literature reviews still check supporting passages. Existing papers, references and reviews are preserved.
+- **Literature review** now runs a supervised team for standalone reviews, paper sections and thesis chapters. Three search agents plan searches for core studies, comparisons and counterevidence. **Use local PDFs only** skips web discovery.
+- After reading, independent agents analyze methods, evidence and research gaps in parallel. The supervisor compares their findings before the writer drafts the review. A separate critic checks the draft against source passages. The supervisor can remove unsupported paragraphs before references are numbered.
+- Follow **Review team** in **Home → Runs**. See active calls, skipped steps and fallbacks, then open the team log when the review finishes. Resume interrupted reviews with saved source readings, specialist reports and checked sections.
+
+Agents use separate requests with your chosen provider and can share a model. The parallel call limit in Settings applies. The extra checks use more of your AI plan. Check the original sources before submitting your work.
 
 Let active runs finish before updating. The Windows x64 installer is unsigned.

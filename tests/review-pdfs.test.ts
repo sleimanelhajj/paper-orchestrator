@@ -8,6 +8,7 @@ import { reviewPdfs } from '../src/engine/review-pdfs'
 import type { EvidenceContext } from '../src/engine/evidence'
 import { ResearchCache, hash } from '../src/engine/research-cache'
 import type { ReviewOptions } from '../src/shared/ipc'
+import { reviewTeamAnswer } from './review-team-fixture'
 
 let root: string, folder: string, ctx: EvidenceContext
 const options: ReviewOptions = { topic: 'Glacier retreat', researchCutoff: '2026-01', maxSources: 10, localOnly: true }
@@ -114,12 +115,18 @@ it('runs local-only from same-name files without requesting search terms or web 
   await fs.writeFile(join(nested, 'article.pdf'), bytes('Glacier retreat data from the polar regions.'))
   const search = vi.fn()
   vi.mocked(ctx.llm.complete).mockResolvedValue(quote)
-  vi.mocked(ctx.llm.completeJSON).mockResolvedValue({
+  vi.mocked(ctx.llm.completeJSON).mockImplementation(async req => reviewTeamAnswer(req) ?? {
     sections: [{ heading: 'Findings', paragraphs: [{ text: quote, sources: [1], support: [{ source: 1, quote }] }] }]
   })
   await runReview({ ...options, pdfFolders: [folder] }, { ...ctx, search })
   expect(search).not.toHaveBeenCalled()
-  expect(vi.mocked(ctx.llm.completeJSON).mock.calls.map(([r]) => r.label)).not.toContain('literature: plan queries')
+  const calls = vi.mocked(ctx.llm.completeJSON).mock.calls.map(([r]) => r)
+  expect(calls.some(r => r.label?.startsWith('Search · ') || r.label?.startsWith('literature:'))).toBe(false)
+  expect(calls[0].label).toBe('Supervisor · Set research brief')
+  expect(JSON.parse(calls[0].prompt).web).toBe(false)
+  const report = JSON.parse(await fs.readFile(join(ctx.runDir, 'review-team.json'), 'utf8'))
+  expect(report.team.search.status).toBe('skipped')
+  expect(report.team.supervisor.status).toBe('done')
   expect(JSON.parse(await fs.readFile(join(ctx.runDir, 'sources.json'), 'utf8'))).toHaveLength(2)
 })
 
@@ -133,4 +140,25 @@ it('only searches other projects after selecting the all-projects scope', async 
   await expect(reviewPdfs({ ...options, libraryScope: 'project' }, ctx)).rejects.toThrow(/No readable/)
   ctx.cache = await store.cacheFor(projects[0].id, 'test', true)
   expect(await reviewPdfs({ ...options, libraryScope: 'all' }, ctx)).toHaveLength(1)
+})
+
+it('keeps each local PDF once if the provider fails before planning and the original is moved', async () => {
+  const { runReview } = await import('../src/engine/agents/review')
+  const quote = 'Glacier retreat was observed over three seasons.'
+  const file = await pdf('sample glacier retreat', quote)
+  const input = { ...options, localPdfs: [file] }
+  const checkpointDir = join(root, 'private')
+  const search = vi.fn()
+  vi.mocked(ctx.llm.complete).mockResolvedValue(quote)
+  vi.mocked(ctx.llm.completeJSON).mockRejectedValueOnce(new Error('Provider offline'))
+    .mockImplementation(async req => reviewTeamAnswer(req) ?? {
+      sections: [{ heading:'Findings', paragraphs:[{ text:quote, sources:[1], support:[{source:1,quote}] }] }]
+    })
+  await expect(runReview(input,{ ...ctx, checkpointDir, search })).rejects.toThrow('Provider offline')
+  const before = await fs.readdir(join(ctx.runDir,'papers'))
+  expect(before).toHaveLength(1)
+  await fs.unlink(file)
+  await runReview(input,{ ...ctx, checkpointDir, search, resume:true })
+  expect(await fs.readdir(join(ctx.runDir,'papers'))).toEqual(before)
+  expect(search).not.toHaveBeenCalled()
 })

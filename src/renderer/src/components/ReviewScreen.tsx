@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { UsersRound } from 'lucide-react'
 import { useStore } from '../store'
 import { useProjectField } from '../project-draft'
 import { useResearch } from '../research'
@@ -64,7 +65,7 @@ export default function ReviewScreen(): JSX.Element {
     setError('')
     try {
       const runId = await window.api.startRun({ kind: 'review', skillIds: selection.ids, topic: topic.trim(), contextDir: contextDir.trim().replace(/^"|"$/g, ''), ...sources, localOnly,
-        projectId: project.id, downloadPdfs: localOnly || sources.downloadPdfs, thorough, deep: deep && !localOnly, fullTextOnly: (localOnly || !!sources.downloadPdfs) && fullTextOnly, researchCutoff: localOnly ? new Date().toISOString().slice(0, 7) : cutoff,
+        projectId: project.id, downloadPdfs: localOnly || sources.downloadPdfs, thorough: localOnly || thorough, deep: deep && !localOnly, fullTextOnly: (localOnly || !!sources.downloadPdfs) && fullTextOnly, researchCutoff: localOnly ? new Date().toISOString().slice(0, 7) : cutoff,
         reviewFormat, thesisSections:reviewFormat==='thesis'?depth:undefined, fromYear: !localOnly && start ? Number(start) : undefined, maxSources: size, provider: choice, outputDir })
       dispatch({ t: 'runStarted', runId, title: topic.trim().replace(/\s+/g, ' ').slice(0, 140), meta: { kind: 'review', provider: choice, projectId: project.id,
         template: formats[reviewFormat].title + ' · ' + (localOnly ? 'Local PDFs' : deep ? 'Deep research' : thorough ? 'Thorough' : 'Quick') + ' · Up to ' + size + ' sources', skills: selection.names, outputDir } })
@@ -124,22 +125,27 @@ export default function ReviewScreen(): JSX.Element {
             <ProviderPicker value={choice} onChange={setProvider} />
             {state.tools && !connected && <p className="hint">Connect your provider in <button className="link" onClick={() => dispatch({ t: 'screen', screen: 'setup' })}>Setup</button>.</p>}
           </Field>
-          {localOnly && reviewFormat !== 'review' ? <p className="hint">Chapters and paper sections include a second evidence check.</p> :
+          <section className="review-team-intro" aria-label="About the review team">
+            <h3><UsersRound size={16} aria-hidden />Review team</h3>
+            <p>A supervisor coordinates independent specialists in methods, evidence and research gaps. A writer drafts the review and a critic checks it against the sources.</p>
+            <p>{state.settings?.concurrency === 1 ? 'AI calls run one at a time.' : state.settings ?
+              'Up to ' + state.settings.concurrency + ' AI calls can run in parallel.' : 'Independent tasks can run in parallel.'}{' '}
+              <button type="button" className="link" onClick={() => dispatch({ t: 'screen', screen: 'settings' })}>Agents at once in Settings</button>
+            </p>
+          </section>
+          {localOnly ? <p className="hint">Web search is off. The team will review the local papers you selected.</p> :
             <div className="review-depth">
               <label className="option-line"><input type="checkbox" checked={thorough} onChange={e => {
                 setThorough(e.target.checked)
                 if (!e.target.checked) setDeep(false)
               }} />Thorough review</label>
-              <p className="hint option-detail">{reviewFormat !== 'review'
-                ? 'Search more terms. Chapters and paper sections always include a second evidence check.'
-                : localOnly ? 'Ask the researcher to check the draft a second time.' : thorough ? 'Search more terms and audit the draft. Include OpenAlex to check recent work and follow citations.' : 'Run a shorter search and a single synthesis pass.'}</p>
-              {!localOnly && <>
-                <label className="option-line"><input type="checkbox" checked={deep} onChange={e => {
-                  setDeep(e.target.checked)
-                  if (e.target.checked) setThorough(true)
-                }} />Deep research</label>
-                <p className="hint option-detail">Adds up to four follow-up queries for gaps in the first search. Includes Thorough review and uses more of your plan.</p>
-              </>}
+              <p className="hint option-detail">{thorough ? 'Search more terms and screen more records. Include OpenAlex to check recent work and follow citations.' :
+                'Search fewer terms. The team still reviews the evidence and checks the draft.'}</p>
+              <label className="option-line"><input type="checkbox" checked={deep} onChange={e => {
+                setDeep(e.target.checked)
+                if (e.target.checked) setThorough(true)
+              }} />Deep research</label>
+              <p className="hint option-detail">Adds up to four follow-up queries for gaps in the first search. Includes Thorough review and uses more of your plan.</p>
             </div>}
           <SourceControls value={sources} onChange={setSources} limit={size} />
           {(localOnly || sources.downloadPdfs) && <div>

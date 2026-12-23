@@ -12,6 +12,7 @@ import { checkSources, importPdfs, listLibrary, pageGroups, pdfFileTitle, savePd
 import { configureScholarTiming, searchPapers, type ScholarPaper } from '../src/engine/scholar'
 import type { LLMRequest } from '../src/engine/types'
 import { helpRequest } from '../src/shared/help'
+import { reviewTeamAnswer } from './review-team-fixture'
 
 // Tiny fixture with a real cross-reference table. Final-page text is absent from the abstract.
 function pdf(): Buffer {
@@ -65,6 +66,8 @@ beforeEach(async () => {
         if (req.label === 'Prepare research notes') return { idea: 'Test idea', experimentalLog: 'Results missing.' } as T
         if (req.label === 'literature: plan queries') return { queries: ['libraries'] } as T
         if (req.label === 'literature: filter results') return { selected: [1, 2] } as T
+        const team = reviewTeamAnswer(req, ['libraries'])
+        if (team) return team as T
         const quote = JSON.parse(req.prompt).sources[0].passages[0].text.slice(0, 72).trim()
         return { sections: [{ heading: 'Findings', paragraphs: [{ text: 'A small study.', sources: [1], support: [{ source: 1, quote }] }] }] } as T
       }
@@ -247,7 +250,8 @@ describe('review length and access recovery', () => {
     expect(search.topic).toBe(topic)
     expect(search.records.map((r: ScholarPaper) => r.title)).toEqual(['Readable Paper', 'Earlier', 'Later'])
     expect(calls.filter(req => req.label === 'literature: filter results')).toHaveLength(2)
-    expect(calls.at(-1)?.label).toBe('Check source coverage and revise')
+    expect(calls.filter(req => req.label?.startsWith('Search · '))).toHaveLength(3)
+    expect(calls.slice(-3).map(c => c.label)).toEqual(['Synthesize the literature', 'Check source coverage and revise', 'Supervisor · Review final claims'])
     expect(calls.filter(c => c.system?.includes('Polish the prose')).map(c => c.label))
       .toEqual(['Synthesize the literature', 'Check source coverage and revise'])
     for (const call of calls) {
@@ -261,7 +265,7 @@ describe('review length and access recovery', () => {
     let peak = 0
     const queries = ['first', 'second', 'third', 'fourth']
     const llm = { ...ctx.llm, completeJSON: async <T>(req: LLMRequest) => {
-      if (req.label === 'literature: plan queries') return { queries } as T
+      if (req.label?.startsWith('Search · ')) return { queries } as T
       return ctx.llm.completeJSON<T>(req)
     } }
     await runReview({ topic: 'Topic', maxSources: 20, researchCutoff: '2025-03' }, {

@@ -5,6 +5,7 @@ import type { Counter } from '../../../shared/research'
 import './runtime.css'
 import { REVIEW_STAGES, STAGES, useStore, newRunState, type StageState } from '../store'
 import ReviewCollection, { activeCollection } from './ReviewCollection'
+import ReviewTeam from './ReviewTeam'
 import { CheckMark, Icon, Page, QueryMark, SkipMark, StrikeMark, WorkingDots, clock, fmtDuration, roleColor, useNow } from './ui'
 
 /** "22 of 31 searches", "2/3 figures", "round 2/3" -> 0.71 */
@@ -250,6 +251,7 @@ export default function RunView(): JSX.Element {
         </section>
       )}
 
+      {review && (active || run.team) && <ReviewTeam run={run} key={run.runId} />}
       <div className="run-grid">
         <section className="card" aria-label="Progress">
           <div className="galley-head">

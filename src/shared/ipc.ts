@@ -151,7 +151,14 @@ export interface SkillInfo {
 
 export type SkillImportKind = 'file' | 'folder'
 
+export type ReviewAgentId = 'supervisor' | 'search' | 'readers' | 'methods' | 'evidence' | 'gaps' | 'writer' | 'critic' | 'verification'
+export interface ReviewAgentStatus {
+  status: 'running' | 'done' | 'skipped' | 'fallback' | 'failed'
+  detail?: string
+}
+
 export type RunEvent =
+  | { type: 'reviewAgent'; runId: string; agent: ReviewAgentId; state: ReviewAgentStatus }
   | { type: 'resumed'; runId: string }
   | { type: 'progress'; runId: string; metrics: import('./research').Metrics; paused: boolean; collection?: import('./research').CollectionProgress }
   | { type: 'stage'; runId: string; stage: StageId; status: StageStatus; detail?: string }

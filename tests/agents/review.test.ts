@@ -8,6 +8,7 @@ import { type ScholarPaper } from '../../src/engine/scholar'
 import type { LLMRequest, Logger } from '../../src/engine/types'
 import type { ReviewOptions } from '../../src/shared/ipc'
 import { helpRequest, GUIDES } from '../../src/shared/help'
+import { reviewTeamAnswer } from '../review-team-fixture'
 
 const options: ReviewOptions = {
   topic: 'Health & equity <script>bad</script>', focus: 'Compare methods', fromYear: 2020,
@@ -25,14 +26,17 @@ let dir: string
 beforeEach(async () => { dir = await fs.mkdtemp(join(tmpdir(), 'po-review-')) })
 afterEach(async () => { await fs.rm(dir, { recursive: true, force: true }) })
 
-function setup(answers: unknown[] = [{ queries: ['query', 'QUERY', 'second'] }, { selected: [1, 1, 3, 90] }, draft]) {
+function setup(queries = ['query', 'QUERY', 'second'], selected = [1, 1, 3, 90], written: unknown = draft, checked?: unknown) {
   const calls: LLMRequest[] = []
   const ctl = new AbortController()
   const llm = {
     complete: vi.fn(async () => { throw new Error('Unexpected text call') }),
     async completeJSON<T>(req: LLMRequest) {
       calls.push(req)
-      return answers.shift() as T
+      if (req.label === 'literature: filter results') return { selected } as T
+      if (req.label === 'Synthesize the literature') return written as T
+      if (req.label === 'Check source coverage and revise') return (checked ?? { sections: JSON.parse(req.prompt).draft }) as T
+      return reviewTeamAnswer(req, queries) as T
     }
   }
   const search = vi.fn(async (_query: string): Promise<{ papers: ScholarPaper[]; error?: string }> => ({ papers: [
@@ -48,11 +52,33 @@ function setup(answers: unknown[] = [{ queries: ['query', 'QUERY', 'second'] }, 
 }
 
 describe('standalone narrative review', () => {
-  it('runs just the researcher, deduplicates sources and writes safe, traceable results without paper inputs', async () => {
+  it('coordinates independent agents, deduplicates sources and writes safe, traceable results without paper inputs', async () => {
     const ctx = setup()
     const html = await runReview(options, ctx)
     expect(html).toBe(join(dir, 'review.html'))
-    expect(ctx.calls.map(c => c.role)).toEqual(['researcher', 'researcher', 'researcher'])
+    expect(ctx.calls.map(c => [c.role, c.label])).toEqual([
+      ['planner', 'Supervisor · Set research brief'],
+      ['researcher', 'Search · Core studies'],
+      ['researcher', 'Search · Methods and comparisons'],
+      ['researcher', 'Search · Counterevidence'],
+      ['researcher', 'literature: filter results'],
+      ['researcher', 'Evidence · findings and counterevidence'],
+      ['researcher', 'Methods · study design and validity'],
+      ['critic', 'Gaps · limitations and open questions'],
+      ['planner', 'Supervisor · Reconcile specialist reports'],
+      ['writer', 'Synthesize the literature'],
+      ['critic', 'Check source coverage and revise'],
+      ['planner', 'Supervisor · Review final claims']
+    ])
+    const payload = (label: string) => JSON.parse(ctx.calls.find(c => c.label === label)!.prompt)
+    const { reports } = payload('Supervisor · Reconcile specialist reports')
+    expect(reports.map((r: { specialist: string }) => r.specialist)).toEqual(['evidence', 'methods', 'gaps'])
+    expect(payload('Synthesize the literature').guidance.reports).toEqual(reports)
+    const audit = payload('Check source coverage and revise')
+    expect(audit.checks).toBe('Check the attribution of each finding.')
+    expect(audit).not.toHaveProperty('guidance')
+    expect(audit).not.toHaveProperty('reports')
+    expect(payload('Supervisor · Review final claims').claims).toHaveLength(1)
     expect(ctx.search).toHaveBeenCalledTimes(2)
     expect(ctx.search).toHaveBeenCalledWith('query', expect.objectContaining({ apiKey: ctx.apiKey, cutoff: '2024-06' }))
     expect(JSON.stringify(ctx.calls)).not.toContain(ctx.apiKey)
@@ -71,8 +97,16 @@ describe('standalone narrative review', () => {
     expect(JSON.parse(await read('search.json')).records).toHaveLength(3)
     expect(await read('search.json')).not.toContain(ctx.apiKey)
     expect((await fs.readdir(dir)).sort()).toEqual([
-      'claims.json', 'evidence.json', 'evidence.txt', 'references.bib', 'review.docx', 'review.html', 'review.md', 'search.json', 'sources.json'
+      'claims.json', 'evidence.json', 'evidence.txt', 'references.bib', 'review-team.json', 'review.docx', 'review.html', 'review.md', 'search.json', 'sources.json'
     ])
+    const team = JSON.parse(await read('review-team.json'))
+    expect(team.results).toEqual({ collected: 2, abstracts: 2, cited: 1, sections: 1, paragraphs: 1, omitted: 1 })
+    for (const role of ['supervisor', 'search', 'readers', 'methods', 'evidence', 'gaps', 'writer', 'critic', 'verification']) {
+      expect(team.team[role].status).toBe('done')
+      expect(team.events).toContainEqual(expect.objectContaining({ agent: role, status: 'running' }))
+    }
+    expect(JSON.stringify(team)).not.toContain(ctx.apiKey)
+    expect(JSON.stringify(team)).not.toContain(options.topic)
     expect(JSON.parse(await read('claims.json'))).toEqual([
       { heading: 'Findings', paragraphs: [{ text: 'A <b>structured</b> comparison', sources: [1], support: [{source: 1, location: 'Abstract', quote: 'Study summary.'}] }] }
     ])
@@ -84,10 +118,11 @@ describe('standalone narrative review', () => {
     const response = { sections: [{ heading: 'Findings & evidence', paragraphs: [{
       text: 'The studies agree.', sources: [2], support: [{ source: 2, quote: paper.abstract }]
     }] }] }
-    const ctx = setup([{ queries: ['question'] }, { selected: [1,3] }, draft, response])
+    const ctx = setup(['question'], [1,3], draft, response)
     await runReview({ ...options, topic: 'Write a literature review for my thesis.', reviewFormat: format }, ctx)
-    expect(ctx.calls[2].system).toContain(format === 'thesis' ? 'chapter for a thesis' : 'Related Work section')
-    expect(JSON.parse(ctx.calls[3].prompt).draft[0].paragraphs[0].sources).toEqual([1])
+    expect(ctx.calls.find(c => c.role === 'writer')?.system).toContain(format === 'thesis' ? 'chapter for a thesis' : 'Related Work section')
+    const audit = ctx.calls.find(c => c.label === 'Check source coverage and revise')!
+    expect(JSON.parse(audit.prompt).draft[0].paragraphs[0].sources).toEqual([1])
     const read = (name: string) => fs.readFile(join(dir, name), 'utf8')
     const articles = JSON.parse(await read('sources.json'))
     expect(articles[0]).toMatchObject({ id: 1, paper: { title: 'Other article' } })
@@ -108,7 +143,8 @@ describe('standalone narrative review', () => {
     const ctx = setup()
     ctx.search.mockResolvedValue({ papers: [], error: 'rate limited' })
     await expect(runReview(options, ctx)).rejects.toThrow(/search services/i)
-    expect(ctx.calls).toHaveLength(1)
+    expect(ctx.calls.map(c => c.label)).toEqual(['Supervisor · Set research brief', 'Search · Core studies',
+      'Search · Methods and comparisons', 'Search · Counterevidence'])
     expect(await fs.readdir(dir)).toEqual(['search.json'])
   })
 
@@ -121,8 +157,9 @@ describe('standalone narrative review', () => {
   })
 
   it('rejects ungrounded results after retry and keeps the source files', async () => {
-    const ctx = setup([{queries:['a']}, {selected:[1]}, {}, {}])
+    const ctx = setup(['a'], [1], {})
     await expect(runReview(options, ctx)).rejects.toThrow(/usable citations/)
+    expect(ctx.calls.filter(c => c.role === 'writer')).toHaveLength(2)
     expect(await fs.readdir(dir)).toContain('references.bib')
     expect(await fs.readdir(dir)).not.toContain('review.html')
   })

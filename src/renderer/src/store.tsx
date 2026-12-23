@@ -49,6 +49,7 @@ export interface StageState {
 }
 
 export interface RunState {
+  team?: Partial<Record<import('../../shared/ipc').ReviewAgentId, import('../../shared/ipc').ReviewAgentStatus>>
   paused?: boolean
   metrics?: import('../../shared/research').Metrics
   collection?: CollectionProgress
@@ -180,6 +181,8 @@ export function reduce(s: AppState, a: Action): AppState {
         run = { ...newRunState(e.runId, prev.title), meta: prev.meta }
       } else if (prev.done) {
         return s
+      } else if (e.type === 'reviewAgent') {
+        run = { ...prev, team: { ...prev.team, [e.agent]: e.state } }
       } else if (e.type === 'progress') {
         const eta = e.collection?.etaSeconds
         run = {

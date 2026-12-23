@@ -112,8 +112,13 @@ export const GUIDES = [
     screen: 'review', link: 'Start a review'
   },
   {
+    group: 'Research', title: 'How does the literature review team work?',
+    body: 'A supervisor sets the scope. Three agents plan web searches unless you use only local papers. After reading, independent analysts compare evidence, methods and gaps. The supervisor reconciles their reports. A writer drafts the review and a separate critic checks it against source passages. The supervisor can remove unsupported paragraphs. Open Home → Runs and choose Show details under Review team. Fallback means an agent could not contribute usable results. Inspect the coverage before using the draft. Open team log shows what finished. Separate requests share your provider, may use the same model and use more of your AI plan. Settings controls how many can run in parallel.',
+    screen: 'review', link: 'Open Literature review'
+  },
+  {
     group: 'Sources', title: 'How can I get a deeper review or use only complete texts?',
-    body: 'Thorough review is on by default. It searches both indexes, checks recent work, follows references and citations where available and checks the draft against retrieved evidence. Turn it off for a shorter review. Deep research adds up to four follow-up searches to explore gaps and uses more of your plan. Leave space in the source limit for web searches. To exclude abstracts and partial texts, turn on Download and analyze open papers and Require full text for every source. Only open-access web results filters by reported access. Check run.log and excluded.json for gaps. Selected papers may appear under Additional reading without being cited.',
+    body: 'Thorough review is on by default. It adds search terms and, with OpenAlex, checks recent work and follows references and citations where available. Turn it off for a shorter search. All formats still get a critic and supervisor check. Deep research adds up to four follow-up searches to explore gaps and uses more of your plan. Leave space in the source limit for web searches. To exclude abstracts and partial texts, turn on Download and analyze open papers and Require full text for every source. Only open-access web results filters by reported access. Check run.log and excluded.json for gaps. Selected papers may appear under Additional reading without being cited.',
     screen: 'review', link: 'Open Literature review'
   },
   {
@@ -173,7 +178,7 @@ export const GUIDES = [
   },
   {
     group: 'Sources', title: 'How are papers selected and cited?',
-    body: 'Open Paper sources, then Search sources to choose databases. The first broad search covers all selected sources. Later queries rotate across specialist indexes. Thorough review adds search terms and an evidence audit. OpenAlex enables citation follow-up. Standalone reviews screen dated web records with abstracts or PDF links, remove duplicates and tie numbered references to retrieved records. The result is a narrative review of a limited sample. Read the full sources to check the interpretation. A database record alone cannot verify a claim.',
+    body: 'Open Paper sources, then Search sources to choose databases. The first broad search covers all selected sources. Later queries rotate across specialist indexes. Thorough review adds search terms. OpenAlex enables citation follow-up. Standalone reviews screen dated web records with abstracts or PDF links, remove duplicates and tie numbered references to retrieved records. The result is a narrative review of a limited sample. Read the full sources to check the interpretation. A database record alone cannot verify a claim.',
     screen: 'review', link: 'Open Literature review'
   },
   {

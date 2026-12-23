@@ -11,6 +11,9 @@ import type { SearchEntry } from './discovery'
 import type { ReviewSection } from './review-report'
 
 interface Plan {
+  planning?: boolean
+  brief?: string
+  searchFallback?: string
   context?: Awaited<ReturnType<typeof readContext>>
   local: ScholarPaper[]
   queries: string[]
@@ -21,6 +24,9 @@ interface Selection {
   metrics: { searches: number; screened: number; excluded: number }
 }
 interface State {
+  specialists?: import('./review-specialists').SpecialistProgress
+  direction?: { key: string; assignment: import('./review-supervisor').Assignment }
+  decisions?: Record<string, { keep: number[]; omit: number[] }>
   thesis?: import('./thesis-synthesis').ThesisProgress
   id: string
   request: string
@@ -28,7 +34,7 @@ interface State {
   selection?: Selection
   queued: number
   closing?: boolean
-  draft?: { sections: ReviewSection[]; verified: boolean; sources: string }
+  draft?: { sections: ReviewSection[]; verified: boolean; sources: string; rejected?: number }
 }
 
 const invalid = 'The saved review is incomplete or incompatible. Start a new review.'

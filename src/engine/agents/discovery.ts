@@ -7,6 +7,7 @@ import { throwIfCancelled, type LLMClient, type Logger } from '../types'
 import { searchIndex, targets } from '../indexes'
 import { mapLimit, writeJSON } from '../util'
 import { join } from 'node:path'
+import { reviewQueries } from './review-search'
 
 export interface SearchContext {
   cache?: import('../research-cache').ResearchCache
@@ -47,11 +48,12 @@ export function recentWindow(cutoff: string, fromYear?: number, now = new Date()
 }
 
 export async function discover(
-  options: ReviewOptions, queries: string[], local: ScholarPaper[], context: unknown, ctx: SearchContext
+  options: ReviewOptions, planned: string[], local: ScholarPaper[], context: unknown, ctx: SearchContext
 ): Promise<{ picked: ScholarPaper[]; searches: SearchEntry[] }> {
   const { topic, focus, fromYear, researchCutoff, maxSources, openAccessOnly, downloadPdfs, thorough, fullTextOnly } = options
   const { signal, log, llm } = ctx
   const slots = maxSources - local.length
+  const queries = slots > 0 ? reviewQueries(options, planned) : []
   const searches: SearchEntry[] = []
   let followUp: string[] = []
   const record = (query: string, papers: ScholarPaper[], error?: string): ScholarPaper[] => {

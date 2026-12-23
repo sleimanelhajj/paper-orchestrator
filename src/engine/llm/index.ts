@@ -1,3 +1,6 @@
+import { promises as fs } from 'node:fs'
+import { join } from 'node:path'
+import { tmpdir } from 'node:os'
 import { sleep } from '../util'
 import type { LLMClient, LLMRequest, ProviderId, Role } from '../types'
 import type { RoleModels } from '../../shared/ipc'
@@ -24,6 +27,8 @@ export interface CreateLLMOptions {
   models: RoleModels
   signal: AbortSignal
   workDir: string
+  /** Start every text-only review assignment in an empty private working directory. */
+  isolateRequests?: boolean
   maxParallel?: number
   cliPaths?: { claude?: string | null; codex?: string | null }
   onCall?: (e: LLMCallEvent) => void
@@ -61,11 +66,15 @@ export function createLLMClient(opts: CreateLLMOptions): LLMClient {
   const cliName = opts.provider === 'claude' ? 'claude' : 'codex'
 
   async function once(req: LLMRequest, model: string): Promise<string> {
-    await opts.checkpoint?.()
     const cliPath = opts.cliPaths?.[cliName] || cliName
     const effort = opts.provider === 'chatgpt' ? CODEX_EFFORT[req.role] : undefined
-    const call: CliCall = { cliPath, model, effort, workDir: opts.workDir, signal: opts.signal, timeoutMs: retryConfig.timeoutMs }
-    return opts.provider === 'claude' ? callClaude(req, call) : callCodex(req, call)
+    const scratch = opts.isolateRequests ? await fs.mkdtemp(join(tmpdir(), 'po-agent-')) : undefined
+    try {
+      const call: CliCall = { cliPath, model, effort, workDir: scratch ?? opts.workDir, signal: opts.signal, timeoutMs: retryConfig.timeoutMs }
+      return await (opts.provider === 'claude' ? callClaude(req, call) : callCodex(req, call))
+    } finally {
+      if (scratch) await fs.rm(scratch, { recursive:true, force:true, maxRetries:2 }).catch(()=>{})
+    }
   }
 
   // ChatGPT: check each role's model against what this account offers (see codex-models.ts). Resolved once per run.
@@ -84,35 +93,35 @@ export function createLLMClient(opts: CreateLLMOptions): LLMClient {
     const label = req.label ?? req.role
     const model = await modelFor(req.role)
     await sem.acquire()
-    const t0 = Date.now()
-    let ended = false
-    opts.onCall?.({ label, role: req.role, model: model || 'default', phase: 'start' })
     try {
-      let lastErr: unknown
-      for (let attempt = 0; attempt <= retryConfig.retries; attempt++) {
-        if (opts.signal.aborted) throw new Error('aborted')
-        try {
-          const out = await once(req, model)
-          await opts.checkpoint?.()
-          ended = true
-          opts.onCall?.({ label, role: req.role, model: model || 'default', phase: 'end', ms: Date.now() - t0 })
-          return out
-        } catch (e) {
-          lastErr = e
-          if (!(e instanceof TransientError) || attempt === retryConfig.retries) break
-          await sleep(retryConfig.baseMs * Math.pow(2, attempt), opts.signal)
+      await opts.checkpoint?.()
+      if (opts.signal.aborted) throw new Error('aborted')
+      const t0 = Date.now()
+      const info = { label, role: req.role, model: model || 'default' }
+      opts.onCall?.({ ...info, phase: 'start' })
+      let result: string
+      try {
+        for (let attempt = 0; ; attempt++) {
+          try {
+            result = await once(req, model)
+            break
+          } catch (error) {
+            if (!(error instanceof TransientError)) throw error
+            if (attempt >= retryConfig.retries) throw new Error('Provider is temporarily unavailable: ' + error.message)
+            await sleep(retryConfig.baseMs * Math.pow(2, attempt), opts.signal)
+            await opts.checkpoint?.()
+            if (opts.signal.aborted) throw new Error('aborted')
+          }
         }
+      } catch (error) {
+        opts.onCall?.({ ...info, phase: 'end', ms: Date.now() - t0, error: (error as Error)?.message || 'cancelled' })
+        throw error
       }
-      const err = lastErr instanceof TransientError ? new Error(`Provider is temporarily unavailable: ${lastErr.message}`) : (lastErr as Error)
-      ended = true
-      opts.onCall?.({ label, role: req.role, model: model || 'default', phase: 'end', ms: Date.now() - t0, error: err.message })
-      throw err
-    } catch (e) {
-      // aborted before/while waiting (error event not yet emitted for these)
-      if (!ended) {
-        opts.onCall?.({ label, role: req.role, model: model || 'default', phase: 'end', ms: Date.now() - t0, error: 'cancelled' })
-      }
-      throw e
+      // A provider can finish while paused. Report its completion immediately,
+      // then wait before exposing the result or starting any queued work.
+      opts.onCall?.({ ...info, phase: 'end', ms: Date.now() - t0 })
+      await opts.checkpoint?.()
+      return result
     } finally {
       sem.release()
     }

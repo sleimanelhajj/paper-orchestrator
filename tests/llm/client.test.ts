@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { createLLMClient, ProviderAuthError, ProviderLimitError, retryConfig, type LLMCallEvent } from '../../src/engine/llm'
 import { DEFAULT_MODELS } from '../../src/shared/ipc'
 import { makeFakeCli } from './fake-cli'
+import { existsSync } from 'node:fs'
 import os from 'os'
 import path from 'path'
 
@@ -96,6 +97,36 @@ describe('claude provider', () => {
     const times = (await f.calls()).map((x) => x.t as number).sort((a, b) => a - b)
     expect(times[2] - times[0]).toBeGreaterThanOrEqual(350) // third started only after first two finished
   }, 20000)
+
+  it('uses separate temporary working directories and cleans them after isolated requests', async () => {
+    const f = await makeFakeCli('claude')
+    const c = client('claude', f.cli, { isolateRequests:true })
+    await Promise.all(['methods','gaps','evidence'].map(prompt=>c.complete({ role:'researcher', prompt })))
+    const dirs = (await f.calls()).map(call=>call.cwd)
+    expect(new Set(dirs).size).toBe(3)
+    for (const dir of dirs) {
+      expect(path.basename(dir)).toMatch(/^po-agent-/)
+      expect(existsSync(dir)).toBe(false)
+    }
+  })
+
+  it('counts a completed CLI before pausing and ignores cancelled calls in the queue', async () => {
+    const f = await makeFakeCli('claude')
+    const events:LLMCallEvent[]=[]
+    const ctrl=new AbortController()
+    let checks=0
+    const checkpoint=async () => {
+      if (++checks===2) {
+        expect(events.map(e=>e.phase)).toEqual(['start','end'])
+        ctrl.abort()
+      }
+    }
+    const c=client('claude',f.cli,{checkpoint,signal:ctrl.signal,maxParallel:1},events)
+    const settled=await Promise.allSettled(['first','queued'].map(prompt=>c.complete({role:'researcher',prompt})))
+    expect(settled[1].status).toBe('rejected')
+    expect(events.map(e=>e.phase)).toEqual(['start','end'])
+    expect(await f.calls()).toHaveLength(1)
+  })
 
   it('kills the child on abort', async () => {
     const f = await makeFakeCli('claude')

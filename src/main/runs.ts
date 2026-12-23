@@ -230,6 +230,7 @@ async function prepareRun(req: StartRunRequest, wc: WebContents, previous?: RunS
     emit({ type: 'log', runId, level, message, time })
   }
   const log: Logger = {
+    agent: (agent, status, detail) => emit({ type: 'reviewAgent', runId, agent, state: { status, detail } }),
     collection: progress.collection,
     checkpoint: progress.checkpoint,
     count: progress.count,
@@ -255,6 +256,7 @@ async function prepareRun(req: StartRunRequest, wc: WebContents, previous?: RunS
         signal: ctl.signal,
         workDir: runDir,
         maxParallel: settings.concurrency,
+        isolateRequests: req.kind === 'review',
         cliPaths: { claude: req.provider === 'claude' ? cliPath : null, codex: req.provider === 'chatgpt' ? cliPath : null },
         onCall: (e) => emit({ type: 'llm', runId, label: e.label, role: e.role, model: e.model, phase: e.phase, ms: e.ms }),
         onNotice: (m) => log.warn(m)
